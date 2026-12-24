@@ -12,10 +12,18 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  testWidgets('application starts with Arabic brand and loads its home screen', (tester) async {
+  testWidgets('application starts with Arabic brand and loads its home screen', (
+    tester,
+  ) async {
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
+
+    // The home screen loads its bundled catalog asynchronously. Wait for the
+    // loading indicator to finish instead of relying on a fixed number of pumps.
+    await tester.pumpAndSettle(
+      const Duration(milliseconds: 100),
+      timeout: const Duration(seconds: 10),
+    );
+
     expect(find.text('العبقري'), findsWidgets);
     expect(find.text('اختر عالمك'), findsOneWidget);
   });
