@@ -285,35 +285,47 @@ class _AccountScreenState extends State<AccountScreen> {
             if (_players.isEmpty)
               const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('لا توجد ملفات بعد. أضف ملفاً للبدء.', style: TextStyle(color: AbqariColors.muted)))
             else
-              ..._players.map((player) {
-                final id = player['id'] as String;
-                return Card(
-                  child: RadioListTile<String>(
-                    value: id,
-                    groupValue: _activePlayer,
-                    onChanged: (value) { if (value != null) unawaited(_selectPlayer(value)); },
-                    title: Text(player['display_name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text(player['player_kind'] == 'child' ? 'ملف طفل' : 'ملف بالغ'),
-                    secondary: const CircleAvatar(child: Icon(Icons.face_rounded)),
-                  ),
-                );
-              }),
+              RadioGroup<String>(
+                groupValue: _activePlayer,
+                onChanged: (value) {
+                  if (value != null) {
+                    unawaited(_selectPlayer(value));
+                  }
+                },
+                child: Column(
+                  children: _players.map((player) {
+                    final id = player['id'] as String;
+                    return Card(
+                      child: RadioListTile<String>(
+                        value: id,
+                        selected: id == _activePlayer,
+                        title: Text(player['display_name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: Text(player['player_kind'] == 'child' ? 'ملف طفل' : 'ملف بالغ'),
+                        secondary: const CircleAvatar(child: Icon(Icons.face_rounded)),
+                      ),
+                    );
+                  }).toList(growable: false),
+                ),
+              ),
             const SizedBox(height: 12),
             TextField(controller: _playerName, decoration: const InputDecoration(labelText: 'اسم اللاعب الجديد', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              value: _playerKind,
+              initialValue: _playerKind,
               decoration: const InputDecoration(labelText: 'نوع الملف', border: OutlineInputBorder()),
               items: const [DropdownMenuItem(value: 'child', child: Text('طفل')), DropdownMenuItem(value: 'adult', child: Text('بالغ'))],
               onChanged: (value) => setState(() {
                 _playerKind = value ?? 'child';
-                if (_playerKind == 'adult') _ageBand = 'adult';
-                else if (_ageBand == 'adult') _ageBand = 'early_school';
+                if (_playerKind == 'adult') {
+                  _ageBand = 'adult';
+                } else if (_ageBand == 'adult') {
+                  _ageBand = 'early_school';
+                }
               }),
             ),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              value: _ageBand,
+              initialValue: _ageBand,
               decoration: const InputDecoration(labelText: 'الفئة العمرية (اختيارية بحسب الملف)', border: OutlineInputBorder()),
               items: const [
                 DropdownMenuItem(value: 'preschool', child: Text('٣–٥ سنوات')),
