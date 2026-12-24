@@ -18,19 +18,23 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
 
-    // Wait for the bundled catalog to load. Do not use pumpAndSettle here:
-    // the home screen intentionally contains an indeterminate progress spinner.
+    // Wait for the catalog to load. Avoid pumpAndSettle because the app may
+    // contain indeterminate progress animations.
     const maxWaitFrames = 50;
     for (var frame = 0;
-        frame < maxWaitFrames && find.text('اختر عالمك').evaluate().isEmpty;
+        frame < maxWaitFrames && find.text('العبقري').evaluate().isEmpty;
         frame++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    // Verify the application brand from MaterialApp metadata. The visible
-    // header is inside a scrollable sliver and is not a stable app-title probe.
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'العبقري | AL ABQARI');
-    expect(find.text('اختر عالمك'), findsOneWidget);
+
+    // The brand is rendered in the first visible home-screen header as soon
+    // as the catalog is ready. Do not assert a lower section title that may
+    // depend on scroll position or sliver layout.
+    expect(find.text('العبقري'), findsOneWidget);
+    expect(find.text('AL ABQARI'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }
