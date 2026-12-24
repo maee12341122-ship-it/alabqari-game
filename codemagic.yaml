@@ -1,15 +1,14 @@
 workflows:
-  alabqari-android-release:
-    name: AL ABQARI Android Release
+  alabqari-complete-build:
+    name: AL ABQARI — Full Android + Web + Admin Build
     max_build_duration: 120
-    instance_type: mac_mini_m2
+    instance_type: linux_x2
     working_directory: .
 
     environment:
       flutter: 3.50.4
+      node: 22
       java: 17
-      groups:
-        - ALABQARI_SUPABASE_PROD
       vars:
         APP_BUILD_NAME: 1.0.0
 
@@ -17,88 +16,122 @@ workflows:
       cache_paths:
         - $HOME/.pub-cache
         - $HOME/.gradle/caches
+        - $HOME/.npm
 
     scripts:
-      - name: Verify project files
+      - name: Verify pinned toolchain and repository layout
         script: |
           set -euo pipefail
-          cd app
-          test -f pubspec.yaml
-          test -f android/gradle/wrapper/gradle-wrapper.properties
-          if [ -f android/app/build.gradle ]; then
-            echo "Found android/app/build.gradle"
-          elif [ -f android/app/build.gradle.kts ]; then
-            echo "Found android/app/build.gradle.kts"
-          else
-            echo "ERROR: Android app Gradle file was not found."
-            exit 1
-          fi
-          if [ -f android/gradlew ]; then
-            chmod +x android/gradlew
-          fi
+          test -f app/pubspec.yaml
+          test -f app/tool/bootstrap_platforms.sh
+          test -f app/android/settings.gradle.kts
+          test -f app/android/gradle/wrapper/gradle-wrapper.properties
+          test -f backend/package.json
+          test -f admin/package.json
+          test -f scripts/validate_release.mjs
           flutter --version
           dart --version
           java -version
+          node --version
+          npm --version
 
-      - name: Prepare Android platform files
+      - name: Prepare Android and Web platform files
         script: |
           set -euo pipefail
           cd app
-          ./tool/bootstrap_platforms.sh
+          # The script may not have its executable bit preserved by Git.
+          # Run it through Bash so the build does not fail with Permission denied.
+          chmod u+x tool/bootstrap_platforms.sh || true
+          bash tool/bootstrap_platforms.sh
           test -s android/gradle/wrapper/gradle-wrapper.jar
-          test -x android/gradlew
+          test -s android/gradlew
+          test -s web/index.html
+          test -s android/local.properties
 
-      - name: Get Flutter dependencies
+      - name: Validate content, Android versions, and project links
+        script: |
+          set -euo pipefail
+          node scripts/validate_release.mjs
+
+      - name: Install and test trusted Node.js API
+        script: |
+          set -euo pipefail
+          cd backend
+          npm install --no-audit --no-fund
+          npm run check
+          npm test
+
+      - name: Build administration console
+        script: |
+          set -euo pipefail
+          cd admin
+          npm install --no-audit --no-fund
+          npm run build
+          test -s dist/index.html
+
+      - name: Resolve Flutter dependencies and run quality gates
         script: |
           set -euo pipefail
           cd app
           flutter pub get
-
-      - name: Analyze Flutter project
-        script: |
-          set -euo pipefail
-          cd app
           flutter analyze --fatal-infos
-
-      - name: Run Flutter tests
-        script: |
-          set -euo pipefail
-          cd app
           flutter test --reporter expanded
 
-      - name: Build Android APK
+      - name: Build installable Android APKs
         script: |
           set -euo pipefail
           cd app
           APP_BUILD_NUMBER="${BUILD_NUMBER:-1}"
           if ! [[ "$APP_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then APP_BUILD_NUMBER=1; fi
+
+          FLUTTER_DEFINES=(
+            "--dart-define=SUPABASE_URL=${SUPABASE_URL:-}"
+            "--dart-define=SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY:-}"
+            "--dart-define=API_BASE_URL=${API_BASE_URL:-}"
+            "--dart-define=ENABLE_PAYMENTS=false"
+            "--dart-define=ENABLE_SUBSCRIPTIONS=false"
+            "--dart-define=ENABLE_ADS=false"
+          )
+
+          flutter build apk --debug \
+            --build-name="$APP_BUILD_NAME" \
+            --build-number="$APP_BUILD_NUMBER" \
+            "${FLUTTER_DEFINES[@]}"
+
           flutter build apk --release \
             --build-name="$APP_BUILD_NAME" \
             --build-number="$APP_BUILD_NUMBER" \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}"
-          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
-          test -s "$APK_PATH"
-          ls -lh "$APK_PATH"
+            "${FLUTTER_DEFINES[@]}"
 
-      - name: Build Android App Bundle
+          test -s build/app/outputs/flutter-apk/app-debug.apk
+          test -s build/app/outputs/flutter-apk/app-release.apk
+
+          if [[ -n "${CM_KEYSTORE_PATH:-}" && -n "${CM_KEYSTORE_PASSWORD:-}" && -n "${CM_KEY_ALIAS:-}" && -n "${CM_KEY_PASSWORD:-}" ]]; then
+            flutter build appbundle --release \
+              --build-name="$APP_BUILD_NAME" \
+              --build-number="$APP_BUILD_NUMBER" \
+              "${FLUTTER_DEFINES[@]}"
+            test -s build/app/outputs/bundle/release/app-release.aab
+          else
+            echo "Google Play AAB skipped: permanent release keystore is not configured. APKs are built for installation and QA."
+          fi
+
+      - name: Build Flutter Web
         script: |
           set -euo pipefail
           cd app
-          APP_BUILD_NUMBER="${BUILD_NUMBER:-1}"
-          if ! [[ "$APP_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then APP_BUILD_NUMBER=1; fi
-          flutter build appbundle --release \
-            --build-name="$APP_BUILD_NAME" \
-            --build-number="$APP_BUILD_NUMBER" \
+          flutter build web --release --web-content-hash --base-href=/ \
             --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}"
-          AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
-          test -s "$AAB_PATH"
-          ls -lh "$AAB_PATH"
+            --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
+            --dart-define=ENABLE_PAYMENTS=false \
+            --dart-define=ENABLE_SUBSCRIPTIONS=false \
+            --dart-define=ENABLE_ADS=false
+          test -s build/web/index.html
 
     artifacts:
-      - app/build/app/outputs/flutter-apk/*.apk
+      - app/build/app/outputs/flutter-apk/app-debug.apk
+      - app/build/app/outputs/flutter-apk/app-release.apk
       - app/build/app/outputs/bundle/release/*.aab
-      - app/flutter_drive.log
+      - app/build/web/**
+      - admin/dist/**
