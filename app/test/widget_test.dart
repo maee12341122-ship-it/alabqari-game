@@ -17,12 +17,15 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
 
-    // Wait for the asynchronous bundled catalog to finish loading.
-    await tester.pumpAndSettle(
-      const Duration(milliseconds: 100),
-      EnginePhase.sendSemanticsUpdate,
-      const Duration(seconds: 10),
-    );
+    // The home screen loads its bundled catalog asynchronously and contains
+    // an indeterminate loading animation. Wait for the actual home-screen
+    // content with a bounded number of frames instead of pumpAndSettle().
+    const maxWaitFrames = 50;
+    for (var frame = 0;
+        frame < maxWaitFrames && find.text('اختر عالمك').evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(find.text('العبقري'), findsWidgets);
     expect(find.text('اختر عالمك'), findsOneWidget);
