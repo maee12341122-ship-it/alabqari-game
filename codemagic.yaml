@@ -1,13 +1,17 @@
 workflows:
   alabqari-android-release:
     name: AL ABQARI Android Release
-    max_build_duration: 90
+    max_build_duration: 120
     instance_type: mac_mini_m2
+    working_directory: .
 
     environment:
-      flutter: stable
+      flutter: 3.50.4
+      java: 17
       groups:
         - ALABQARI_SUPABASE_PROD
+      vars:
+        APP_BUILD_NAME: 1.0.0
 
     cache:
       cache_paths:
@@ -18,6 +22,7 @@ workflows:
       - name: Verify project files
         script: |
           set -euo pipefail
+          cd app
           test -f pubspec.yaml
           test -f android/gradle/wrapper/gradle-wrapper.properties
           if [ -f android/app/build.gradle ]; then
@@ -32,27 +37,47 @@ workflows:
             chmod +x android/gradlew
           fi
           flutter --version
+          dart --version
           java -version
+
+      - name: Prepare Android platform files
+        script: |
+          set -euo pipefail
+          cd app
+          ./tool/bootstrap_platforms.sh
+          test -s android/gradle/wrapper/gradle-wrapper.jar
+          test -x android/gradlew
 
       - name: Get Flutter dependencies
         script: |
           set -euo pipefail
+          cd app
           flutter pub get
 
       - name: Analyze Flutter project
         script: |
           set -euo pipefail
-          flutter analyze
+          cd app
+          flutter analyze --fatal-infos
 
       - name: Run Flutter tests
         script: |
           set -euo pipefail
-          flutter test
+          cd app
+          flutter test --reporter expanded
 
       - name: Build Android APK
         script: |
           set -euo pipefail
-          flutter build apk --release
+          cd app
+          APP_BUILD_NUMBER="${BUILD_NUMBER:-1}"
+          if ! [[ "$APP_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then APP_BUILD_NUMBER=1; fi
+          flutter build apk --release \
+            --build-name="$APP_BUILD_NAME" \
+            --build-number="$APP_BUILD_NUMBER" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
+            --dart-define=API_BASE_URL="${API_BASE_URL:-}"
           APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK_PATH"
           ls -lh "$APK_PATH"
@@ -60,12 +85,20 @@ workflows:
       - name: Build Android App Bundle
         script: |
           set -euo pipefail
-          flutter build appbundle --release
+          cd app
+          APP_BUILD_NUMBER="${BUILD_NUMBER:-1}"
+          if ! [[ "$APP_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then APP_BUILD_NUMBER=1; fi
+          flutter build appbundle --release \
+            --build-name="$APP_BUILD_NAME" \
+            --build-number="$APP_BUILD_NUMBER" \
+            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
+            --dart-define=API_BASE_URL="${API_BASE_URL:-}"
           AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
           test -s "$AAB_PATH"
           ls -lh "$AAB_PATH"
 
     artifacts:
-      - build/app/outputs/flutter-apk/*.apk
-      - build/app/outputs/bundle/release/*.aab
-      - flutter_drive.log
+      - app/build/app/outputs/flutter-apk/*.apk
+      - app/build/app/outputs/bundle/release/*.aab
+      - app/flutter_drive.log
