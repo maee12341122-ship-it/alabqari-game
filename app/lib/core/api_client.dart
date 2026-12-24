@@ -5,8 +5,11 @@ import 'package:http/http.dart' as http;
 import 'app_config.dart';
 
 class ApiClient {
-  ApiClient({http.Client? client})
-      : _client = client == null ? null : client;
+  ApiClient({http.Client? client}) : _client = _keepClient(client);
+
+  // Keep the public named argument `client` stable for dependency injection.
+  // The helper avoids conflicting initializing-formal / null-operator lints.
+  static http.Client? _keepClient(http.Client? client) => client;
 
   http.Client? _client;
 
