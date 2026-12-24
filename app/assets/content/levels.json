@@ -1,0 +1,3271 @@
+{
+  "schema_version": 1,
+  "product": "AL ABQARI",
+  "generated_content_version": 1,
+  "worlds": [
+    {
+      "slug": "memory",
+      "title_ar": "عالم الذاكرة",
+      "title_en": "Memory World",
+      "description_ar": "درّب ذاكرتك بالعثور على البطاقات المتطابقة.",
+      "mode_key": "memory",
+      "levels": [
+        {
+          "level_number": 1,
+          "title_ar": "تحدي الذاكرة 1",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🐶",
+              "🐱",
+              "🐰"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 1
+          },
+          "id": "afa50293-8614-518a-add8-521c21eaffb9"
+        },
+        {
+          "level_number": 2,
+          "title_ar": "تحدي الذاكرة 2",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🐰",
+              "🦊",
+              "🐻"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 2
+          },
+          "id": "5a91782d-3f22-5fe6-8161-0fc1605bbd78"
+        },
+        {
+          "level_number": 3,
+          "title_ar": "تحدي الذاكرة 3",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🐻",
+              "🐼",
+              "🐸"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 3
+          },
+          "id": "180d7d25-9f5c-5622-bb5a-5da193efb452"
+        },
+        {
+          "level_number": 4,
+          "title_ar": "تحدي الذاكرة 4",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🐸",
+              "🐵",
+              "🦁"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 4
+          },
+          "id": "03369e69-b664-51f5-988c-4e3382172a47"
+        },
+        {
+          "level_number": 5,
+          "title_ar": "تحدي الذاكرة 5",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🦁",
+              "🐯",
+              "🐨"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 5
+          },
+          "id": "b45247bc-eb49-5549-93c7-e09f8073a6bb"
+        },
+        {
+          "level_number": 6,
+          "title_ar": "تحدي الذاكرة 6",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🐱",
+              "🐰",
+              "🦊",
+              "🐻"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 6
+          },
+          "id": "2d444841-c804-52fc-8e15-b4966db9d418"
+        },
+        {
+          "level_number": 7,
+          "title_ar": "تحدي الذاكرة 7",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🍉",
+              "🍓",
+              "🍒",
+              "🍍"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 7
+          },
+          "id": "51f94458-a892-598d-aa3f-f52c1301c298"
+        },
+        {
+          "level_number": 8,
+          "title_ar": "تحدي الذاكرة 8",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🍒",
+              "🍍",
+              "🥝",
+              "🍐"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 8
+          },
+          "id": "98a364b6-2b81-543d-9d5a-9d171668c2de"
+        },
+        {
+          "level_number": 9,
+          "title_ar": "تحدي الذاكرة 9",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🥝",
+              "🍐",
+              "🍊",
+              "🥭"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 9
+          },
+          "id": "f4aad721-301c-500d-9131-7b4a8d98362e"
+        },
+        {
+          "level_number": 10,
+          "title_ar": "تحدي الذاكرة 10",
+          "difficulty": "easy",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🍎",
+              "🍌",
+              "🍇",
+              "🍉"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 10
+          },
+          "id": "c335dc03-ad1e-5fd6-8855-40c437df6e67"
+        },
+        {
+          "level_number": 11,
+          "title_ar": "تحدي الذاكرة 11",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🍓",
+              "🍒",
+              "🍍",
+              "🥝",
+              "🍐"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 11
+          },
+          "id": "46008785-e436-52dc-95fd-fe5873b646b6"
+        },
+        {
+          "level_number": 12,
+          "title_ar": "تحدي الذاكرة 12",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🍍",
+              "🥝",
+              "🍐",
+              "🍊",
+              "🥭"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 12
+          },
+          "id": "c23fff75-6896-560d-97f4-3134d27f1c97"
+        },
+        {
+          "level_number": 13,
+          "title_ar": "تحدي الذاكرة 13",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🚗",
+              "🚕",
+              "🚌",
+              "🚑",
+              "🚒"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 13
+          },
+          "id": "22c3a057-1c70-5cd0-9511-be4be50db336"
+        },
+        {
+          "level_number": 14,
+          "title_ar": "تحدي الذاكرة 14",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🚌",
+              "🚑",
+              "🚒",
+              "🚲",
+              "🚜"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 14
+          },
+          "id": "ea31c0d6-44ad-56f5-88c9-b71fd060abc7"
+        },
+        {
+          "level_number": 15,
+          "title_ar": "تحدي الذاكرة 15",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🚒",
+              "🚲",
+              "🚜",
+              "🚂",
+              "✈️"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 15
+          },
+          "id": "cb72ca34-f75b-5c2f-b41a-49889c4a1e18"
+        },
+        {
+          "level_number": 16,
+          "title_ar": "تحدي الذاكرة 16",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🚌",
+              "🚑",
+              "🚒",
+              "🚲",
+              "🚜",
+              "🚂"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 16
+          },
+          "id": "125ad358-25fc-51be-b918-9dcdd4642284"
+        },
+        {
+          "level_number": 17,
+          "title_ar": "تحدي الذاكرة 17",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🚒",
+              "🚲",
+              "🚜",
+              "🚂",
+              "✈️",
+              "🚁"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 17
+          },
+          "id": "95fe8bec-ca4d-5207-a799-4e67097672ec"
+        },
+        {
+          "level_number": 18,
+          "title_ar": "تحدي الذاكرة 18",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🚜",
+              "🚂",
+              "✈️",
+              "🚁",
+              "🚀",
+              "⛵"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 18
+          },
+          "id": "a06e1c0f-1284-589d-8ce1-3ef54ffbbbce"
+        },
+        {
+          "level_number": 19,
+          "title_ar": "تحدي الذاكرة 19",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🏀",
+              "🏈",
+              "🎾",
+              "🏐",
+              "🏓",
+              "🏸"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 19
+          },
+          "id": "95c35fd2-14f6-5ec7-9e3e-f1a30f420ff0"
+        },
+        {
+          "level_number": 20,
+          "title_ar": "تحدي الذاكرة 20",
+          "difficulty": "medium",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🎾",
+              "🏐",
+              "🏓",
+              "🏸",
+              "🥊",
+              "🎯"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 20
+          },
+          "id": "7dbb50e5-ab8a-5732-b64e-47e91307a0ad"
+        },
+        {
+          "level_number": 21,
+          "title_ar": "تحدي الذاكرة 21",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🏐",
+              "🏓",
+              "🏸",
+              "🥊",
+              "🎯",
+              "🎳",
+              "🏆"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 21
+          },
+          "id": "27d96e3f-4654-5d8e-add4-1c9b82c9fe8a"
+        },
+        {
+          "level_number": 22,
+          "title_ar": "تحدي الذاكرة 22",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "⚽",
+              "🏀",
+              "🏈",
+              "🎾",
+              "🏐",
+              "🏓",
+              "🏸"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 22
+          },
+          "id": "b1b95870-843b-576e-aaba-35a97c56f405"
+        },
+        {
+          "level_number": 23,
+          "title_ar": "تحدي الذاكرة 23",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🏈",
+              "🎾",
+              "🏐",
+              "🏓",
+              "🏸",
+              "🥊",
+              "🎯"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 23
+          },
+          "id": "c951c743-5c29-5e96-9f63-09563bcc067e"
+        },
+        {
+          "level_number": 24,
+          "title_ar": "تحدي الذاكرة 24",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🏐",
+              "🏓",
+              "🏸",
+              "🥊",
+              "🎯",
+              "🎳",
+              "🏆"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 24
+          },
+          "id": "7ca21c22-a442-56b9-9cd8-db9e234d3d90"
+        },
+        {
+          "level_number": 25,
+          "title_ar": "تحدي الذاكرة 25",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🌞",
+              "🌙",
+              "⭐",
+              "☁️",
+              "🌈",
+              "❄️",
+              "🔥"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 25
+          },
+          "id": "53fd8600-16a3-51a6-9e44-429aa4b115ac"
+        },
+        {
+          "level_number": 26,
+          "title_ar": "تحدي الذاكرة 26",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🌞",
+              "🌙",
+              "⭐",
+              "☁️",
+              "🌈",
+              "❄️",
+              "🔥",
+              "🌊"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 26
+          },
+          "id": "f4667bb1-9338-5ed1-889a-05646d437a0e"
+        },
+        {
+          "level_number": 27,
+          "title_ar": "تحدي الذاكرة 27",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "⭐",
+              "☁️",
+              "🌈",
+              "❄️",
+              "🔥",
+              "🌊",
+              "🌳",
+              "🌵"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 27
+          },
+          "id": "d376629c-b43a-5573-aea7-12a0b4bbc85a"
+        },
+        {
+          "level_number": 28,
+          "title_ar": "تحدي الذاكرة 28",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🌈",
+              "❄️",
+              "🔥",
+              "🌊",
+              "🌳",
+              "🌵",
+              "🌻",
+              "🍀"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 28
+          },
+          "id": "0cccad38-baba-53aa-9077-79d39fae826e"
+        },
+        {
+          "level_number": 29,
+          "title_ar": "تحدي الذاكرة 29",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "🌙",
+              "⭐",
+              "☁️",
+              "🌈",
+              "❄️",
+              "🔥",
+              "🌊",
+              "🌳"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 29
+          },
+          "id": "17480037-fa37-5787-9fa3-d0081122f00d"
+        },
+        {
+          "level_number": 30,
+          "title_ar": "تحدي الذاكرة 30",
+          "difficulty": "hard",
+          "recommended_min_age": 3,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "memory",
+            "instruction_ar": "اقلب البطاقات واعثر على كل زوج متطابق.",
+            "pairs": [
+              "☁️",
+              "🌈",
+              "❄️",
+              "🔥",
+              "🌊",
+              "🌳",
+              "🌵",
+              "🌻"
+            ],
+            "rounds": 1,
+            "world_slug": "memory",
+            "level_number": 30
+          },
+          "id": "9240fb92-e59e-5944-ba58-1c3a0adad523"
+        }
+      ],
+      "sort_order": 1,
+      "id": "e8875cd4-5d01-558c-a6b4-3deb9332c30d",
+      "mode_id": "75fa1ec4-4039-5b4c-b820-c36780b1072f"
+    },
+    {
+      "slug": "math",
+      "title_ar": "عالم الأرقام",
+      "title_en": "Math World",
+      "description_ar": "تدرّج من العمليات الأساسية إلى التحديات الحسابية.",
+      "mode_key": "math",
+      "levels": [
+        {
+          "level_number": 1,
+          "title_ar": "تحدي الأرقام 1",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 5 + 3؟",
+            "options": [
+              "6",
+              "8",
+              "9",
+              "11"
+            ],
+            "answer": "8",
+            "explanation_ar": "نجمع 5 مع 3 فيكون الناتج 8.",
+            "world_slug": "math",
+            "level_number": 1
+          },
+          "id": "9d56f4a6-73a2-58d5-be65-023207eaf9c2"
+        },
+        {
+          "level_number": 2,
+          "title_ar": "تحدي الأرقام 2",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 7 + 4؟",
+            "options": [
+              "9",
+              "11",
+              "12",
+              "14"
+            ],
+            "answer": "11",
+            "explanation_ar": "نجمع 7 مع 4 فيكون الناتج 11.",
+            "world_slug": "math",
+            "level_number": 2
+          },
+          "id": "7738bb59-bfc6-5041-97f8-eb49d8175d96"
+        },
+        {
+          "level_number": 3,
+          "title_ar": "تحدي الأرقام 3",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 9 + 5؟",
+            "options": [
+              "12",
+              "14",
+              "15",
+              "17"
+            ],
+            "answer": "14",
+            "explanation_ar": "نجمع 9 مع 5 فيكون الناتج 14.",
+            "world_slug": "math",
+            "level_number": 3
+          },
+          "id": "3148bb5c-6ecf-5cc3-a0da-62c316141b9d"
+        },
+        {
+          "level_number": 4,
+          "title_ar": "تحدي الأرقام 4",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 11 + 6؟",
+            "options": [
+              "15",
+              "17",
+              "18",
+              "20"
+            ],
+            "answer": "17",
+            "explanation_ar": "نجمع 11 مع 6 فيكون الناتج 17.",
+            "world_slug": "math",
+            "level_number": 4
+          },
+          "id": "6a97c5e0-a7ad-5d56-bbb0-e3960fcbac60"
+        },
+        {
+          "level_number": 5,
+          "title_ar": "تحدي الأرقام 5",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 13 + 7؟",
+            "options": [
+              "18",
+              "20",
+              "21",
+              "23"
+            ],
+            "answer": "20",
+            "explanation_ar": "نجمع 13 مع 7 فيكون الناتج 20.",
+            "world_slug": "math",
+            "level_number": 5
+          },
+          "id": "92861777-249d-5fd9-a1d5-812cac808a57"
+        },
+        {
+          "level_number": 6,
+          "title_ar": "تحدي الأرقام 6",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 15 + 8؟",
+            "options": [
+              "21",
+              "23",
+              "24",
+              "26"
+            ],
+            "answer": "23",
+            "explanation_ar": "نجمع 15 مع 8 فيكون الناتج 23.",
+            "world_slug": "math",
+            "level_number": 6
+          },
+          "id": "71e30dd8-2d29-5a10-bc7a-3c3340d9fd2c"
+        },
+        {
+          "level_number": 7,
+          "title_ar": "تحدي الأرقام 7",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 17 + 9؟",
+            "options": [
+              "24",
+              "26",
+              "27",
+              "29"
+            ],
+            "answer": "26",
+            "explanation_ar": "نجمع 17 مع 9 فيكون الناتج 26.",
+            "world_slug": "math",
+            "level_number": 7
+          },
+          "id": "e79ec21c-ffd1-5e9c-b356-5627ae560051"
+        },
+        {
+          "level_number": 8,
+          "title_ar": "تحدي الأرقام 8",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 19 + 10؟",
+            "options": [
+              "27",
+              "29",
+              "30",
+              "32"
+            ],
+            "answer": "29",
+            "explanation_ar": "نجمع 19 مع 10 فيكون الناتج 29.",
+            "world_slug": "math",
+            "level_number": 8
+          },
+          "id": "492e4d7b-1ed1-5c87-b0cc-86aaafa0aafb"
+        },
+        {
+          "level_number": 9,
+          "title_ar": "تحدي الأرقام 9",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 21 + 11؟",
+            "options": [
+              "30",
+              "32",
+              "33",
+              "35"
+            ],
+            "answer": "32",
+            "explanation_ar": "نجمع 21 مع 11 فيكون الناتج 32.",
+            "world_slug": "math",
+            "level_number": 9
+          },
+          "id": "7da50b8b-f1ed-5e1b-a583-41d55b0912cf"
+        },
+        {
+          "level_number": 10,
+          "title_ar": "تحدي الأرقام 10",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 23 + 12؟",
+            "options": [
+              "33",
+              "35",
+              "36",
+              "38"
+            ],
+            "answer": "35",
+            "explanation_ar": "نجمع 23 مع 12 فيكون الناتج 35.",
+            "world_slug": "math",
+            "level_number": 10
+          },
+          "id": "bab27cf6-82bf-5677-994f-822b01288fa6"
+        },
+        {
+          "level_number": 11,
+          "title_ar": "تحدي الأرقام 11",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 20 − 4؟",
+            "options": [
+              "14",
+              "16",
+              "17",
+              "19"
+            ],
+            "answer": "16",
+            "explanation_ar": "نطرح 4 من 20 فيكون الناتج 16.",
+            "world_slug": "math",
+            "level_number": 11
+          },
+          "id": "e470651f-138a-52dc-ac54-31ef95b502f3"
+        },
+        {
+          "level_number": 12,
+          "title_ar": "تحدي الأرقام 12",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 23 − 5؟",
+            "options": [
+              "16",
+              "18",
+              "19",
+              "21"
+            ],
+            "answer": "18",
+            "explanation_ar": "نطرح 5 من 23 فيكون الناتج 18.",
+            "world_slug": "math",
+            "level_number": 12
+          },
+          "id": "b4d7b088-0c6a-59de-9b1f-095367a880de"
+        },
+        {
+          "level_number": 13,
+          "title_ar": "تحدي الأرقام 13",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 26 − 6؟",
+            "options": [
+              "18",
+              "20",
+              "21",
+              "23"
+            ],
+            "answer": "20",
+            "explanation_ar": "نطرح 6 من 26 فيكون الناتج 20.",
+            "world_slug": "math",
+            "level_number": 13
+          },
+          "id": "3e7b8160-7c61-5ca4-a5ad-b996d46ca2d0"
+        },
+        {
+          "level_number": 14,
+          "title_ar": "تحدي الأرقام 14",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 29 − 7؟",
+            "options": [
+              "20",
+              "22",
+              "23",
+              "25"
+            ],
+            "answer": "22",
+            "explanation_ar": "نطرح 7 من 29 فيكون الناتج 22.",
+            "world_slug": "math",
+            "level_number": 14
+          },
+          "id": "cc5b2c7c-2051-5dcb-bf09-c1c4a170724f"
+        },
+        {
+          "level_number": 15,
+          "title_ar": "تحدي الأرقام 15",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 32 − 8؟",
+            "options": [
+              "22",
+              "24",
+              "25",
+              "27"
+            ],
+            "answer": "24",
+            "explanation_ar": "نطرح 8 من 32 فيكون الناتج 24.",
+            "world_slug": "math",
+            "level_number": 15
+          },
+          "id": "29f7335e-3c31-55d8-93be-a63d3f3f31a6"
+        },
+        {
+          "level_number": 16,
+          "title_ar": "تحدي الأرقام 16",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 35 − 9؟",
+            "options": [
+              "24",
+              "26",
+              "27",
+              "29"
+            ],
+            "answer": "26",
+            "explanation_ar": "نطرح 9 من 35 فيكون الناتج 26.",
+            "world_slug": "math",
+            "level_number": 16
+          },
+          "id": "d7c3f781-a511-5295-ad93-9826c420dc74"
+        },
+        {
+          "level_number": 17,
+          "title_ar": "تحدي الأرقام 17",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 38 − 10؟",
+            "options": [
+              "26",
+              "28",
+              "29",
+              "31"
+            ],
+            "answer": "28",
+            "explanation_ar": "نطرح 10 من 38 فيكون الناتج 28.",
+            "world_slug": "math",
+            "level_number": 17
+          },
+          "id": "a01da2e9-2e7a-53a0-b83c-4f46d0893862"
+        },
+        {
+          "level_number": 18,
+          "title_ar": "تحدي الأرقام 18",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 41 − 11؟",
+            "options": [
+              "28",
+              "30",
+              "31",
+              "33"
+            ],
+            "answer": "30",
+            "explanation_ar": "نطرح 11 من 41 فيكون الناتج 30.",
+            "world_slug": "math",
+            "level_number": 18
+          },
+          "id": "ddc6e151-3aa1-569a-90bb-718c71b85f5a"
+        },
+        {
+          "level_number": 19,
+          "title_ar": "تحدي الأرقام 19",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 44 − 12؟",
+            "options": [
+              "30",
+              "32",
+              "33",
+              "35"
+            ],
+            "answer": "32",
+            "explanation_ar": "نطرح 12 من 44 فيكون الناتج 32.",
+            "world_slug": "math",
+            "level_number": 19
+          },
+          "id": "85e976ee-bee8-5f57-bc7a-74b726640098"
+        },
+        {
+          "level_number": 20,
+          "title_ar": "تحدي الأرقام 20",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 47 − 13؟",
+            "options": [
+              "32",
+              "34",
+              "35",
+              "37"
+            ],
+            "answer": "34",
+            "explanation_ar": "نطرح 13 من 47 فيكون الناتج 34.",
+            "world_slug": "math",
+            "level_number": 20
+          },
+          "id": "2ee98ed1-c6fe-5796-b941-86488ff4f362"
+        },
+        {
+          "level_number": 21,
+          "title_ar": "تحدي الأرقام 21",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 2 × 3؟",
+            "options": [
+              "4",
+              "6",
+              "7",
+              "9"
+            ],
+            "answer": "6",
+            "explanation_ar": "نكرر العدد 2 مقدار 3 مرات، فيكون الناتج 6.",
+            "world_slug": "math",
+            "level_number": 21
+          },
+          "id": "aea0e644-62c8-568c-8d84-d8bd805636d6"
+        },
+        {
+          "level_number": 22,
+          "title_ar": "تحدي الأرقام 22",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 3 × 4؟",
+            "options": [
+              "10",
+              "12",
+              "13",
+              "15"
+            ],
+            "answer": "12",
+            "explanation_ar": "نكرر العدد 3 مقدار 4 مرات، فيكون الناتج 12.",
+            "world_slug": "math",
+            "level_number": 22
+          },
+          "id": "26746c91-c79e-5b0d-80ee-e4ff69a2d6f7"
+        },
+        {
+          "level_number": 23,
+          "title_ar": "تحدي الأرقام 23",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 4 × 5؟",
+            "options": [
+              "18",
+              "20",
+              "21",
+              "23"
+            ],
+            "answer": "20",
+            "explanation_ar": "نكرر العدد 4 مقدار 5 مرات، فيكون الناتج 20.",
+            "world_slug": "math",
+            "level_number": 23
+          },
+          "id": "b1464dfb-8601-5f0d-ab5c-1998c37b15e5"
+        },
+        {
+          "level_number": 24,
+          "title_ar": "تحدي الأرقام 24",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 5 × 6؟",
+            "options": [
+              "28",
+              "30",
+              "31",
+              "33"
+            ],
+            "answer": "30",
+            "explanation_ar": "نكرر العدد 5 مقدار 6 مرات، فيكون الناتج 30.",
+            "world_slug": "math",
+            "level_number": 24
+          },
+          "id": "0eb077ee-492e-5445-ad5b-a3696a24c735"
+        },
+        {
+          "level_number": 25,
+          "title_ar": "تحدي الأرقام 25",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 6 × 7؟",
+            "options": [
+              "40",
+              "42",
+              "43",
+              "45"
+            ],
+            "answer": "42",
+            "explanation_ar": "نكرر العدد 6 مقدار 7 مرات، فيكون الناتج 42.",
+            "world_slug": "math",
+            "level_number": 25
+          },
+          "id": "12c2be44-6c98-5fbc-8b87-2b6383b0e065"
+        },
+        {
+          "level_number": 26,
+          "title_ar": "تحدي الأرقام 26",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 7 × 3؟",
+            "options": [
+              "19",
+              "21",
+              "22",
+              "24"
+            ],
+            "answer": "21",
+            "explanation_ar": "نكرر العدد 7 مقدار 3 مرات، فيكون الناتج 21.",
+            "world_slug": "math",
+            "level_number": 26
+          },
+          "id": "3281652d-ff5f-5ba9-bf65-c1e385ad418d"
+        },
+        {
+          "level_number": 27,
+          "title_ar": "تحدي الأرقام 27",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 8 × 4؟",
+            "options": [
+              "30",
+              "32",
+              "33",
+              "35"
+            ],
+            "answer": "32",
+            "explanation_ar": "نكرر العدد 8 مقدار 4 مرات، فيكون الناتج 32.",
+            "world_slug": "math",
+            "level_number": 27
+          },
+          "id": "d62ce436-f8b5-56ee-a4b1-495effe71e6e"
+        },
+        {
+          "level_number": 28,
+          "title_ar": "تحدي الأرقام 28",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 9 × 5؟",
+            "options": [
+              "43",
+              "45",
+              "46",
+              "48"
+            ],
+            "answer": "45",
+            "explanation_ar": "نكرر العدد 9 مقدار 5 مرات، فيكون الناتج 45.",
+            "world_slug": "math",
+            "level_number": 28
+          },
+          "id": "5862f79f-6c0d-51b0-8b97-7a0834d011ca"
+        },
+        {
+          "level_number": 29,
+          "title_ar": "تحدي الأرقام 29",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 10 × 6؟",
+            "options": [
+              "58",
+              "60",
+              "61",
+              "63"
+            ],
+            "answer": "60",
+            "explanation_ar": "نكرر العدد 10 مقدار 6 مرات، فيكون الناتج 60.",
+            "world_slug": "math",
+            "level_number": 29
+          },
+          "id": "91e27907-22dd-56a1-aff9-9f129c9b4dc4"
+        },
+        {
+          "level_number": 30,
+          "title_ar": "تحدي الأرقام 30",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اختر الإجابة الصحيحة.",
+            "question": "كم يساوي 11 × 7؟",
+            "options": [
+              "75",
+              "77",
+              "78",
+              "80"
+            ],
+            "answer": "77",
+            "explanation_ar": "نكرر العدد 11 مقدار 7 مرات، فيكون الناتج 77.",
+            "world_slug": "math",
+            "level_number": 30
+          },
+          "id": "f9c1dea4-61fa-5f4f-83d4-e9ba1a8cdf3c"
+        }
+      ],
+      "sort_order": 2,
+      "id": "902523a7-05f7-5add-83ac-4b5842bbc4dd",
+      "mode_id": "1c6939a7-99b0-52f5-82d6-57c1891b9a0d"
+    },
+    {
+      "slug": "logic",
+      "title_ar": "عالم الذكاء",
+      "title_en": "Logic World",
+      "description_ar": "اكتشف الأنماط واستنتج القواعد المنطقية.",
+      "mode_key": "logic",
+      "levels": [
+        {
+          "level_number": 1,
+          "title_ar": "لغز التفكير 1",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٤، ٦، ٨، ؟",
+            "options": [
+              "٩",
+              "١٠",
+              "١٢",
+              "١٤"
+            ],
+            "answer": "١٠",
+            "explanation_ar": "نزيد ٢ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 1
+          },
+          "id": "fda7836f-fe67-5fe7-8782-e489e4733710"
+        },
+        {
+          "level_number": 2,
+          "title_ar": "لغز التفكير 2",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٥، ١٠، ١٥، ٢٠، ؟",
+            "options": [
+              "٢٢",
+              "٢٥",
+              "٣٠",
+              "٣٥"
+            ],
+            "answer": "٢٥",
+            "explanation_ar": "نزيد ٥ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 2
+          },
+          "id": "b2f8da19-efcf-5abe-ab68-68b4fb0e60d1"
+        },
+        {
+          "level_number": 3,
+          "title_ar": "لغز التفكير 3",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٣، ٥، ٧، ؟",
+            "options": [
+              "٨",
+              "٩",
+              "١٠",
+              "١١"
+            ],
+            "answer": "٩",
+            "explanation_ar": "الأعداد الفردية تزيد بمقدار ٢.",
+            "world_slug": "logic",
+            "level_number": 3
+          },
+          "id": "73915763-1b17-53b8-9962-65015ebf4193"
+        },
+        {
+          "level_number": 4,
+          "title_ar": "لغز التفكير 4",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٣، ٦، ١٢، ٢٤، ؟",
+            "options": [
+              "٣٠",
+              "٣٦",
+              "٤٨",
+              "٥٢"
+            ],
+            "answer": "٤٨",
+            "explanation_ar": "نضاعف العدد في كل خطوة.",
+            "world_slug": "logic",
+            "level_number": 4
+          },
+          "id": "8b254c3c-efd1-5111-83b4-ac2f645539cb"
+        },
+        {
+          "level_number": 5,
+          "title_ar": "لغز التفكير 5",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٤، ٨، ١٦، ؟",
+            "options": [
+              "٢٠",
+              "٢٤",
+              "٣٠",
+              "٣٢"
+            ],
+            "answer": "٣٢",
+            "explanation_ar": "كل عدد يساوي ضعف السابق.",
+            "world_slug": "logic",
+            "level_number": 5
+          },
+          "id": "0c32a005-0917-5f53-84f4-f108d9a526ac"
+        },
+        {
+          "level_number": 6,
+          "title_ar": "لغز التفكير 6",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٤، ٩، ١٦، ؟",
+            "options": [
+              "٢٠",
+              "٢٤",
+              "٢٥",
+              "٣٦"
+            ],
+            "answer": "٢٥",
+            "explanation_ar": "هذه مربعات الأعداد ١ إلى ٥.",
+            "world_slug": "logic",
+            "level_number": 6
+          },
+          "id": "bc5f70fc-7d60-5bf5-b868-ae871766c44d"
+        },
+        {
+          "level_number": 7,
+          "title_ar": "لغز التفكير 7",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١٠، ٩، ٨، ٧، ؟",
+            "options": [
+              "٤",
+              "٥",
+              "٦",
+              "٨"
+            ],
+            "answer": "٦",
+            "explanation_ar": "ننقص ١ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 7
+          },
+          "id": "69704e33-632c-5a53-a48d-24549337d4b3"
+        },
+        {
+          "level_number": 8,
+          "title_ar": "لغز التفكير 8",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٥، ٨، ١١، ؟",
+            "options": [
+              "١٢",
+              "١٣",
+              "١٤",
+              "١٥"
+            ],
+            "answer": "١٤",
+            "explanation_ar": "نزيد ٣ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 8
+          },
+          "id": "4b63fd64-0edd-5400-beaf-4bf858aecb90"
+        },
+        {
+          "level_number": 9,
+          "title_ar": "لغز التفكير 9",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٢، ٤، ٧، ١١، ؟",
+            "options": [
+              "١٤",
+              "١٥",
+              "١٦",
+              "١٧"
+            ],
+            "answer": "١٦",
+            "explanation_ar": "الفروق هي ١ ثم ٢ ثم ٣ ثم ٤ ثم ٥.",
+            "world_slug": "logic",
+            "level_number": 9
+          },
+          "id": "45062315-5517-52fa-a6da-1c7e945ceaab"
+        },
+        {
+          "level_number": 10,
+          "title_ar": "لغز التفكير 10",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٣، ٥، ٨، ١٣، ؟",
+            "options": [
+              "١٨",
+              "٢٠",
+              "٢١",
+              "٢٣"
+            ],
+            "answer": "٢١",
+            "explanation_ar": "كل عدد يساوي مجموع العددين السابقين.",
+            "world_slug": "logic",
+            "level_number": 10
+          },
+          "id": "015c4a48-c28f-5819-a7eb-3dc8dad7e9b5"
+        },
+        {
+          "level_number": 11,
+          "title_ar": "لغز التفكير 11",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١٠٠، ٩٠، ٨٠، ٧٠، ؟",
+            "options": [
+              "٥٠",
+              "٦٠",
+              "٦٥",
+              "٧٥"
+            ],
+            "answer": "٦٠",
+            "explanation_ar": "ننقص ١٠ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 11
+          },
+          "id": "eaf9587a-ee01-5d1c-988f-df78eb13685b"
+        },
+        {
+          "level_number": 12,
+          "title_ar": "لغز التفكير 12",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٣، ٦، ١٠، ١٥، ؟",
+            "options": [
+              "١٨",
+              "٢٠",
+              "٢١",
+              "٢٥"
+            ],
+            "answer": "٢١",
+            "explanation_ar": "نضيف ٢ ثم ٣ ثم ٤ ثم ٥ ثم ٦.",
+            "world_slug": "logic",
+            "level_number": 12
+          },
+          "id": "fc113627-01e6-5841-935a-7c0d12a41387"
+        },
+        {
+          "level_number": 13,
+          "title_ar": "لغز التفكير 13",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٤، ٨، ١٢، ١٦، ؟",
+            "options": [
+              "١٨",
+              "٢٠",
+              "٢٢",
+              "٢٤"
+            ],
+            "answer": "٢٠",
+            "explanation_ar": "نزيد ٤ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 13
+          },
+          "id": "58dabd6a-7ac9-5cce-a383-0fe092c2abac"
+        },
+        {
+          "level_number": 14,
+          "title_ar": "لغز التفكير 14",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٣٠، ٢٥، ٢٠، ١٥، ؟",
+            "options": [
+              "٥",
+              "٨",
+              "١٠",
+              "١٢"
+            ],
+            "answer": "١٠",
+            "explanation_ar": "ننقص ٥ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 14
+          },
+          "id": "e6c77c6b-c35c-54b3-a641-f88b47d49576"
+        },
+        {
+          "level_number": 15,
+          "title_ar": "لغز التفكير 15",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٨، ٢٧، ٦٤، ؟",
+            "options": [
+              "٨١",
+              "١٠٠",
+              "١٢٥",
+              "١٤٤"
+            ],
+            "answer": "١٢٥",
+            "explanation_ar": "هذه مكعبات الأعداد ١ إلى ٥.",
+            "world_slug": "logic",
+            "level_number": 15
+          },
+          "id": "c33d766b-6490-5dbc-9bc0-54d60f839179"
+        },
+        {
+          "level_number": 16,
+          "title_ar": "لغز التفكير 16",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٦، ١٢، ٢٠، ٣٠، ؟",
+            "options": [
+              "٣٦",
+              "٤٠",
+              "٤٢",
+              "٤٨"
+            ],
+            "answer": "٤٢",
+            "explanation_ar": "نضيف ٤ ثم ٦ ثم ٨ ثم ١٠ ثم ١٢.",
+            "world_slug": "logic",
+            "level_number": 16
+          },
+          "id": "0ee96c4a-4187-55a5-bb32-d3f47b6bfda6"
+        },
+        {
+          "level_number": 17,
+          "title_ar": "لغز التفكير 17",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٧، ١٤، ٢١، ٢٨، ؟",
+            "options": [
+              "٣٢",
+              "٣٥",
+              "٤٠",
+              "٤٢"
+            ],
+            "answer": "٣٥",
+            "explanation_ar": "مضاعفات العدد ٧.",
+            "world_slug": "logic",
+            "level_number": 17
+          },
+          "id": "5b768e4a-dd79-5fea-bdcb-ef6c66a8d05a"
+        },
+        {
+          "level_number": 18,
+          "title_ar": "لغز التفكير 18",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٥٠، ٤٥، ٣٥، ٢٠، ؟",
+            "options": [
+              "٠",
+              "٥",
+              "١٠",
+              "١٥"
+            ],
+            "answer": "٠",
+            "explanation_ar": "ننقص ٥ ثم ١٠ ثم ١٥ ثم ٢٠.",
+            "world_slug": "logic",
+            "level_number": 18
+          },
+          "id": "a15acf86-aeb9-5692-9f83-8c94902ddf57"
+        },
+        {
+          "level_number": 19,
+          "title_ar": "لغز التفكير 19",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٢، ٦، ٢٤، ؟",
+            "options": [
+              "٤٨",
+              "٩٦",
+              "١٢٠",
+              "١٤٤"
+            ],
+            "answer": "١٢٠",
+            "explanation_ar": "نضرب في ٢ ثم ٣ ثم ٤ ثم ٥.",
+            "world_slug": "logic",
+            "level_number": 19
+          },
+          "id": "b14bf07c-c8bd-5745-8fa0-7becf5482afc"
+        },
+        {
+          "level_number": 20,
+          "title_ar": "لغز التفكير 20",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٧، ١٢، ١٧، ؟",
+            "options": [
+              "٢٠",
+              "٢١",
+              "٢٢",
+              "٢٣"
+            ],
+            "answer": "٢٢",
+            "explanation_ar": "نزيد ٥ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 20
+          },
+          "id": "a0ee6518-5865-5e1d-83b7-ba2bc72ac976"
+        },
+        {
+          "level_number": 21,
+          "title_ar": "لغز التفكير 21",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٤، ٧، ١٠، ١٣، ؟",
+            "options": [
+              "١٤",
+              "١٥",
+              "١٦",
+              "١٧"
+            ],
+            "answer": "١٦",
+            "explanation_ar": "نزيد ٣ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 21
+          },
+          "id": "47683583-9567-5744-a735-e06765d56951"
+        },
+        {
+          "level_number": 22,
+          "title_ar": "لغز التفكير 22",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٥، ٢٥، ١٢٥، ؟",
+            "options": [
+              "٢٥٠",
+              "٣٧٥",
+              "٥٠٠",
+              "٦٢٥"
+            ],
+            "answer": "٦٢٥",
+            "explanation_ar": "نضرب في ٥ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 22
+          },
+          "id": "e11273e3-41db-582a-b2ab-0ca8f45b8a56"
+        },
+        {
+          "level_number": 23,
+          "title_ar": "لغز التفكير 23",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٩، ١٨، ٢٧، ٣٦، ؟",
+            "options": [
+              "٤٠",
+              "٤٢",
+              "٤٥",
+              "٥٤"
+            ],
+            "answer": "٤٥",
+            "explanation_ar": "مضاعفات العدد ٩.",
+            "world_slug": "logic",
+            "level_number": 23
+          },
+          "id": "d7e38905-3b67-509c-b183-1d170ef238cd"
+        },
+        {
+          "level_number": 24,
+          "title_ar": "لغز التفكير 24",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٦٤، ٣٢، ١٦، ٨، ؟",
+            "options": [
+              "٢",
+              "٣",
+              "٤",
+              "٦"
+            ],
+            "answer": "٤",
+            "explanation_ar": "نقسم على ٢ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 24
+          },
+          "id": "2a5d5ef9-aa2f-5cac-90bd-3956e1ae4c1c"
+        },
+        {
+          "level_number": 25,
+          "title_ar": "لغز التفكير 25",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٤، ٧، ١١، ١٦، ؟",
+            "options": [
+              "٢٠",
+              "٢١",
+              "٢٢",
+              "٢٣"
+            ],
+            "answer": "٢٢",
+            "explanation_ar": "الفروق تزيد: ٢ ثم ٣ ثم ٤ ثم ٥ ثم ٦.",
+            "world_slug": "logic",
+            "level_number": 25
+          },
+          "id": "96837468-f834-5243-b6b1-7e9dad70db6b"
+        },
+        {
+          "level_number": 26,
+          "title_ar": "لغز التفكير 26",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٣، ٩، ٢٧، ٨١، ؟",
+            "options": [
+              "١٦٢",
+              "١٨٩",
+              "٢١٦",
+              "٢٤٣"
+            ],
+            "answer": "٢٤٣",
+            "explanation_ar": "نضرب في ٣ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 26
+          },
+          "id": "9ad4c691-d0cd-5a88-95d8-a71b3e73c9c3"
+        },
+        {
+          "level_number": 27,
+          "title_ar": "لغز التفكير 27",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٤، ٢، ٥، ٣، ٦، ؟",
+            "options": [
+              "٤",
+              "٥",
+              "٦",
+              "٧"
+            ],
+            "answer": "٤",
+            "explanation_ar": "سلسلتان متداخلتان: ١،٢،٣،٤ و٤،٥،٦.",
+            "world_slug": "logic",
+            "level_number": 27
+          },
+          "id": "6f20b863-6cd3-5c49-a00a-9659d9015b40"
+        },
+        {
+          "level_number": 28,
+          "title_ar": "لغز التفكير 28",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ١٠، ٤، ٢٠، ٦، ٣٠، ؟",
+            "options": [
+              "٧",
+              "٨",
+              "١٠",
+              "١٢"
+            ],
+            "answer": "٨",
+            "explanation_ar": "الأعداد في المكان الفردي تزيد ٢.",
+            "world_slug": "logic",
+            "level_number": 28
+          },
+          "id": "f6c973c1-ea95-52ff-848e-1c55ab0e51a2"
+        },
+        {
+          "level_number": 29,
+          "title_ar": "لغز التفكير 29",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ١، ٢، ٣، ٥، ٨، ؟",
+            "options": [
+              "١١",
+              "١٢",
+              "١٣",
+              "١٥"
+            ],
+            "answer": "١٣",
+            "explanation_ar": "كل عدد مجموع العددين السابقين.",
+            "world_slug": "logic",
+            "level_number": 29
+          },
+          "id": "b3021953-e626-5b97-b501-92f1c184155a"
+        },
+        {
+          "level_number": 30,
+          "title_ar": "لغز التفكير 30",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١٢، ١١، ٩، ٦، ٢، ؟",
+            "options": [
+              "−٣",
+              "−٢",
+              "٠",
+              "١"
+            ],
+            "answer": "−٣",
+            "explanation_ar": "ننقص ١ ثم ٢ ثم ٣ ثم ٤ ثم ٥.",
+            "world_slug": "logic",
+            "level_number": 30
+          },
+          "id": "6c770c3f-7141-503d-ab73-bea05aa232cd"
+        },
+        {
+          "level_number": 31,
+          "title_ar": "لغز التفكير 31",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٨، ١٦، ٢٤، ٣٢، ؟",
+            "options": [
+              "٣٦",
+              "٤٠",
+              "٤٢",
+              "٤٨"
+            ],
+            "answer": "٤٠",
+            "explanation_ar": "نزيد ٨ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 31
+          },
+          "id": "32201c0b-eb08-5f98-b270-e92c6e842dd1"
+        },
+        {
+          "level_number": 32,
+          "title_ar": "لغز التفكير 32",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٢، ٤، ٨، ١٦، ؟",
+            "options": [
+              "٢٤",
+              "٢٨",
+              "٣٠",
+              "٣٢"
+            ],
+            "answer": "٣٢",
+            "explanation_ar": "نضاعف العدد في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 32
+          },
+          "id": "be301448-71a8-5256-ba49-225875f64f04"
+        },
+        {
+          "level_number": 33,
+          "title_ar": "لغز التفكير 33",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١٠، ٢٠، ١٧، ٣٤، ٣١، ؟",
+            "options": [
+              "٤٠",
+              "٥٢",
+              "٦٢",
+              "٦٤"
+            ],
+            "answer": "٦٢",
+            "explanation_ar": "نضرب في ٢ ثم ننقص ٣ بالتناوب.",
+            "world_slug": "logic",
+            "level_number": 33
+          },
+          "id": "34dfa19f-78e7-5364-ad2d-0286cd4f5004"
+        },
+        {
+          "level_number": 34,
+          "title_ar": "لغز التفكير 34",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٥، ١٠، ٨، ١٦، ١٤، ؟",
+            "options": [
+              "١٨",
+              "٢٠",
+              "٢٦",
+              "٢٨"
+            ],
+            "answer": "٢٨",
+            "explanation_ar": "نضرب في ٢ ثم ننقص ٢ بالتناوب.",
+            "world_slug": "logic",
+            "level_number": 34
+          },
+          "id": "b9e4b5f6-8ffc-5d94-9d86-6bdd99d544ce"
+        },
+        {
+          "level_number": 35,
+          "title_ar": "لغز التفكير 35",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢٥، ٢٠، ١٥، ١٠، ؟",
+            "options": [
+              "٠",
+              "٣",
+              "٥",
+              "٨"
+            ],
+            "answer": "٥",
+            "explanation_ar": "ننقص ٥ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 35
+          },
+          "id": "34970022-a280-5160-b666-8db19b11d3f7"
+        },
+        {
+          "level_number": 36,
+          "title_ar": "لغز التفكير 36",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٣، ٩، ٢٧، ؟",
+            "options": [
+              "٥٤",
+              "٧٢",
+              "٨١",
+              "٩٠"
+            ],
+            "answer": "٨١",
+            "explanation_ar": "نضرب في ٣ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 36
+          },
+          "id": "cbb8efe7-8131-5338-a2d5-be659275cb2a"
+        },
+        {
+          "level_number": 37,
+          "title_ar": "لغز التفكير 37",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١٢٠، ٦٠، ٣٠، ١٥، ؟",
+            "options": [
+              "٥",
+              "٧",
+              "٧٫٥",
+              "١٠"
+            ],
+            "answer": "٧٫٥",
+            "explanation_ar": "نقسم على ٢ في كل مرة.",
+            "world_slug": "logic",
+            "level_number": 37
+          },
+          "id": "499d433d-7315-5123-96a3-284fc6a09c12"
+        },
+        {
+          "level_number": 38,
+          "title_ar": "لغز التفكير 38",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٢، ٣، ٥، ٧، ١١، ؟",
+            "options": [
+              "١٢",
+              "١٣",
+              "١٥",
+              "١٧"
+            ],
+            "answer": "١٣",
+            "explanation_ar": "هذه الأعداد الأولية بالترتيب.",
+            "world_slug": "logic",
+            "level_number": 38
+          },
+          "id": "0e886a4a-18fb-5811-93e9-a51bfa635e18"
+        },
+        {
+          "level_number": 39,
+          "title_ar": "لغز التفكير 39",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ١، ٤، ١٠، ١٩، ٣١، ؟",
+            "options": [
+              "٤٠",
+              "٤٣",
+              "٤٦",
+              "٤٩"
+            ],
+            "answer": "٤٦",
+            "explanation_ar": "نضيف ٣ ثم ٦ ثم ٩ ثم ١٢ ثم ١٥.",
+            "world_slug": "logic",
+            "level_number": 39
+          },
+          "id": "83dc8ea0-df99-5d82-ae1a-c64e9bc36cfc"
+        },
+        {
+          "level_number": 40,
+          "title_ar": "لغز التفكير 40",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "choice",
+            "instruction_ar": "اكتشف القاعدة ثم اختر العدد التالي.",
+            "question": "ما العدد التالي؟ ٣، ٤، ٦، ٩، ١٣، ؟",
+            "options": [
+              "١٦",
+              "١٧",
+              "١٨",
+              "١٩"
+            ],
+            "answer": "١٨",
+            "explanation_ar": "نضيف ١ ثم ٢ ثم ٣ ثم ٤ ثم ٥.",
+            "world_slug": "logic",
+            "level_number": 40
+          },
+          "id": "2ce5d732-b227-5838-a904-f1576f2afb79"
+        }
+      ],
+      "sort_order": 3,
+      "id": "d625985d-5c19-54cd-9d9b-125d5d4b2065",
+      "mode_id": "91f7bbec-c177-5544-9cdb-5e5ae3dfd7d8"
+    },
+    {
+      "slug": "words",
+      "title_ar": "عالم الكلمات",
+      "title_en": "Words World",
+      "description_ar": "كوّن الكلمات من الحروف اعتماداً على المعاني والصور.",
+      "mode_key": "words",
+      "levels": [
+        {
+          "level_number": 1,
+          "title_ar": "كلمات وصور 1",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "جسم مضيء نراه في السماء ليلاً",
+            "emoji": "🌙",
+            "letters": [
+              "م",
+              "ر",
+              "ق"
+            ],
+            "answer": "قمر",
+            "world_slug": "words",
+            "level_number": 1
+          },
+          "id": "bbc56975-03c4-54d0-b2fc-a35610d6c742"
+        },
+        {
+          "level_number": 2,
+          "title_ar": "كلمات وصور 2",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "نجم يضيء نهارنا ويمنح الأرض الدفء",
+            "emoji": "☀️",
+            "letters": [
+              "م",
+              "س",
+              "ش"
+            ],
+            "answer": "شمس",
+            "world_slug": "words",
+            "level_number": 2
+          },
+          "id": "5e64dd85-7e78-5fe8-94ae-15dc0be83439"
+        },
+        {
+          "level_number": 3,
+          "title_ar": "كلمات وصور 3",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "جسم لامع بعيد في السماء",
+            "emoji": "⭐",
+            "letters": [
+              "ج",
+              "م",
+              "ن"
+            ],
+            "answer": "نجم",
+            "world_slug": "words",
+            "level_number": 3
+          },
+          "id": "31937842-ac78-5dd2-9f2d-e74ac55c4c1d"
+        },
+        {
+          "level_number": 4,
+          "title_ar": "كلمات وصور 4",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "مسطح مائي واسع ومالح",
+            "emoji": "🌊",
+            "letters": [
+              "ح",
+              "ر",
+              "ب"
+            ],
+            "answer": "بحر",
+            "world_slug": "words",
+            "level_number": 4
+          },
+          "id": "13c477cd-5f20-51f1-9123-ca8d882882ad"
+        },
+        {
+          "level_number": 5,
+          "title_ar": "كلمات وصور 5",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "مجرى ماء عذب يجري بين اليابسة",
+            "emoji": "🏞️",
+            "letters": [
+              "ه",
+              "ر",
+              "ن"
+            ],
+            "answer": "نهر",
+            "world_slug": "words",
+            "level_number": 5
+          },
+          "id": "9dcd0f69-8cee-5fa8-82b5-8e91bd94e274"
+        },
+        {
+          "level_number": 6,
+          "title_ar": "كلمات وصور 6",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "أرض مرتفعة لها قمة",
+            "emoji": "⛰️",
+            "letters": [
+              "ب",
+              "ل",
+              "ج"
+            ],
+            "answer": "جبل",
+            "world_slug": "words",
+            "level_number": 6
+          },
+          "id": "3080a165-605c-5206-89d1-6673ce9626c7"
+        },
+        {
+          "level_number": 7,
+          "title_ar": "كلمات وصور 7",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "جزء ملون جميل من النبات",
+            "emoji": "🌸",
+            "letters": [
+              "ه",
+              "ر",
+              "ة",
+              "ز"
+            ],
+            "answer": "زهرة",
+            "world_slug": "words",
+            "level_number": 7
+          },
+          "id": "0891b1ab-d6f7-5d19-b6e4-14e9f8335285"
+        },
+        {
+          "level_number": 8,
+          "title_ar": "كلمات وصور 8",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "مكان نتعلم فيه ونلتقي بالمعلمين",
+            "emoji": "🏫",
+            "letters": [
+              "د",
+              "ر",
+              "س",
+              "ة",
+              "م"
+            ],
+            "answer": "مدرسة",
+            "world_slug": "words",
+            "level_number": 8
+          },
+          "id": "8b24eaf2-1cc9-57e7-94c4-1b4766e62c14"
+        },
+        {
+          "level_number": 9,
+          "title_ar": "كلمات وصور 9",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "صفحات نقرأ منها القصص والمعلومات",
+            "emoji": "📚",
+            "letters": [
+              "ت",
+              "ا",
+              "ب",
+              "ك"
+            ],
+            "answer": "كتاب",
+            "world_slug": "words",
+            "level_number": 9
+          },
+          "id": "4738a3d6-bd7a-5ad4-b3b1-ff0efba341a1"
+        },
+        {
+          "level_number": 10,
+          "title_ar": "كلمات وصور 10",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "أداة نكتب ونرسم بها",
+            "emoji": "✏️",
+            "letters": [
+              "ل",
+              "م",
+              "ق"
+            ],
+            "answer": "قلم",
+            "world_slug": "words",
+            "level_number": 10
+          },
+          "id": "f56ff121-430b-5f8b-875e-691992bf1ab4"
+        },
+        {
+          "level_number": 11,
+          "title_ar": "كلمات وصور 11",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "يفتح ويغلق للدخول والخروج",
+            "emoji": "🚪",
+            "letters": [
+              "ا",
+              "ب",
+              "ب"
+            ],
+            "answer": "باب",
+            "world_slug": "words",
+            "level_number": 11
+          },
+          "id": "fb03c7e0-1ce2-584b-9581-a6fb7632a946"
+        },
+        {
+          "level_number": 12,
+          "title_ar": "كلمات وصور 12",
+          "difficulty": "easy",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "فتحة في الجدار يدخل منها الضوء والهواء",
+            "emoji": "🪟",
+            "letters": [
+              "ا",
+              "ف",
+              "ذ",
+              "ة",
+              "ن"
+            ],
+            "answer": "نافذة",
+            "world_slug": "words",
+            "level_number": 12
+          },
+          "id": "0207dcd5-829c-59e0-bd4e-be8680ca415d"
+        },
+        {
+          "level_number": 13,
+          "title_ar": "كلمات وصور 13",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "وسيلة نقل تسير على الطريق",
+            "emoji": "🚗",
+            "letters": [
+              "ي",
+              "ا",
+              "ر",
+              "ة",
+              "س"
+            ],
+            "answer": "سيارة",
+            "world_slug": "words",
+            "level_number": 13
+          },
+          "id": "d070f676-f7e3-5dbb-b88b-a91d07975b1c"
+        },
+        {
+          "level_number": 14,
+          "title_ar": "كلمات وصور 14",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "وسيلة نقل تطير في السماء",
+            "emoji": "✈️",
+            "letters": [
+              "ا",
+              "ئ",
+              "ر",
+              "ة",
+              "ط"
+            ],
+            "answer": "طائرة",
+            "world_slug": "words",
+            "level_number": 14
+          },
+          "id": "da42bee2-9795-5a18-8f8f-000da2c4b4d3"
+        },
+        {
+          "level_number": 15,
+          "title_ar": "كلمات وصور 15",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "وسيلة نقل كبيرة تسير في البحر",
+            "emoji": "🚢",
+            "letters": [
+              "ف",
+              "ي",
+              "ن",
+              "ة",
+              "س"
+            ],
+            "answer": "سفينة",
+            "world_slug": "words",
+            "level_number": 15
+          },
+          "id": "16455773-0c1d-580c-9e5f-9658be1e4ece"
+        },
+        {
+          "level_number": 16,
+          "title_ar": "كلمات وصور 16",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "جهاز نستخدمه للعمل والتعلم",
+            "emoji": "💻",
+            "letters": [
+              "ا",
+              "س",
+              "و",
+              "ب",
+              "ح"
+            ],
+            "answer": "حاسوب",
+            "world_slug": "words",
+            "level_number": 16
+          },
+          "id": "f730a176-350b-581f-b7b6-a8df6c706185"
+        },
+        {
+          "level_number": 17,
+          "title_ar": "كلمات وصور 17",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "جهاز نتحدث به ونتواصل",
+            "emoji": "📱",
+            "letters": [
+              "ا",
+              "ت",
+              "ف",
+              "ه"
+            ],
+            "answer": "هاتف",
+            "world_slug": "words",
+            "level_number": 17
+          },
+          "id": "d99f22ce-0e41-596a-bbc8-3d34f460795b"
+        },
+        {
+          "level_number": 18,
+          "title_ar": "كلمات وصور 18",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "أداة نستخدمها لفتح القفل",
+            "emoji": "🔑",
+            "letters": [
+              "ف",
+              "ت",
+              "ا",
+              "ح",
+              "م"
+            ],
+            "answer": "مفتاح",
+            "world_slug": "words",
+            "level_number": 18
+          },
+          "id": "9a0c9fa8-b743-5d00-82de-69968212aa14"
+        },
+        {
+          "level_number": 19,
+          "title_ar": "كلمات وصور 19",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "أداة لمعرفة الوقت",
+            "emoji": "⌚",
+            "letters": [
+              "ا",
+              "ع",
+              "ة",
+              "س"
+            ],
+            "answer": "ساعة",
+            "world_slug": "words",
+            "level_number": 19
+          },
+          "id": "be60d905-69fd-5229-af44-43edc0a5cacc"
+        },
+        {
+          "level_number": 20,
+          "title_ar": "كلمات وصور 20",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "فاكهة مستديرة قد تكون حمراء أو خضراء",
+            "emoji": "🍎",
+            "letters": [
+              "ف",
+              "ا",
+              "ح",
+              "ة",
+              "ت"
+            ],
+            "answer": "تفاحة",
+            "world_slug": "words",
+            "level_number": 20
+          },
+          "id": "764ce355-8c65-54df-bcf5-75dc0b90a4d8"
+        },
+        {
+          "level_number": 21,
+          "title_ar": "كلمات وصور 21",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "فاكهة صفراء طويلة",
+            "emoji": "🍌",
+            "letters": [
+              "و",
+              "ز",
+              "ة",
+              "م"
+            ],
+            "answer": "موزة",
+            "world_slug": "words",
+            "level_number": 21
+          },
+          "id": "c1a24287-6f63-5578-acec-1e7e190e321b"
+        },
+        {
+          "level_number": 22,
+          "title_ar": "كلمات وصور 22",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "فاكهة حمضية لونها غالباً برتقالي",
+            "emoji": "🍊",
+            "letters": [
+              "ر",
+              "ت",
+              "ق",
+              "ا",
+              "ل",
+              "ب"
+            ],
+            "answer": "برتقال",
+            "world_slug": "words",
+            "level_number": 22
+          },
+          "id": "4625177b-3933-55e6-bb40-9ea7eb44a866"
+        },
+        {
+          "level_number": 23,
+          "title_ar": "كلمات وصور 23",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "حشرة جميلة لها جناحان ملونان",
+            "emoji": "🦋",
+            "letters": [
+              "ر",
+              "ا",
+              "ش",
+              "ة",
+              "ف"
+            ],
+            "answer": "فراشة",
+            "world_slug": "words",
+            "level_number": 23
+          },
+          "id": "9b02e99f-9df1-5e66-aee1-6d8d48d33fc9"
+        },
+        {
+          "level_number": 24,
+          "title_ar": "كلمات وصور 24",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "طائر صغير يغرد",
+            "emoji": "🐦",
+            "letters": [
+              "ص",
+              "ف",
+              "و",
+              "ر",
+              "ع"
+            ],
+            "answer": "عصفور",
+            "world_slug": "words",
+            "level_number": 24
+          },
+          "id": "b8e5e92a-9f63-54f6-af8f-f3b61ebabc2b"
+        },
+        {
+          "level_number": 25,
+          "title_ar": "كلمات وصور 25",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "حيوان يحمل بيتاً صلباً على ظهره",
+            "emoji": "🐢",
+            "letters": [
+              "ل",
+              "ح",
+              "ف",
+              "ا",
+              "ة",
+              "س"
+            ],
+            "answer": "سلحفاة",
+            "world_slug": "words",
+            "level_number": 25
+          },
+          "id": "51315ed2-2cf3-5cb1-a6cd-c018a10eaead"
+        },
+        {
+          "level_number": 26,
+          "title_ar": "كلمات وصور 26",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "حيوان بحري ذكي يقفز فوق الماء",
+            "emoji": "🐬",
+            "letters": [
+              "ل",
+              "ف",
+              "ي",
+              "ن",
+              "د"
+            ],
+            "answer": "دلفين",
+            "world_slug": "words",
+            "level_number": 26
+          },
+          "id": "6e9fbc2a-c630-5356-b9ba-c7351f41845f"
+        },
+        {
+          "level_number": 27,
+          "title_ar": "كلمات وصور 27",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "حيوان مفترس يلقب بملك الغابة",
+            "emoji": "🦁",
+            "letters": [
+              "س",
+              "د",
+              "أ"
+            ],
+            "answer": "أسد",
+            "world_slug": "words",
+            "level_number": 27
+          },
+          "id": "4a17dd61-472b-56cf-83bc-1a8aa84453e5"
+        },
+        {
+          "level_number": 28,
+          "title_ar": "كلمات وصور 28",
+          "difficulty": "medium",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "حيوان مخطط يعيش في البرية",
+            "emoji": "🐅",
+            "letters": [
+              "م",
+              "ر",
+              "ن"
+            ],
+            "answer": "نمر",
+            "world_slug": "words",
+            "level_number": 28
+          },
+          "id": "139fde45-71e2-5b48-a184-777e0c8d6b3c"
+        },
+        {
+          "level_number": 29,
+          "title_ar": "كلمات وصور 29",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "حيوان قوي نركبه أحياناً",
+            "emoji": "🐎",
+            "letters": [
+              "ص",
+              "ا",
+              "ن",
+              "ح"
+            ],
+            "answer": "حصان",
+            "world_slug": "words",
+            "level_number": 29
+          },
+          "id": "5ad45c63-d28b-5260-b0ca-112b5afbeafd"
+        },
+        {
+          "level_number": 30,
+          "title_ar": "كلمات وصور 30",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "حيوان صغير له أذنان طويلتان",
+            "emoji": "🐇",
+            "letters": [
+              "ر",
+              "ن",
+              "ب",
+              "أ"
+            ],
+            "answer": "أرنب",
+            "world_slug": "words",
+            "level_number": 30
+          },
+          "id": "c44a6a26-9e3f-5780-b53c-5a1fa228825e"
+        },
+        {
+          "level_number": 31,
+          "title_ar": "كلمات وصور 31",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "أرض فيها أشجار مثمرة",
+            "emoji": "🌳",
+            "letters": [
+              "س",
+              "ت",
+              "ا",
+              "ن",
+              "ب"
+            ],
+            "answer": "بستان",
+            "world_slug": "words",
+            "level_number": 31
+          },
+          "id": "eb568007-f62a-5bfc-8c65-a3958d8a981a"
+        },
+        {
+          "level_number": 32,
+          "title_ar": "كلمات وصور 32",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "مكان فيه نباتات وأزهار وأشجار",
+            "emoji": "🌷",
+            "letters": [
+              "د",
+              "ي",
+              "ق",
+              "ة",
+              "ح"
+            ],
+            "answer": "حديقة",
+            "world_slug": "words",
+            "level_number": 32
+          },
+          "id": "ca9f26a3-a0ef-5752-af0f-c7cccb1ec4f2"
+        },
+        {
+          "level_number": 33,
+          "title_ar": "كلمات وصور 33",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "أرض واسعة قليلة المطر",
+            "emoji": "🏜️",
+            "letters": [
+              "ح",
+              "ر",
+              "ا",
+              "ء",
+              "ص"
+            ],
+            "answer": "صحراء",
+            "world_slug": "words",
+            "level_number": 33
+          },
+          "id": "9f699b31-dc3d-5698-b7f1-6021dae769a8"
+        },
+        {
+          "level_number": 34,
+          "title_ar": "كلمات وصور 34",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "تجمع من قطرات الماء في السماء",
+            "emoji": "☁️",
+            "letters": [
+              "ي",
+              "م",
+              "ة",
+              "غ"
+            ],
+            "answer": "غيمة",
+            "world_slug": "words",
+            "level_number": 34
+          },
+          "id": "7b5e7a7b-67a7-5a3e-909e-3c143c4587c1"
+        },
+        {
+          "level_number": 35,
+          "title_ar": "كلمات وصور 35",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "ماء ينزل من السحب",
+            "emoji": "🌧️",
+            "letters": [
+              "ط",
+              "ر",
+              "م"
+            ],
+            "answer": "مطر",
+            "world_slug": "words",
+            "level_number": 35
+          },
+          "id": "792843ef-f8d8-5806-bb5a-4851c47b7fb9"
+        },
+        {
+          "level_number": 36,
+          "title_ar": "كلمات وصور 36",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "هواء يتحرك من مكان إلى آخر",
+            "emoji": "💨",
+            "letters": [
+              "ي",
+              "ا",
+              "ح",
+              "ر"
+            ],
+            "answer": "رياح",
+            "world_slug": "words",
+            "level_number": 36
+          },
+          "id": "f20df60b-dc05-57e5-ab82-ad88ab4aff2b"
+        },
+        {
+          "level_number": 37,
+          "title_ar": "كلمات وصور 37",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "شخص نحب اللعب والتعاون معه",
+            "emoji": "🤝",
+            "letters": [
+              "د",
+              "ي",
+              "ق",
+              "ص"
+            ],
+            "answer": "صديق",
+            "world_slug": "words",
+            "level_number": 37
+          },
+          "id": "7aa1a8aa-8ea1-50a7-a199-a774d564d269"
+        },
+        {
+          "level_number": 38,
+          "title_ar": "كلمات وصور 38",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "أشخاص تجمعهم المحبة والقرابة",
+            "emoji": "👨‍👩‍👧‍👦",
+            "letters": [
+              "ا",
+              "ئ",
+              "ل",
+              "ة",
+              "ع"
+            ],
+            "answer": "عائلة",
+            "world_slug": "words",
+            "level_number": 38
+          },
+          "id": "9a238121-392f-5f15-b03a-ba0a065a838b"
+        },
+        {
+          "level_number": 39,
+          "title_ar": "كلمات وصور 39",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "نشاط ممتع نمارسه للتسلية",
+            "emoji": "🧩",
+            "letters": [
+              "ع",
+              "ب",
+              "ة",
+              "ل"
+            ],
+            "answer": "لعبة",
+            "world_slug": "words",
+            "level_number": 39
+          },
+          "id": "baef1eed-af3b-5922-b993-07c8179bf256"
+        },
+        {
+          "level_number": 40,
+          "title_ar": "كلمات وصور 40",
+          "difficulty": "hard",
+          "recommended_min_age": 6,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "رتّب الحروف لتكوين الكلمة المناسبة للصورة والوصف.",
+            "clue_ar": "تعبير جميل يظهر على الوجه عند الفرح",
+            "emoji": "😊",
+            "letters": [
+              "ب",
+              "ت",
+              "س",
+              "ا",
+              "م",
+              "ة",
+              "ا"
+            ],
+            "answer": "ابتسامة",
+            "world_slug": "words",
+            "level_number": 40
+          },
+          "id": "7072fb40-0f65-5bac-aeca-67b6b865ba05"
+        }
+      ],
+      "sort_order": 4,
+      "id": "76963bd8-a4f7-59ec-8f21-904f0f68bdb3",
+      "mode_id": "499681db-7271-5699-b92b-d388e40ebaaa"
+    }
+  ]
+}

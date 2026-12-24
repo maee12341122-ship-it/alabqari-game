@@ -1,0 +1,364 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/api_client.dart';
+import '../core/app_config.dart';
+import '../core/local_progress_store.dart';
+import '../core/theme.dart';
+
+class AccountScreen extends StatefulWidget {
+  const AccountScreen({super.key});
+
+  @override
+  State<AccountScreen> createState() => _AccountScreenState();
+}
+
+class _AccountScreenState extends State<AccountScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _displayName = TextEditingController();
+  final _playerName = TextEditingController();
+  final _store = LocalProgressStore();
+  final _api = ApiClient();
+  bool _register = false;
+  bool _busy = false;
+  String _playerKind = 'child';
+  String _ageBand = 'early_school';
+  List<Map<String, dynamic>> _players = [];
+  String? _activePlayer;
+  String? _message;
+  bool _error = false;
+
+  SupabaseClient? get _supabase => AppConfig.supabaseConfigured
+      ? Supabase.instance.client
+      : null;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadPlayers());
+  }
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _displayName.dispose();
+    _playerName.dispose();
+    _api.close();
+    super.dispose();
+  }
+
+  Future<void> _loadPlayers() async {
+    final saved = await _store.activePlayerId();
+    final client = _supabase;
+    if (client == null || client.auth.currentUser == null) {
+      if (mounted) setState(() => _activePlayer = saved);
+      return;
+    }
+    try {
+      final rows = await client
+          .from('player_profiles')
+          .select('id,display_name,player_kind,age_band,is_active')
+          .eq('is_active', true)
+          .order('created_at');
+      if (!mounted) return;
+      final loaded = List<Map<String, dynamic>>.from(rows);
+      final savedExists = loaded.any((player) => player['id'] == saved);
+      final selected = savedExists ? saved : (loaded.isEmpty ? null : loaded.first['id'] as String);
+      setState(() {
+        _players = loaded;
+        _activePlayer = selected;
+      });
+      if (selected != null) {
+        await _store.setActivePlayerId(selected);
+        await _syncLocalProgress(selected);
+        await _loadCloudProgress(selected);
+      }
+    } catch (error) {
+      _show('تعذر تحميل ملفات اللاعبين: $error', isError: true);
+    }
+  }
+
+  void _show(String message, {bool isError = false}) {
+    if (!mounted) return;
+    setState(() {
+      _message = message;
+      _error = isError;
+    });
+  }
+
+  Future<void> _authenticate() async {
+    final client = _supabase;
+    if (client == null) return;
+    if (_email.text.trim().isEmpty || _password.text.length < 8) {
+      _show('أدخل البريد وكلمة مرور لا تقل عن ٨ أحرف.', isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      if (_register) {
+        await client.auth.signUp(
+          email: _email.text.trim(),
+          password: _password.text,
+          data: {'display_name': _displayName.text.trim()},
+        );
+        _show('تم إرسال طلب إنشاء الحساب. تحقق من بريدك إذا كان تأكيد البريد مفعّلاً.');
+      } else {
+        await client.auth.signInWithPassword(
+          email: _email.text.trim(),
+          password: _password.text,
+        );
+        _show('تم تسجيل الدخول بنجاح.');
+        await _loadPlayers();
+      }
+    } on AuthException catch (error) {
+      _show(error.message, isError: true);
+    } catch (error) {
+      _show('تعذر إكمال العملية: $error', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _createPlayer() async {
+    final client = _supabase;
+    final user = client?.auth.currentUser;
+    if (client == null || user == null) return;
+    final name = _playerName.text.trim();
+    if (name.isEmpty || name.length > 40) {
+      _show('اكتب اسماً من حرف إلى ٤٠ حرفاً.', isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final row = await client.from('player_profiles').insert({
+        'parent_user_id': user.id,
+        'player_kind': _playerKind,
+        'display_name': name,
+        'age_band': _ageBand,
+      }).select('id,display_name,player_kind,age_band,is_active').single();
+      if (!mounted) return;
+      setState(() => _players = [..._players, Map<String, dynamic>.from(row)]);
+      await _selectPlayer(row['id'] as String);
+      if (!mounted) return;
+      _playerName.clear();
+      _show('تم إنشاء ملف اللاعب.');
+    } on PostgrestException catch (error) {
+      _show(error.message, isError: true);
+    } catch (error) {
+      _show('تعذر إنشاء الملف: $error', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _selectPlayer(String id) async {
+    await _store.setActivePlayerId(id);
+    if (mounted) setState(() => _activePlayer = id);
+    await _syncLocalProgress(id);
+    await _loadCloudProgress(id);
+  }
+
+  Future<Map<String, dynamic>?> _syncLocalProgress(String playerId, {bool force = false}) async {
+    final client = _supabase;
+    final token = client?.auth.currentSession?.accessToken;
+    if (client == null || token == null || !AppConfig.apiConfigured) return null;
+    if (!force && !(await _store.hasPendingSync())) return null;
+    try {
+      final rows = await _store.exportSyncProgress();
+      if (rows.isEmpty) {
+        await _store.markPendingSyncCompleted();
+        return {'importedLevels': 0};
+      }
+      final result = await _api.claimGuestProgress(
+        accessToken: token,
+        playerId: playerId,
+        claimId: _store.createOperationId(),
+        progress: rows,
+      );
+      await _store.markPendingSyncCompleted();
+      return result;
+    } catch (_) {
+      // Keep the local queue pending and retry after the next successful connection.
+      return null;
+    }
+  }
+
+  Future<void> _loadCloudProgress(String playerId) async {
+    final client = _supabase;
+    final token = client?.auth.currentSession?.accessToken;
+    if (client == null || token == null || !AppConfig.apiConfigured) return;
+    try {
+      final data = await _api.getProgress(accessToken: token, playerId: playerId);
+      final progress = data['progress'];
+      if (progress is List) await _store.importCloudProgress(progress);
+      final wallet = data['wallet'];
+      if (wallet is Map) {
+        await _store.setCloudWallet(
+          coins: (wallet['coins_balance'] as num?)?.toInt() ?? 0,
+          xp: (wallet['xp_balance'] as num?)?.toInt() ?? 0,
+        );
+      }
+    } catch (_) {
+      // Keep the cached local progress available when offline.
+    }
+  }
+
+  Future<void> _claimGuestProgress() async {
+    final playerId = _activePlayer;
+    final user = _supabase?.auth.currentUser;
+    if (user == null || playerId == null) {
+      _show('سجّل الدخول واختر ملف لاعب أولاً.', isError: true);
+      return;
+    }
+    if (_supabase?.auth.currentSession?.accessToken == null) {
+      _show('انتهت جلسة الدخول. سجّل الدخول مجدداً.', isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      final response = await _syncLocalProgress(playerId, force: true);
+      if (response == null) {
+        _show('تعذر الاتصال بالخادم. بقي تقدم الجهاز محفوظاً وسيُعاد إرساله عند عودة الاتصال.', isError: true);
+      } else {
+        await _loadCloudProgress(playerId);
+        _show('تمت مزامنة تقدم الجهاز. المراحل المدمجة: ${response['importedLevels'] ?? 0}. لا تُنقل العملات المحلية إلى المحفظة السحابية.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signOut() async {
+    await _supabase?.auth.signOut();
+    await _store.setActivePlayerId(null);
+    if (!mounted) return;
+    setState(() {
+      _players = [];
+      _activePlayer = null;
+    });
+    _show('تم تسجيل الخروج. يمكنك مواصلة اللعب كضيف.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final client = _supabase;
+    final user = client?.auth.currentUser;
+    return Scaffold(
+      appBar: AppBar(title: const Text('الحساب وملفات اللاعبين')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (AppConfig.supabaseConfigured && !AppConfig.apiConfigured)
+            const _Notice(
+              title: 'الخادم غير مهيأ بعد',
+              body: 'تسجيل الدخول وملفات اللاعبين قد تعمل، لكن التحقق السحابي من نتائج المراحل ومزامنة المحفظة غير متاحين حتى ضبط API_BASE_URL ونشر خادم Node.js. التقدم سيبقى محلياً في هذه الحالة.',
+            ),
+          if (!AppConfig.supabaseConfigured)
+            const _Notice(
+              title: 'وضع الضيف متاح',
+              body: 'لم تُضبط إعدادات Supabase بعد. اللعبة تعمل دون حساب، لكن تسجيل ولي الأمر ومزامنة السحابة غير متاحين حتى إعداد SUPABASE_URL وSUPABASE_PUBLISHABLE_KEY.',
+            )
+          else if (user == null) ...[
+            Text(_register ? 'إنشاء حساب ولي الأمر' : 'تسجيل دخول ولي الأمر', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+            const SizedBox(height: 8),
+            const Text('حساب ولي الأمر يدير ملفات اللاعبين ويحفظ تقدمهم بين الأجهزة.', style: TextStyle(color: AbqariColors.muted, height: 1.5)),
+            const SizedBox(height: 20),
+            if (_register) ...[
+              TextField(controller: _displayName, decoration: const InputDecoration(labelText: 'اسم ولي الأمر', border: OutlineInputBorder())),
+              const SizedBox(height: 12),
+            ],
+            TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني', border: OutlineInputBorder())),
+            const SizedBox(height: 12),
+            TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة المرور (٨ أحرف على الأقل)', border: OutlineInputBorder())),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: _busy ? null : _authenticate, child: Text(_busy ? 'جارٍ التنفيذ…' : (_register ? 'إنشاء الحساب' : 'تسجيل الدخول'))),
+            TextButton(onPressed: _busy ? null : () => setState(() => _register = !_register), child: Text(_register ? 'لدي حساب بالفعل' : 'إنشاء حساب جديد')),
+          ] else ...[
+            _Notice(title: 'مرحباً بك', body: user.email ?? 'حساب ولي الأمر مسجل الدخول.'),
+            const SizedBox(height: 18),
+            const Text('ملفات اللاعبين', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+            const SizedBox(height: 8),
+            if (_players.isEmpty)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('لا توجد ملفات بعد. أضف ملفاً للبدء.', style: TextStyle(color: AbqariColors.muted)))
+            else
+              ..._players.map((player) {
+                final id = player['id'] as String;
+                return Card(
+                  child: RadioListTile<String>(
+                    value: id,
+                    groupValue: _activePlayer,
+                    onChanged: (value) { if (value != null) unawaited(_selectPlayer(value)); },
+                    title: Text(player['display_name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(player['player_kind'] == 'child' ? 'ملف طفل' : 'ملف بالغ'),
+                    secondary: const CircleAvatar(child: Icon(Icons.face_rounded)),
+                  ),
+                );
+              }),
+            const SizedBox(height: 12),
+            TextField(controller: _playerName, decoration: const InputDecoration(labelText: 'اسم اللاعب الجديد', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _playerKind,
+              decoration: const InputDecoration(labelText: 'نوع الملف', border: OutlineInputBorder()),
+              items: const [DropdownMenuItem(value: 'child', child: Text('طفل')), DropdownMenuItem(value: 'adult', child: Text('بالغ'))],
+              onChanged: (value) => setState(() {
+                _playerKind = value ?? 'child';
+                if (_playerKind == 'adult') _ageBand = 'adult';
+                else if (_ageBand == 'adult') _ageBand = 'early_school';
+              }),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: _ageBand,
+              decoration: const InputDecoration(labelText: 'الفئة العمرية (اختيارية بحسب الملف)', border: OutlineInputBorder()),
+              items: const [
+                DropdownMenuItem(value: 'preschool', child: Text('٣–٥ سنوات')),
+                DropdownMenuItem(value: 'early_school', child: Text('٦–٩ سنوات')),
+                DropdownMenuItem(value: 'preteen', child: Text('١٠–١٢ سنة')),
+                DropdownMenuItem(value: 'teen', child: Text('١٣–١٧ سنة')),
+                DropdownMenuItem(value: 'adult', child: Text('بالغ')),
+              ],
+              onChanged: (value) => setState(() => _ageBand = value ?? 'early_school'),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(onPressed: _busy ? null : _createPlayer, icon: const Icon(Icons.person_add_alt_1), label: const Text('إضافة ملف لاعب')),
+            const SizedBox(height: 10),
+            FilledButton.tonalIcon(onPressed: _busy ? null : _claimGuestProgress, icon: const Icon(Icons.cloud_upload_outlined), label: const Text('ربط تقدم هذا الجهاز بالحساب')),
+            const SizedBox(height: 10),
+            TextButton(onPressed: _signOut, child: const Text('تسجيل الخروج')),
+          ],
+          if (_message != null) ...[
+            const SizedBox(height: 18),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: _error ? const Color(0xFFFFE8E8) : const Color(0xFFE5F6EE), borderRadius: BorderRadius.circular(14)),
+              child: Text(_message!, style: TextStyle(color: _error ? Colors.red.shade800 : Colors.green.shade900, height: 1.5)),
+            ),
+          ],
+          const SizedBox(height: 20),
+          const Text('حماية الأطفال: لا نطلب تاريخ ميلاد دقيقاً أو بريداً إلكترونياً للطفل. ملفات اللاعبين تدار من حساب ولي الأمر.', style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5)),
+        ],
+      ),
+    );
+  }
+}
+
+class _Notice extends StatelessWidget {
+  const _Notice({required this.title, required this.body});
+  final String title;
+  final String body;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: const Color(0xFFECE6FF), borderRadius: BorderRadius.circular(18)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+          const SizedBox(height: 7),
+          Text(body, style: const TextStyle(color: AbqariColors.text, height: 1.55)),
+        ]),
+      );
+}
