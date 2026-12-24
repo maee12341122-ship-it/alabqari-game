@@ -5,7 +5,8 @@ import 'package:http/http.dart' as http;
 import 'app_config.dart';
 
 class ApiClient {
-  ApiClient({http.Client? client}) : _client = client;
+  ApiClient({http.Client? client})
+      : _client = client == null ? null : client;
 
   http.Client? _client;
 
