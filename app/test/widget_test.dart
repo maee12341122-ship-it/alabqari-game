@@ -17,11 +17,11 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
 
-    // The home screen loads its bundled catalog asynchronously. Wait for the
-    // loading indicator to finish instead of relying on a fixed number of pumps.
+    // Wait for the asynchronous bundled catalog to finish loading.
     await tester.pumpAndSettle(
       const Duration(milliseconds: 100),
-      timeout: const Duration(seconds: 10),
+      EnginePhase.sendSemanticsUpdate,
+      const Duration(seconds: 10),
     );
 
     expect(find.text('العبقري'), findsWidgets);
