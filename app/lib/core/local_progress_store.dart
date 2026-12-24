@@ -1,0 +1,340 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'models.dart';
+
+class LocalProgressStore {
+  static const _progressPrefix = 'alabqari.progress.v1.';
+  static const _walletPrefix = 'alabqari.wallet.v1.';
+  static const _streakPrefix = 'alabqari.streak.v1.';
+  static const _installKey = 'alabqari.installation_id.v1';
+  static const _activePlayerKey = 'alabqari.active_player.v1';
+  final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
+
+  Future<String> _scope() async => (await _prefs.getString(_activePlayerKey)) ?? 'guest';
+  String _progressKey(String scope) => '$_progressPrefix$scope';
+  String _walletKey(String scope) => '$_walletPrefix$scope';
+  String _streakKey(String scope) => '$_streakPrefix$scope';
+  String _pendingSyncKey(String scope) => 'alabqari.pending_sync.v1.$scope';
+
+  Future<String> installationId() async {
+    final existing = await _prefs.getString(_installKey);
+    if (existing != null && existing.isNotEmpty) return existing;
+    final id = _randomUuid();
+    await _prefs.setString(_installKey, id);
+    return id;
+  }
+
+  String createOperationId() => _randomUuid();
+
+  String _randomUuid() {
+    final random = Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  Future<Map<String, LevelProgress>> _readProgress(String key) async {
+    final raw = await _prefs.getString(key);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      return decoded.map((key, value) {
+        final item = Map<String, dynamic>.from(value as Map);
+        return MapEntry(
+          key,
+          LevelProgress(
+            bestStars: (item['best_stars'] as num?)?.toInt() ?? 0,
+            bestScore: (item['best_score'] as num?)?.toInt() ?? 0,
+            completed: item['completed'] as bool? ?? false,
+            contentVersion: (item['content_version'] as num?)?.toInt() ?? 1,
+            serverVerified: item['server_verified'] as bool? ?? false,
+          ),
+        );
+      });
+    } on FormatException {
+      return {};
+    } on TypeError {
+      return {};
+    }
+  }
+
+  Future<void> _writeProgress(String key, Map<String, LevelProgress> progress) async {
+    await _prefs.setString(
+      key,
+      jsonEncode(progress.map((key, value) => MapEntry(key, value.toJson()))),
+    );
+  }
+
+  Future<Map<String, LevelProgress>> allProgress() async =>
+      _readProgress(_progressKey(await _scope()));
+
+  Future<Map<String, LevelProgress>> guestProgress() async =>
+      _readProgress(_progressKey('guest'));
+
+  Future<LevelProgress?> progressFor(String levelId) async =>
+      (await allProgress())[levelId];
+
+  Future<Map<String, int>> _readWallet(String key) async {
+    final raw = await _prefs.getString(key);
+    if (raw == null) return {'xp': 0, 'coins': 0};
+    try {
+      final json = jsonDecode(raw) as Map<String, dynamic>;
+      return {
+        'xp': (json['xp'] as num?)?.toInt() ?? 0,
+        'coins': (json['coins'] as num?)?.toInt() ?? 0,
+      };
+    } on FormatException {
+      return {'xp': 0, 'coins': 0};
+    } on TypeError {
+      return {'xp': 0, 'coins': 0};
+    }
+  }
+
+  Future<Map<String, int>> wallet() async =>
+      _readWallet(_walletKey(await _scope()));
+
+  Future<void> setCloudWallet({required int coins, required int xp}) async {
+    final scope = await _scope();
+    final walletData = await _readWallet(_walletKey(scope));
+    walletData['coins'] = max(0, coins);
+    walletData['xp'] = max(0, xp);
+    await _prefs.setString(_walletKey(scope), jsonEncode(walletData));
+  }
+
+  Future<Map<String, dynamic>> recordResult({
+    required GameLevel level,
+    required int score,
+    required int stars,
+    bool awardLocalCurrency = true,
+  }) async {
+    final scope = await _scope();
+    final progressKey = _progressKey(scope);
+    final progress = await _readProgress(progressKey);
+    final previous = progress[level.id];
+    final sameContentVersion = previous?.contentVersion == level.contentVersion;
+    final isFirstCompletion = previous?.completed != true || !sameContentVersion;
+    final previousVerified = sameContentVersion && (previous?.serverVerified ?? false);
+    final result = LevelProgress(
+      bestStars: awardLocalCurrency
+          ? max(sameContentVersion ? previous?.bestStars ?? 0 : 0, stars)
+          : (previousVerified ? previous!.bestStars : 0),
+      bestScore: awardLocalCurrency
+          ? max(sameContentVersion ? previous?.bestScore ?? 0 : 0, score)
+          : (previousVerified ? previous!.bestScore : 0),
+      completed: true,
+      contentVersion: level.contentVersion,
+      serverVerified: previousVerified,
+    );
+    progress[level.id] = result;
+    await _writeProgress(progressKey, progress);
+
+    final walletKey = _walletKey(scope);
+    final walletData = await _readWallet(walletKey);
+    final xpEarned = awardLocalCurrency && isFirstCompletion ? 25 + stars * 5 : 0;
+    final coinsEarned = awardLocalCurrency && isFirstCompletion ? 5 + stars * 2 : 0;
+    walletData['xp'] = walletData['xp']! + xpEarned;
+    walletData['coins'] = walletData['coins']! + coinsEarned;
+    await _prefs.setString(walletKey, jsonEncode(walletData));
+    await _prefs.setBool(_pendingSyncKey(scope), true);
+    await _updateStreak(scope);
+
+    return {
+      'first_completion': isFirstCompletion,
+      'xp_earned': xpEarned,
+      'coins_earned': coinsEarned,
+      'xp_total': walletData['xp'],
+      'coins_total': walletData['coins'],
+    };
+  }
+
+  Future<void> markLevelServerVerified({
+    required GameLevel level,
+    required int score,
+    required int stars,
+  }) async {
+    final scope = await _scope();
+    final key = _progressKey(scope);
+    final progress = await _readProgress(key);
+    final previous = progress[level.id];
+    final sameVerifiedVersion = previous?.contentVersion == level.contentVersion &&
+        (previous?.serverVerified ?? false);
+    progress[level.id] = LevelProgress(
+      bestStars: sameVerifiedVersion ? max(previous!.bestStars, stars) : stars,
+      bestScore: sameVerifiedVersion ? max(previous!.bestScore, score) : score,
+      completed: true,
+      contentVersion: level.contentVersion,
+      serverVerified: true,
+    );
+    await _writeProgress(key, progress);
+  }
+
+  Future<int> streakDays() async {
+    final raw = await _prefs.getString(_streakKey(await _scope()));
+    if (raw == null) return 0;
+    try {
+      final value = jsonDecode(raw) as Map<String, dynamic>;
+      final last = DateTime.tryParse(value['date'] as String? ?? '');
+      final days = (value['days'] as num?)?.toInt() ?? 0;
+      if (last == null) return 0;
+      final today = DateTime.now();
+      final lastDay = DateTime(last.year, last.month, last.day);
+      final todayDay = DateTime(today.year, today.month, today.day);
+      final gap = todayDay.difference(lastDay).inDays;
+      return gap <= 1 && gap >= 0 ? max(0, days) : 0;
+    } on FormatException {
+      return 0;
+    } on TypeError {
+      return 0;
+    }
+  }
+
+  Future<void> _updateStreak(String scope) async {
+    final key = _streakKey(scope);
+    final raw = await _prefs.getString(key);
+    final now = DateTime.now();
+    final today = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    if (raw == null) {
+      await _prefs.setString(key, jsonEncode({'date': today, 'days': 1}));
+      return;
+    }
+    try {
+      final value = jsonDecode(raw) as Map<String, dynamic>;
+      final last = DateTime.tryParse(value['date'] as String? ?? '');
+      var days = (value['days'] as num?)?.toInt() ?? 0;
+      if (last == null) {
+        days = 1;
+      } else if (last == DateTime(now.year, now.month, now.day)) {
+        return;
+      } else if (DateTime(now.year, now.month, now.day)
+              .difference(DateTime(last.year, last.month, last.day))
+              .inDays ==
+          1) {
+        days += 1;
+      } else {
+        days = 1;
+      }
+      await _prefs.setString(key, jsonEncode({'date': today, 'days': days}));
+    } on FormatException {
+      await _prefs.setString(key, jsonEncode({'date': today, 'days': 1}));
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _exportScope(String scope) async {
+    final map = await _readProgress(_progressKey(scope));
+    return map.entries
+        .map((entry) => {
+              'level_id': entry.key,
+              'best_score': entry.value.bestScore,
+              'best_stars': entry.value.bestStars,
+              'completed': entry.value.completed,
+              'content_version': entry.value.contentVersion,
+            })
+        .toList(growable: false);
+  }
+
+  Future<List<Map<String, dynamic>>> exportProgress() async =>
+      _exportScope(await _scope());
+
+  Future<List<Map<String, dynamic>>> exportGuestProgress() async =>
+      _exportScope('guest');
+
+  Future<List<Map<String, dynamic>>> exportSyncProgress() async {
+    final merged = <String, Map<String, dynamic>>{};
+    for (final row in await _exportScope('guest')) {
+      merged[row['level_id'] as String] = row;
+    }
+    for (final row in await _exportScope(await _scope())) {
+      final id = row['level_id'] as String;
+      final old = merged[id];
+      if (old == null) {
+        merged[id] = row;
+      } else {
+        final oldVersion = old['content_version'] as int;
+        final newVersion = row['content_version'] as int;
+        if (newVersion > oldVersion) {
+          // Scores belong to the content version that produced them. Do not
+          // carry a score from an older puzzle into a newer puzzle revision.
+          merged[id] = row;
+        } else if (newVersion == oldVersion) {
+          merged[id] = {
+            ...row,
+            'best_score': max(old['best_score'] as int, row['best_score'] as int),
+            'best_stars': max(old['best_stars'] as int, row['best_stars'] as int),
+            'completed': (old['completed'] as bool) || (row['completed'] as bool),
+          };
+        }
+      }
+    }
+    return merged.values.toList(growable: false);
+  }
+
+  Future<bool> hasPendingSync() async {
+    final scope = await _scope();
+    final guestPending = await _prefs.getBool(_pendingSyncKey('guest')) ?? false;
+    final profilePending = await _prefs.getBool(_pendingSyncKey(scope)) ?? false;
+    return guestPending || profilePending;
+  }
+
+  Future<void> markPendingSyncCompleted() async {
+    final scope = await _scope();
+    await _prefs.remove(_pendingSyncKey('guest'));
+    await _prefs.remove(_pendingSyncKey(scope));
+  }
+
+  Future<void> markCurrentScopeSynced() async {
+    final scope = await _scope();
+    await _prefs.remove(_pendingSyncKey(scope));
+  }
+
+  Future<void> importCloudProgress(List<dynamic> rows) async {
+    final scope = await _scope();
+    final key = _progressKey(scope);
+    final current = await _readProgress(key);
+    for (final raw in rows) {
+      if (raw is! Map) continue;
+      final row = Map<String, dynamic>.from(raw);
+      final id = row['level_id'] as String?;
+      if (id == null) continue;
+      final incoming = LevelProgress(
+        bestStars: (row['best_stars'] as num?)?.toInt() ?? 0,
+        bestScore: (row['best_score'] as num?)?.toInt() ?? 0,
+        completed: row['completed'] as bool? ?? false,
+        contentVersion: (row['content_version'] as num?)?.toInt() ?? 1,
+        serverVerified: row['server_verified'] as bool? ?? false,
+      );
+      final existing = current[id];
+      if (existing == null || incoming.contentVersion > existing.contentVersion) {
+        current[id] = incoming;
+      } else if (incoming.contentVersion == existing.contentVersion) {
+        if (incoming.serverVerified && !existing.serverVerified) {
+          current[id] = incoming;
+        } else if (incoming.serverVerified == existing.serverVerified) {
+          current[id] = LevelProgress(
+            bestStars: max(existing.bestStars, incoming.bestStars),
+            bestScore: max(existing.bestScore, incoming.bestScore),
+            completed: existing.completed || incoming.completed,
+            contentVersion: existing.contentVersion,
+            serverVerified: existing.serverVerified,
+          );
+        }
+      }
+    }
+    await _writeProgress(key, current);
+  }
+
+  Future<void> setActivePlayerId(String? playerId) async {
+    if (playerId == null) {
+      await _prefs.remove(_activePlayerKey);
+    } else {
+      await _prefs.setString(_activePlayerKey, playerId);
+    }
+  }
+
+  Future<String?> activePlayerId() => _prefs.getString(_activePlayerKey);
+}
