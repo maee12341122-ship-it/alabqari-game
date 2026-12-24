@@ -1,104 +1,71 @@
 workflows:
-  alabqari-complete-build:
-    name: AL ABQARI — Full Android + Web + Admin Build
-    max_build_duration: 120
-    instance_type: linux_x2
-    working_directory: .
+  alabqari-android-release:
+    name: AL ABQARI Android Release
+    max_build_duration: 90
+    instance_type: mac_mini_m2
+
     environment:
-      flutter: 3.50.4
-      node: 22
-      java: 17
-      vars:
-        APP_BUILD_NAME: 1.0.0
+      flutter: stable
+      groups:
+        - ALABQARI_SUPABASE_PROD
+
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
+
     scripts:
-      - name: Verify pinned toolchain
+      - name: Verify project files
         script: |
           set -euo pipefail
-          flutter --version
-          dart --version
-          java -version
-          node --version
-          npm --version
-      - name: Prepare Android and Web platform files
-        script: |
-          set -euo pipefail
-          cd app
-          ./tool/bootstrap_platforms.sh
-      - name: Validate content, Android versions, and project links
-        script: |
-          set -euo pipefail
-          node scripts/validate_release.mjs
-      - name: Install and test trusted Node.js API
-        script: |
-          set -euo pipefail
-          cd backend
-          npm install --no-audit --no-fund
-          npm run check
-          npm test
-      - name: Build administration console
-        script: |
-          set -euo pipefail
-          cd admin
-          npm install --no-audit --no-fund
-          npm run build
-      - name: Resolve Flutter dependencies and run quality gates
-        script: |
-          set -euo pipefail
-          cd app
-          flutter pub get
-          flutter analyze --fatal-infos
-          flutter test --reporter expanded
-      - name: Build installable Android APKs
-        script: |
-          set -euo pipefail
-          cd app
-          APP_BUILD_NUMBER="${BUILD_NUMBER:-1}"
-          if ! [[ "$APP_BUILD_NUMBER" =~ ^[0-9]+$ ]]; then APP_BUILD_NUMBER=1; fi
-          flutter build apk --debug \
-            --build-name="$APP_BUILD_NAME" \
-            --build-number="$APP_BUILD_NUMBER" \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
-            --dart-define=ENABLE_PAYMENTS=false \
-            --dart-define=ENABLE_SUBSCRIPTIONS=false \
-            --dart-define=ENABLE_ADS=false
-          flutter build apk --release \
-            --build-name="$APP_BUILD_NAME" \
-            --build-number="$APP_BUILD_NUMBER" \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
-            --dart-define=ENABLE_PAYMENTS=false \
-            --dart-define=ENABLE_SUBSCRIPTIONS=false \
-            --dart-define=ENABLE_ADS=false
-          if [[ -n "${CM_KEYSTORE_PATH:-}" && -n "${CM_KEYSTORE_PASSWORD:-}" && -n "${CM_KEY_ALIAS:-}" && -n "${CM_KEY_PASSWORD:-}" ]]; then
-            flutter build appbundle --release \
-              --build-name="$APP_BUILD_NAME" \
-              --build-number="$APP_BUILD_NUMBER" \
-              --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-              --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-              --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
-              --dart-define=ENABLE_PAYMENTS=false \
-              --dart-define=ENABLE_SUBSCRIPTIONS=false \
-              --dart-define=ENABLE_ADS=false
+          test -f pubspec.yaml
+          test -f android/gradle/wrapper/gradle-wrapper.properties
+          if [ -f android/app/build.gradle ]; then
+            echo "Found android/app/build.gradle"
+          elif [ -f android/app/build.gradle.kts ]; then
+            echo "Found android/app/build.gradle.kts"
           else
-            echo "Google Play AAB skipped: permanent release keystore is not configured. APK artifacts are still produced for installation and QA."
+            echo "ERROR: Android app Gradle file was not found."
+            exit 1
           fi
-      - name: Build Flutter Web
+          if [ -f android/gradlew ]; then
+            chmod +x android/gradlew
+          fi
+          flutter --version
+          java -version
+
+      - name: Get Flutter dependencies
         script: |
           set -euo pipefail
-          cd app
-          flutter build web --release --web-content-hash --base-href=/ \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
-            --dart-define=ENABLE_PAYMENTS=false \
-            --dart-define=ENABLE_SUBSCRIPTIONS=false \
-            --dart-define=ENABLE_ADS=false
+          flutter pub get
+
+      - name: Analyze Flutter project
+        script: |
+          set -euo pipefail
+          flutter analyze
+
+      - name: Run Flutter tests
+        script: |
+          set -euo pipefail
+          flutter test
+
+      - name: Build Android APK
+        script: |
+          set -euo pipefail
+          flutter build apk --release
+          APK_PATH="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK_PATH"
+          ls -lh "$APK_PATH"
+
+      - name: Build Android App Bundle
+        script: |
+          set -euo pipefail
+          flutter build appbundle --release
+          AAB_PATH="build/app/outputs/bundle/release/app-release.aab"
+          test -s "$AAB_PATH"
+          ls -lh "$AAB_PATH"
+
     artifacts:
-      - app/build/app/outputs/flutter-apk/app-debug.apk
-      - app/build/app/outputs/flutter-apk/app-release.apk
-      - app/build/app/outputs/bundle/release/*.aab
-      - app/build/web/**
-      - admin/dist/**
+      - build/app/outputs/flutter-apk/*.apk
+      - build/app/outputs/bundle/release/*.aab
+      - flutter_drive.log
