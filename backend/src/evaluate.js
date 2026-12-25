@@ -110,6 +110,68 @@ function sameSpatialCells(left, right) {
     [...left].sort((a, b) => a - b).every((cell, index) => cell === [...right].sort((a, b) => a - b)[index]);
 }
 
+export function resolveDeductionConclusion(content) {
+  if (!content || typeof content !== 'object' || content.kind !== 'deduction') return null;
+  const premises = content.premises;
+  const options = content.options;
+  if (!Array.isArray(premises) || premises.length < 2 || premises.length > 4 ||
+      premises.some((item) => typeof item !== 'string' || !item.trim() || item.length > 220) ||
+      typeof content.question_ar !== 'string' || !content.question_ar.trim() ||
+      !Array.isArray(options) || options.length < 3 || options.length > 5 ||
+      options.some((option) => !option || typeof option !== 'object' ||
+        typeof option.key !== 'string' || option.key.trim().length !== 1 ||
+        typeof option.text !== 'string' || !option.text.trim() || option.text.length > 180) ||
+      new Set(options.map((option) => option.key)).size !== options.length ||
+      new Set(options.map((option) => normalizeAnswer(option.text))).size !== options.length ||
+      typeof content.answer !== 'string') return null;
+
+  const data = content.deduction;
+  if (!data || typeof data !== 'object') return null;
+  let conclusion = null;
+  const validTerm = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 100;
+
+  if (data.type === 'syllogism') {
+    const rule = data.rule;
+    const fact = data.fact;
+    if (!rule || !fact || !validTerm(rule.subject) || !validTerm(rule.predicate) ||
+        !validTerm(fact.entity) || !validTerm(fact.category) || fact.category !== rule.subject) return null;
+    conclusion = `${fact.entity} ${rule.predicate}`;
+  } else if (data.type === 'transitive') {
+    const chain = data.chain;
+    const facts = data.facts;
+    if (!validTerm(data.relation) || !Array.isArray(chain) || chain.length !== 3 ||
+        chain.some((item) => !validTerm(item)) || new Set(chain).size !== 3 ||
+        !Array.isArray(facts) || facts.length !== 2 ||
+        facts.some((fact) => !fact || typeof fact !== 'object' ||
+          !validTerm(fact.left) || !validTerm(fact.right) || fact.relation !== data.relation) ||
+        facts[0].left !== chain[0] || facts[0].right !== chain[1] ||
+        facts[1].left !== chain[1] || facts[1].right !== chain[2]) return null;
+    conclusion = `${chain[0]} ${data.relation} ${chain[2]}`;
+  } else if (data.type === 'conditional') {
+    if (!validTerm(data.condition) || !validTerm(data.observed) ||
+        !validTerm(data.consequence) || data.condition !== data.observed) return null;
+    conclusion = data.consequence;
+  } else if (data.type === 'elimination') {
+    const candidates = data.candidates;
+    const excluded = data.excluded;
+    if (!Array.isArray(candidates) || candidates.length < 3 || candidates.length > 6 ||
+        candidates.some((item) => !validTerm(item)) || new Set(candidates).size !== candidates.length ||
+        !Array.isArray(excluded) || excluded.length !== candidates.length - 1 ||
+        excluded.some((item) => !validTerm(item) || !candidates.includes(item)) ||
+        new Set(excluded).size !== excluded.length) return null;
+    const remaining = candidates.filter((item) => !excluded.includes(item));
+    if (remaining.length !== 1) return null;
+    conclusion = remaining[0];
+  } else {
+    return null;
+  }
+
+  const matchingOptions = options.filter((option) => normalizeAnswer(option.text) === normalizeAnswer(conclusion));
+  if (matchingOptions.length !== 1 || matchingOptions[0].key !== content.answer ||
+      !options.some((option) => option.key === content.answer)) return null;
+  return conclusion;
+}
+
 export function evaluateLevel(content, submission, elapsedSeconds) {
   if (!content || typeof content !== 'object' || !submission || typeof submission !== 'object') {
     return { accepted: false, reason: 'invalid_payload' };
@@ -200,6 +262,16 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
     }
     const expected = new Map(content.pairs.map((pair) => [pair.left, pair.right]));
     correct = submission.matches.every((pair) => expected.get(pair.left) === pair.right);
+  } else if (kind === 'deduction') {
+    const conclusion = resolveDeductionConclusion(content);
+    if (conclusion === null) {
+      return { accepted: false, reason: 'invalid_deduction_content' };
+    }
+    const optionKeys = content.options.map((option) => option.key);
+    if (typeof submission.answer !== 'string' || !optionKeys.includes(submission.answer)) {
+      return { accepted: false, reason: 'invalid_deduction_result' };
+    }
+    correct = submission.answer === content.answer;
   } else if (kind === 'spatial') {
     const gridSize = Number(content.grid_size);
     const validGrid = Number.isInteger(gridSize) && gridSize >= 3 && gridSize <= 4;

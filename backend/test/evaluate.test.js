@@ -231,3 +231,59 @@ test('all ten published spatial stages pass the same server-side rotation evalua
     assert.equal(result.accepted, true, `logic level ${stage.level_number}`);
   }
 });
+
+
+test('deduction engine validates syllogism, transitive, conditional and elimination conclusions', () => {
+  const syllogism = {
+    kind: 'deduction', premises: ['كل الطيور لها أجنحة.', 'العصفور طائر.'],
+    question_ar: 'ما النتيجة؟',
+    deduction: { type: 'syllogism', rule: { subject: 'الطيور', predicate: 'له أجنحة' }, fact: { entity: 'العصفور', category: 'الطيور' } },
+    options: [{ key: 'أ', text: 'العصفور يسبح' }, { key: 'ب', text: 'العصفور له أجنحة' }, { key: 'ج', text: 'كل الطيور تعيش في الماء' }], answer: 'ب',
+  };
+  assert.equal(evaluateLevel(syllogism, { answer: 'ب' }, 12).accepted, true);
+
+  const transitive = {
+    kind: 'deduction', premises: ['أ قبل ب.', 'ب قبل ج.'], question_ar: 'ما العلاقة؟',
+    deduction: { type: 'transitive', relation: 'يسبق', chain: ['أ', 'ب', 'ج'], facts: [{ left: 'أ', right: 'ب', relation: 'يسبق' }, { left: 'ب', right: 'ج', relation: 'يسبق' }] },
+    options: [{ key: 'أ', text: 'ج يسبق أ' }, { key: 'ب', text: 'أ يسبق ج' }, { key: 'ج', text: 'ب يسبق أ' }], answer: 'ب',
+  };
+  assert.equal(evaluateLevel(transitive, { answer: 'ب' }, 12).accepted, true);
+
+  const conditional = {
+    kind: 'deduction', premises: ['إذا حضر فاز.', 'حضر اليوم.'], question_ar: 'ما النتيجة؟',
+    deduction: { type: 'conditional', condition: 'حضر اليوم', observed: 'حضر اليوم', consequence: 'يفوز اليوم' },
+    options: [{ key: 'أ', text: 'يفوز اليوم' }, { key: 'ب', text: 'لم يحضر' }, { key: 'ج', text: 'لا توجد نتيجة' }], answer: 'أ',
+  };
+  assert.equal(evaluateLevel(conditional, { answer: 'أ' }, 12).accepted, true);
+
+  const elimination = {
+    kind: 'deduction', premises: ['ليس أ.', 'ليس ج.'], question_ar: 'ما المتبقي؟',
+    deduction: { type: 'elimination', candidates: ['أ', 'ب', 'ج'], excluded: ['أ', 'ج'] },
+    options: [{ key: 'أ', text: 'أ' }, { key: 'ب', text: 'ب' }, { key: 'ج', text: 'ج' }], answer: 'ب',
+  };
+  assert.equal(evaluateLevel(elimination, { answer: 'ب' }, 12).accepted, true);
+});
+
+test('deduction engine rejects inconsistent premises, ambiguous options and wrong answers', () => {
+  const content = {
+    kind: 'deduction', premises: ['كل الطيور تطير.', 'العصفور طائر.'], question_ar: 'ما النتيجة؟',
+    deduction: { type: 'syllogism', rule: { subject: 'الطيور', predicate: 'يطير' }, fact: { entity: 'العصفور', category: 'الطيور' } },
+    options: [{ key: 'أ', text: 'العصفور يطير' }, { key: 'ب', text: 'العصفور يسبح' }, { key: 'ج', text: 'العصفور لا يتحرك' }], answer: 'أ',
+  };
+  assert.deepEqual(evaluateLevel(content, { answer: 'ب' }, 10), { accepted: false, reason: 'incorrect_answer' });
+  assert.deepEqual(evaluateLevel({ ...content, deduction: { ...content.deduction, fact: { entity: 'العصفور', category: 'الأسماك' } } }, { answer: 'أ' }, 10), { accepted: false, reason: 'invalid_deduction_content' });
+  assert.deepEqual(evaluateLevel({ ...content, options: [...content.options, { key: 'د', text: 'العصفور يطير' }] }, { answer: 'أ' }, 10), { accepted: false, reason: 'invalid_deduction_content' });
+  assert.deepEqual(evaluateLevel(content, { answer: 'غير موجود' }, 10), { accepted: false, reason: 'invalid_deduction_result' });
+});
+
+test('all ten published deduction stages pass their structured server-side inference evaluator', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+  const logic = catalog.worlds.find((world) => world.slug === 'logic');
+  const stages = logic.levels.filter((level) => level.content.kind === 'deduction');
+  assert.equal(stages.length, 10);
+  assert.deepEqual(stages.map((level) => level.level_number), Array.from({ length: 10 }, (_, index) => index + 81));
+  for (const stage of stages) {
+    const result = evaluateLevel(stage.content, { answer: stage.content.answer }, 30);
+    assert.equal(result.accepted, true, `logic level ${stage.level_number}`);
+  }
+});

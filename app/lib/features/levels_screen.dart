@@ -376,6 +376,19 @@ class _GameScreenState extends State<GameScreen> {
                   );
                 },
               )
+            else if (kind == 'deduction')
+              DeductionGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (answer) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  return _finish(
+                    score: 1000 - min(700, seconds * 5),
+                    stars: _starsByDuration(seconds),
+                    answers: {'answer': answer},
+                  );
+                },
+              )
             else if (kind == 'spatial')
               SpatialGamePanel(
                 key: ValueKey(widget.level.id),
@@ -405,6 +418,147 @@ class _GameScreenState extends State<GameScreen> {
   }
 }
 
+
+
+class DeductionGamePanel extends StatefulWidget {
+  const DeductionGamePanel({super.key, required this.content, required this.onComplete});
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(String answer) onComplete;
+
+  @override
+  State<DeductionGamePanel> createState() => _DeductionGamePanelState();
+}
+
+class _DeductionGamePanelState extends State<DeductionGamePanel> {
+  bool _busy = false;
+  bool _wrong = false;
+  String? _feedback;
+
+  Future<void> _choose(String key) async {
+    if (_busy) return;
+    if (key != widget.content['answer']) {
+      setState(() {
+        _wrong = true;
+        _feedback = 'هذه النتيجة لا تلزم من المعطيات. راجع المقدمات وحاول مجدداً.';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _wrong = false;
+      _feedback = 'استنتاج صحيح! أحسنت التفكير.';
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (mounted) await widget.onComplete(key);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final premises = List<String>.from(widget.content['premises'] as List);
+    final options = (widget.content['options'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+    final question = widget.content['question_ar']?.toString() ?? 'ما النتيجة الصحيحة؟';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.psychology_alt_rounded, color: AbqariColors.purple, size: 23),
+                  SizedBox(width: 7),
+                  Text('المعطيات', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
+                ],
+              ),
+              const SizedBox(height: 13),
+              for (var index = 0; index < premises.length; index++)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 9),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF4F1FF),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE3DBFF)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      CircleAvatar(
+                        radius: 12,
+                        backgroundColor: const Color(0xFFDCD1FF),
+                        child: Text('${index + 1}', style: const TextStyle(color: AbqariColors.navy, fontSize: 11, fontWeight: FontWeight.w900)),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text(premises[index], textAlign: TextAlign.start, style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w700, height: 1.55))),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF6E3),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFF0D9A6)),
+          ),
+          child: Text(question, textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.navy, fontSize: 18, fontWeight: FontWeight.w900, height: 1.5)),
+        ),
+        const SizedBox(height: 14),
+        for (final option in options)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 9),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              child: InkWell(
+                onTap: _busy ? null : () => _choose(option['key'].toString()),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AbqariColors.border, width: 1.2),
+                  ),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 15,
+                        backgroundColor: const Color(0xFFECE6FF),
+                        child: Text(option['key'].toString(), style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
+                      ),
+                      const SizedBox(width: 11),
+                      Expanded(child: Text(option['text'].toString(), textAlign: TextAlign.start, style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w800, height: 1.45))),
+                      const Icon(Icons.chevron_left_rounded, color: AbqariColors.muted),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (_feedback != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_feedback!, textAlign: TextAlign.center, style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green, fontWeight: FontWeight.w800, height: 1.5)),
+          ),
+      ],
+    );
+  }
+}
 
 class SpatialGamePanel extends StatefulWidget {
   const SpatialGamePanel({super.key, required this.content, required this.onComplete});

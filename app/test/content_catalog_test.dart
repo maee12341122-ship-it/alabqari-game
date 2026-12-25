@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has four worlds and 180 playable levels', () {
+  test('release catalog has four worlds and 200 playable levels', () {
     expect(catalog.worlds.length, 4);
     expect(catalog.worlds.map((world) => world.slug).toSet().length, 4);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 180);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 70, 40]);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 200);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 90, 40]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -33,7 +33,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction'], contains(level.content['kind']));
       }
     }
   });
@@ -176,5 +176,56 @@ test('spatial stages contain valid grids and four unique rotation options', () {
     }).toList();
     expect(correct.length, 1, reason: 'level ${level.number}');
     expect(correct.single['key'], content['answer'], reason: 'level ${level.number}');
+  }
+});
+
+
+test('deduction stages contain complete premises and a uniquely derived answer', () {
+  final logicWorld = catalog.worlds.firstWhere((world) => world.slug == 'logic');
+  final stages = logicWorld.levels.where((level) => level.content['kind'] == 'deduction').toList();
+  expect(stages.length, 10);
+  expect(stages.map((level) => level.number), List<int>.generate(10, (index) => index + 81));
+  for (final level in stages) {
+    final content = level.content;
+    final premises = List<String>.from(content['premises'] as List);
+    final options = (content['options'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    final deduction = Map<String, dynamic>.from(content['deduction'] as Map);
+    expect(premises.length, inInclusiveRange(2, 4), reason: 'level ${level.number}');
+    expect(premises.every((item) => item.trim().isNotEmpty), isTrue);
+    expect(options.length, inInclusiveRange(3, 5));
+    expect(options.map((item) => item['key']).toSet().length, options.length);
+    expect(options.map((item) => item['text']).toSet().length, options.length);
+    expect(options.any((item) => item['key'] == content['answer']), isTrue);
+    final type = deduction['type'];
+    expect(['syllogism', 'transitive', 'conditional', 'elimination'], contains(type));
+    String conclusion;
+    if (type == 'syllogism') {
+      final rule = Map<String, dynamic>.from(deduction['rule'] as Map);
+      final fact = Map<String, dynamic>.from(deduction['fact'] as Map);
+      expect(fact['category'], rule['subject']);
+      conclusion = '${fact['entity']} ${rule['predicate']}';
+    } else if (type == 'transitive') {
+      final chain = List<String>.from(deduction['chain'] as List);
+      final facts = (deduction['facts'] as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      expect(chain.length, 3);
+      expect(facts.length, 2);
+      expect(facts[0]['left'], chain[0]);
+      expect(facts[0]['right'], chain[1]);
+      expect(facts[1]['left'], chain[1]);
+      expect(facts[1]['right'], chain[2]);
+      conclusion = '${chain[0]} ${deduction['relation']} ${chain[2]}';
+    } else if (type == 'conditional') {
+      expect(deduction['observed'], deduction['condition']);
+      conclusion = deduction['consequence'] as String;
+    } else {
+      final candidates = List<String>.from(deduction['candidates'] as List);
+      final excluded = List<String>.from(deduction['excluded'] as List);
+      final remaining = candidates.where((item) => !excluded.contains(item)).toList();
+      expect(remaining.length, 1);
+      conclusion = remaining.single;
+    }
+    final key = options.singleWhere((item) => item['key'] == content['answer']);
+    expect(key['text'], conclusion, reason: 'level ${level.number}');
   }
 });

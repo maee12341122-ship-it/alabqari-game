@@ -116,6 +116,59 @@ function isValidSpatialContent(content) {
   return matching.length === 1 && matching[0].key === content.answer;
 }
 
+function normalizeDeductionText(value) {
+  return String(value ?? '')
+    .normalize('NFC')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/\s+/g, '')
+    .trim()
+    .toLowerCase();
+}
+
+function resolveDeductionConclusion(content) {
+  if (!Array.isArray(content.premises) || content.premises.length < 2 || content.premises.length > 4 ||
+      content.premises.some((item) => typeof item !== 'string' || !item.trim() || item.length > 220) ||
+      typeof content.question_ar !== 'string' || !content.question_ar.trim() ||
+      !Array.isArray(content.options) || content.options.length < 3 || content.options.length > 5 ||
+      content.options.some((option) => !option || typeof option.key !== 'string' || option.key.trim().length !== 1 ||
+        typeof option.text !== 'string' || !option.text.trim() || option.text.length > 180) ||
+      new Set(content.options.map((option) => option.key)).size !== content.options.length ||
+      new Set(content.options.map((option) => normalizeDeductionText(option.text))).size !== content.options.length ||
+      typeof content.answer !== 'string') return null;
+  const data = content.deduction;
+  if (!data || typeof data !== 'object') return null;
+  const validTerm = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 100;
+  let conclusion = null;
+  if (data.type === 'syllogism') {
+    const rule = data.rule, fact = data.fact;
+    if (!rule || !fact || !validTerm(rule.subject) || !validTerm(rule.predicate) ||
+        !validTerm(fact.entity) || !validTerm(fact.category) || fact.category !== rule.subject) return null;
+    conclusion = `${fact.entity} ${rule.predicate}`;
+  } else if (data.type === 'transitive') {
+    const chain = data.chain, facts = data.facts;
+    if (!validTerm(data.relation) || !Array.isArray(chain) || chain.length !== 3 ||
+        chain.some((item) => !validTerm(item)) || new Set(chain).size !== 3 || !Array.isArray(facts) || facts.length !== 2 ||
+        facts.some((fact) => !fact || !validTerm(fact.left) || !validTerm(fact.right) || fact.relation !== data.relation) ||
+        facts[0].left !== chain[0] || facts[0].right !== chain[1] || facts[1].left !== chain[1] || facts[1].right !== chain[2]) return null;
+    conclusion = `${chain[0]} ${data.relation} ${chain[2]}`;
+  } else if (data.type === 'conditional') {
+    if (!validTerm(data.condition) || !validTerm(data.observed) || !validTerm(data.consequence) || data.condition !== data.observed) return null;
+    conclusion = data.consequence;
+  } else if (data.type === 'elimination') {
+    const candidates = data.candidates, excluded = data.excluded;
+    if (!Array.isArray(candidates) || candidates.length < 3 || candidates.length > 6 || candidates.some((item) => !validTerm(item)) ||
+        new Set(candidates).size !== candidates.length || !Array.isArray(excluded) || excluded.length !== candidates.length - 1 ||
+        excluded.some((item) => !validTerm(item) || !candidates.includes(item)) || new Set(excluded).size !== excluded.length) return null;
+    const remaining = candidates.filter((item) => !excluded.includes(item));
+    if (remaining.length !== 1) return null;
+    conclusion = remaining[0];
+  } else return null;
+  const matches = content.options.filter((option) => normalizeDeductionText(option.text) === normalizeDeductionText(conclusion));
+  return matches.length === 1 && matches[0].key === content.answer ? conclusion : null;
+}
+
 function renderLogin(message = '') {
   root.innerHTML = `
     <main class="login-wrap">
@@ -344,13 +397,14 @@ async function renderLevels(target) {
     const data = Object.fromEntries(new FormData(currentForm));
     let content;
     try { content = JSON.parse(data.content); } catch { return notify('محتوى JSON غير صالح.', true); }
-    if (!content || typeof content !== 'object' || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
+    if (!content || typeof content !== 'object' || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
     if (content.kind === 'choice' && (typeof content.question !== 'string' || typeof content.answer !== 'string' || !Array.isArray(content.options) || content.options.length < 3 || !content.options.includes(content.answer))) return notify('مرحلة الاختيار تحتاج سؤالاً وثلاثة خيارات على الأقل وإجابة موجودة ضمن الخيارات.', true);
     if (content.kind === 'word' && (typeof content.answer !== 'string' || !Array.isArray(content.letters) || content.letters.join('').normalize('NFC') !== content.answer.normalize('NFC') && [...content.letters].sort().join('') !== [...content.answer].sort().join(''))) return notify('حروف مرحلة الكلمات لا تطابق الكلمة المستهدفة.', true);
     if (content.kind === 'memory' && (!Array.isArray(content.pairs) || content.pairs.length < 3 || new Set(content.pairs).size !== content.pairs.length)) return notify('مرحلة الذاكرة تحتاج ثلاثة أزواج مختلفة على الأقل.', true);
     if (content.kind === 'sequence' && (!Array.isArray(content.sequence) || content.sequence.length < 3 || content.sequence.length > 7 || content.sequence.some((item) => typeof item !== 'string' || !item.trim()) || !Array.isArray(content.options) || content.options.length < 3 || content.options.length > 6 || content.options.some((item) => typeof item !== 'string' || !item.trim()) || new Set(content.options).size !== content.options.length || typeof content.answer !== 'string' || !content.options.includes(content.answer))) return notify('مرحلة المتتاليات تحتاج ٣ إلى ٧ عناصر، و٣ إلى ٦ خيارات مختلفة، وإجابة ضمن الخيارات.', true);
     if (content.kind === 'arithmetic') { const expected = evaluateArithmeticExpression(content.expression); const answerText = content.answer; const declared = typeof answerText === 'string' && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(answerText) ? Number(answerText) : NaN; if (expected === null || !Number.isFinite(declared) || Math.abs(expected - declared) > 1e-9) return notify('التعبير الحسابي غير صالح أو أن الإجابة لا تطابق ناتجه. راجع الأقواس وأولوية العمليات.', true); }
     if (content.kind === 'spatial' && !isValidSpatialContent(content)) return notify('مرحلة التفكير المكاني تحتاج شبكة ٣×٣ أو ٤×٤، وخلايا فريدة، وأربعة خيارات؛ يجب أن يطابق خيار واحد نتيجة التدوير المحددة.', true);
+    if (content.kind === 'deduction' && resolveDeductionConclusion(content) === null) return notify('مرحلة الاستنتاج تحتاج مقدمات صحيحة وبنية استدلال متوافقة وخيارات فريدة وإجابة تطابق النتيجة المستنتجة.', true);
     if (content.kind === 'matching') {
       const pairs = content.pairs;
       const validPairs = Array.isArray(pairs) && pairs.length >= 3 && pairs.length <= 6 &&

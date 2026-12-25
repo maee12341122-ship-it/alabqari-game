@@ -78,6 +78,22 @@ class _HintAssistantState extends State<HintAssistant> {
         'ابحث عن الأزواج المتطابقة وأكملها بالتتابع.',
       ];
     }
+    if (kind == 'deduction') {
+      final deduction = widget.content['deduction'];
+      final type = deduction is Map ? deduction['type']?.toString() : '';
+      final second = switch (type) {
+        'syllogism' => 'ابحث عن الفئة المشتركة بين القاعدة والشخص أو الشيء المذكور.',
+        'transitive' => 'اربط العلاقتين عبر الاسم المشترك، ثم قارن الطرفين المتبقيين.',
+        'conditional' => 'تأكد أن الشرط المذكور تحقق بالفعل، ثم اقرأ النتيجة المرتبطة به.',
+        'elimination' => 'اشطب الاحتمالات التي تنفيها المقدمات واحدة بعد الأخرى.',
+        _ => 'قارن المقدمات، وحدد النتيجة التي تتبع منها بالضرورة.',
+      };
+      return [
+        'اقرأ كل مقدمة كما هي، ولا تفترض معلومة لم تذكر في السؤال.',
+        second,
+        'اختر النتيجة التي لا تتعارض مع أي مقدمة وتلزم من جميع المعطيات.',
+      ];
+    }
     if (kind == 'arithmetic') {
       final answer = widget.content['answer']?.toString();
       return [
