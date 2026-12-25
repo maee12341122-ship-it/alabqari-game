@@ -7,7 +7,8 @@ workflows:
     environment:
       flutter: 3.50.4
       node: 22
-      java: 17
+      groups:
+        - ALABQARI_SUPABASE_PROD
       vars:
         APP_BUILD_NAME: 1.0.0
     scripts:
@@ -16,14 +17,14 @@ workflows:
           set -euo pipefail
           flutter --version
           dart --version
-          java -version
           node --version
           npm --version
       - name: Prepare Android and Web platform files
         script: |
           set -euo pipefail
           cd app
-          ./tool/bootstrap_platforms.sh
+          chmod u+x tool/bootstrap_platforms.sh || true
+          bash tool/bootstrap_platforms.sh
       - name: Validate content, Android versions, and project links
         script: |
           set -euo pipefail
@@ -41,6 +42,7 @@ workflows:
           cd admin
           npm install --no-audit --no-fund
           npm run build
+          test -s dist/index.html
       - name: Resolve Flutter dependencies and run quality gates
         script: |
           set -euo pipefail
@@ -57,7 +59,7 @@ workflows:
           if [[ "${ENABLE_ADS:-false}" == "true" ]]; then
             test -n "${ADMOB_APP_ID:-}" || { echo "ENABLE_ADS=true requires ADMOB_APP_ID"; exit 1; }
             test -n "${ADMOB_REWARDED_AD_UNIT_ID:-}" || { echo "ENABLE_ADS=true requires ADMOB_REWARDED_AD_UNIT_ID"; exit 1; }
-            python3 - <<'PY'
+            python3 - <<'PY_ADS'
           import os
           from pathlib import Path
           manifest = Path("android/app/src/main/AndroidManifest.xml")
@@ -68,46 +70,29 @@ workflows:
           start = source.index(marker)
           value_marker = 'android:value="'
           value_start = source.index(value_marker, start) + len(value_marker)
-          value_end = source.index("\"", value_start)
+          value_end = source.index(""", value_start)
           manifest.write_text(source[:value_start] + app_id + source[value_end:], encoding="utf-8")
-          PY
+          PY_ADS
           fi
-          flutter build apk --debug \
-            --build-name="$APP_BUILD_NAME" \
-            --build-number="$APP_BUILD_NUMBER" \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
-            --dart-define=ENABLE_PAYMENTS=false \
-            --dart-define=ENABLE_SUBSCRIPTIONS=false \
-            --dart-define=ENABLE_ADS=${ENABLE_ADS:-false} \
-            --dart-define=ADMOB_REWARDED_AD_UNIT_ID=${ADMOB_REWARDED_AD_UNIT_ID:-} \
-            --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID=${ADMOB_INTERSTITIAL_AD_UNIT_ID:-}
-          flutter build apk --release \
-            --build-name="$APP_BUILD_NAME" \
-            --build-number="$APP_BUILD_NUMBER" \
-            --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
-            --dart-define=ENABLE_PAYMENTS=false \
-            --dart-define=ENABLE_SUBSCRIPTIONS=false \
-            --dart-define=ENABLE_ADS=${ENABLE_ADS:-false} \
-            --dart-define=ADMOB_REWARDED_AD_UNIT_ID=${ADMOB_REWARDED_AD_UNIT_ID:-} \
-            --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID=${ADMOB_INTERSTITIAL_AD_UNIT_ID:-}
+          FLUTTER_DEFINES=(
+            "--dart-define=SUPABASE_URL=${SUPABASE_URL:-}"
+            "--dart-define=SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY:-}"
+            "--dart-define=API_BASE_URL=${API_BASE_URL:-}"
+            "--dart-define=ENABLE_PAYMENTS=false"
+            "--dart-define=ENABLE_SUBSCRIPTIONS=false"
+            "--dart-define=ENABLE_ADS=${ENABLE_ADS:-false}"
+            "--dart-define=ADMOB_REWARDED_AD_UNIT_ID=${ADMOB_REWARDED_AD_UNIT_ID:-}"
+            "--dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID=${ADMOB_INTERSTITIAL_AD_UNIT_ID:-}"
+          )
+          flutter build apk --debug --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
+          flutter build apk --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
+          test -s build/app/outputs/flutter-apk/app-debug.apk
+          test -s build/app/outputs/flutter-apk/app-release.apk
           if [[ -n "${CM_KEYSTORE_PATH:-}" && -n "${CM_KEYSTORE_PASSWORD:-}" && -n "${CM_KEY_ALIAS:-}" && -n "${CM_KEY_PASSWORD:-}" ]]; then
-            flutter build appbundle --release \
-              --build-name="$APP_BUILD_NAME" \
-              --build-number="$APP_BUILD_NUMBER" \
-              --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
-              --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-              --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
-              --dart-define=ENABLE_PAYMENTS=false \
-              --dart-define=ENABLE_SUBSCRIPTIONS=false \
-              --dart-define=ENABLE_ADS=${ENABLE_ADS:-false} \
-              --dart-define=ADMOB_REWARDED_AD_UNIT_ID=${ADMOB_REWARDED_AD_UNIT_ID:-} \
-              --dart-define=ADMOB_INTERSTITIAL_AD_UNIT_ID=${ADMOB_INTERSTITIAL_AD_UNIT_ID:-}
+            flutter build appbundle --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
+            test -s build/app/outputs/bundle/release/app-release.aab
           else
-            echo "Google Play AAB skipped: permanent release keystore is not configured. APK artifacts are still produced for installation and QA."
+            echo "Google Play AAB skipped: permanent release keystore is not configured. APKs are built for installation and QA."
           fi
       - name: Build Flutter Web
         script: |
@@ -120,6 +105,7 @@ workflows:
             --dart-define=ENABLE_PAYMENTS=false \
             --dart-define=ENABLE_SUBSCRIPTIONS=false \
             --dart-define=ENABLE_ADS=false
+          test -s build/web/index.html
     artifacts:
       - app/build/app/outputs/flutter-apk/app-debug.apk
       - app/build/app/outputs/flutter-apk/app-release.apk
