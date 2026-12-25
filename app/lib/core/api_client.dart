@@ -46,6 +46,7 @@ class ApiClient {
     required String levelId,
     String? friendChallengeId,
     String? dailyChallengeId,
+    String? tournamentRoundId,
   }) async {
     if (!AppConfig.apiConfigured) return null;
     final result = await _post('/api/v1/attempts/start', {
@@ -57,6 +58,9 @@ class ApiClient {
       ...?(dailyChallengeId == null
           ? null
           : {'dailyChallengeId': dailyChallengeId}),
+      ...?(tournamentRoundId == null
+          ? null
+          : {'tournamentRoundId': tournamentRoundId}),
     }, accessToken);
     return result['attemptId'] as String?;
   }

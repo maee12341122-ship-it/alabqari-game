@@ -18,6 +18,9 @@ class LocalProgressStore {
   String _walletKey(String scope) => '$_walletPrefix$scope';
   String _streakKey(String scope) => '$_streakPrefix$scope';
   String _pendingSyncKey(String scope) => 'alabqari.pending_sync.v1.$scope';
+  static const _pendingSyncOperationKey = 'alabqari.pending_sync_operation.v1';
+  static const _pendingSyncTargetPlayerKey = 'alabqari.pending_sync_target_player.v1';
+  static const _pendingSyncRevisionKey = 'alabqari.pending_sync_revision.v1';
 
   Future<String> installationId() async {
     final existing = await _prefs.getString(_installKey);
@@ -162,6 +165,8 @@ class LocalProgressStore {
     walletData['coins'] = walletData['coins']! + coinsEarned;
     await _prefs.setString(walletKey, jsonEncode(walletData));
     await _prefs.setBool(_pendingSyncKey(scope), true);
+    final revision = await _prefs.getInt(_pendingSyncRevisionKey) ?? 0;
+    await _prefs.setInt(_pendingSyncRevisionKey, revision + 1);
     await _updateStreak(scope);
 
     return {
@@ -301,10 +306,36 @@ class LocalProgressStore {
     return guestPending || profilePending;
   }
 
-  Future<void> markPendingSyncCompleted() async {
+  Future<int> pendingSyncRevision() async =>
+      await _prefs.getInt(_pendingSyncRevisionKey) ?? 0;
+
+  Future<String> pendingSyncOperationId({required String playerId}) async {
+    final existing = await _prefs.getString(_pendingSyncOperationKey);
+    final existingTarget = await _prefs.getString(_pendingSyncTargetPlayerKey);
+    if (existing != null && existing.isNotEmpty && existingTarget == playerId) {
+      return existing;
+    }
+    // A claim receipt is scoped to parent + claim id on the server. A different
+    // target player therefore needs a different stable idempotency key.
+    final id = createOperationId();
+    await _prefs.setString(_pendingSyncOperationKey, id);
+    await _prefs.setString(_pendingSyncTargetPlayerKey, playerId);
+    return id;
+  }
+
+  Future<void> markPendingSyncCompleted({required int syncedRevision}) async {
     final scope = await _scope();
-    await _prefs.remove(_pendingSyncKey('guest'));
-    await _prefs.remove(_pendingSyncKey(scope));
+    final currentRevision = await pendingSyncRevision();
+    if (currentRevision == syncedRevision) {
+      await _prefs.remove(_pendingSyncKey('guest'));
+      await _prefs.remove(_pendingSyncKey(scope));
+      await _prefs.remove(_pendingSyncOperationKey);
+      await _prefs.remove(_pendingSyncTargetPlayerKey);
+      return;
+    }
+    // A result was recorded while the request was in flight. Keep the outbox
+    // dirty and rotate the idempotency key for the next, larger snapshot.
+    await _prefs.setString(_pendingSyncOperationKey, createOperationId());
   }
 
   Future<void> markCurrentScopeSynced() async {

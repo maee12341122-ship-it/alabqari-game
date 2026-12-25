@@ -99,6 +99,20 @@ class EngagementApi {
     required String accessToken,
   }) => _request('GET', '/api/v1/friend-challenges/$playerId', accessToken);
 
+  Future<Map<String, dynamic>> tournaments({
+    required String playerId,
+    required String accessToken,
+  }) => _request('GET', '/api/v1/tournaments/$playerId', accessToken);
+
+  Future<Map<String, dynamic>> joinTournament({
+    required String playerId,
+    required String tournamentId,
+    required String accessToken,
+  }) => _request('POST', '/api/v1/tournaments/join', accessToken, {
+        'playerId': playerId,
+        'tournamentId': tournamentId,
+      });
+
   Future<Map<String, dynamic>> unlockThirdHint({
     required String playerId,
     required String levelId,
