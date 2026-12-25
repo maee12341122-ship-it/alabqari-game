@@ -3,6 +3,7 @@ import './styles.css';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const root = document.querySelector('#app');
 const ready = Boolean(SUPABASE_URL?.startsWith('https://') && SUPABASE_KEY?.startsWith('sb_publishable_'));
 const supabase = ready ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
@@ -266,10 +267,12 @@ function renderShell() {
           <button data-tab="overview" class="nav-item active">▦ <span>نظرة عامة</span></button>
           <button data-tab="worlds" class="nav-item">🌍 <span>العوالم والأنماط</span></button>
           <button data-tab="levels" class="nav-item">🧩 <span>المراحل والمحتوى</span></button>
+          <button data-tab="players" class="nav-item">👥 <span>ملفات اللاعبين</span></button>
           <button data-tab="achievements" class="nav-item">🏆 <span>الإنجازات</span></button>
           <button data-tab="products" class="nav-item">🛍 <span>المنتجات والمتجر</span></button>
           <button data-tab="audit" class="nav-item">◷ <span>سجل الإدارة</span></button>
           <button data-tab="engagement" class="nav-item">🎯 <span>المهام والتحديات</span></button>
+          <button data-tab="tournaments" class="nav-item">🏅 <span>البطولات متعددة الجولات</span></button>
         </nav>
         <div class="sidebar-bottom"><span class="role-pill">${escapeHtml(role)}</span><button id="logout" class="logout">تسجيل الخروج</button></div>
       </aside>
@@ -300,7 +303,7 @@ async function countRows(table) {
 
 async function loadTab(tab) {
   currentTab = tab;
-  const titleMap = { overview: 'نظرة عامة', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات' };
+  const titleMap = { overview: 'نظرة عامة', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', players: 'ملفات اللاعبين', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات', tournaments: 'البطولات متعددة الجولات' };
   document.querySelector('#page-title').textContent = titleMap[tab] ?? 'الإدارة';
   const target = document.querySelector('#content');
   target.innerHTML = '<div class="loading">جارٍ تحميل البيانات…</div>';
@@ -308,10 +311,12 @@ async function loadTab(tab) {
     if (tab === 'overview') await renderOverview(target);
     if (tab === 'worlds') await renderWorlds(target);
     if (tab === 'levels') await renderLevels(target);
+    if (tab === 'players') await renderPlayers(target);
     if (tab === 'achievements') await renderAchievements(target);
     if (tab === 'products') await renderProducts(target);
     if (tab === 'audit') await renderAudit(target);
     if (tab === 'engagement') await renderEngagement(target);
+    if (tab === 'tournaments') await renderTournaments(target);
   } catch (error) {
     target.innerHTML = `<div class="warning">تعذر تحميل القسم: ${escapeHtml(error.message)}</div>`;
   }
@@ -324,7 +329,7 @@ async function renderOverview(target) {
   target.innerHTML = `
     <div class="welcome-card"><div><p class="eyebrow">PRODUCT STATUS</p><h2>مركز تشغيل منصة العبقري</h2><p>تابع محتوى اللعبة واللاعبين والاقتصاد وسجل التغييرات من مكان واحد.</p></div><div class="welcome-emoji">🚀</div></div>
     <div class="stat-grid">${counts.map((count, index) => `<article class="stat-card"><span>${labels[index]}</span><strong>${count.toLocaleString('ar')}</strong></article>`).join('')}</div>
-    <div class="section-card"><h3>حالة إصدار المحتوى</h3><p class="muted">الإصدار المرفق يحتوي على ٤ عوالم و١٦٠ مرحلة قابلة للعب دون اتصال. راجع المراحل في قسم المحتوى قبل النشر، ثم انشر النسخ المناسبة من لوحة الإدارة.</p><div class="inline-status"><span class="dot green"></span> لوحة الإدارة متصلة بقاعدة البيانات</div></div>`;
+    <div class="section-card"><h3>حالة إصدار المحتوى</h3><p class="muted">الإصدار المستهدف يحتوي على ١٠ عوالم و١٠٠٠ مرحلة. حالة النشر الفعلية تعتمد على تطبيق جميع ترحيلات Supabase ومراجعة المحتوى قبل فتحه للاعبين.</p><div class="inline-status"><span class="dot green"></span> لوحة الإدارة متصلة بقاعدة البيانات</div></div>`;
 }
 
 async function loadWorldModeData() {
@@ -489,6 +494,57 @@ async function renderLevels(target) {
   }
 }
 
+async function renderPlayers(target) {
+  const { data, error } = await supabase.from('player_profiles')
+    .select('id,display_name,player_kind,is_active,created_at')
+    .order('created_at', { ascending: false })
+    .limit(500);
+  if (error) throw error;
+  const rows = data ?? [];
+  const canManage = ['owner', 'admin'].includes(role);
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>ملفات اللاعبين</h2><p class="muted">عرض ملفات اللاعبين وحالة التفعيل. لا تعرض الصفحة البريد أو معرّف ولي الأمر؛ التغيير موثق في سجل الإدارة.</p></div></div>
+    <div class="warning">التعطيل يمنع الملف من بدء محاولات جديدة مع الاحتفاظ بالتقدم والمحفظة. لا تحذف هذه الشاشة حسابات Auth أو بيانات اللاعب نهائياً.</div>
+    <label class="search-field">بحث بالاسم<input id="player-search" type="search" placeholder="اكتب اسم اللاعب" /></label>
+    <div class="table-card"><table><thead><tr><th>اللاعب</th><th>النوع</th><th>تاريخ الإنشاء</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
+      ${rows.map((row) => `<tr data-player-row data-search="${escapeHtml(String(row.display_name ?? '').toLocaleLowerCase())}"><td><strong>${escapeHtml(row.display_name)}</strong><small>${escapeHtml(String(row.id).slice(0, 8))}…</small></td><td>${row.player_kind === 'child' ? 'ملف طفل' : 'ملف بالغ'}</td><td>${new Date(row.created_at).toLocaleString('ar')}</td><td>${row.is_active ? '<span class="status published">نشط</span>' : '<span class="status draft">معطل</span>'}</td><td>${canManage ? `<button class="small-action" data-player-active="${row.id}" data-next-active="${!row.is_active}" ${API_BASE_URL ? '' : 'disabled'}>${row.is_active ? 'تعطيل' : 'إعادة تفعيل'}</button>` : 'قراءة فقط'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted fine-print">تعرض الصفحة أحدث 500 ملف فقط. استخدم قاعدة البيانات/تقارير الإدارة للتحقيقات المؤسسية واسعة النطاق. ${API_BASE_URL ? '' : 'إعداد VITE_API_BASE_URL غير موجود؛ لذلك إجراءات التفعيل معطلة.'}</p>`;
+
+  document.querySelector('#player-search')?.addEventListener('input', (event) => {
+    const query = String(event.currentTarget.value ?? '').trim().toLocaleLowerCase();
+    document.querySelectorAll('[data-player-row]').forEach((row) => {
+      row.hidden = !String(row.dataset.search ?? '').includes(query);
+    });
+  });
+  if (!canManage || !API_BASE_URL) return;
+  document.querySelectorAll('[data-player-active]').forEach((button) => button.addEventListener('click', async () => {
+    const isActive = button.dataset.nextActive === 'true';
+    const action = isActive ? 'إعادة تفعيل' : 'تعطيل';
+    if (!window.confirm(`هل تريد ${action} هذا الملف؟ سيبقى تقدمه ومحفظته محفوظين.`)) return;
+    const reason = window.prompt(`اكتب سبب ${action} (3 إلى 250 حرفاً). سيظهر في سجل التدقيق:`)?.trim();
+    if (!reason || reason.length < 3 || reason.length > 250) return notify('أدخل سبباً واضحاً بين 3 و250 حرفاً.', true);
+    const token = session?.access_token;
+    if (!token) return notify('انتهت الجلسة؛ سجّل الدخول مرة أخرى.', true);
+    setBusy(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/admin/players/status`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playerId: button.dataset.playerActive, isActive, reason }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      notify(isActive ? 'تمت إعادة تفعيل الملف.' : 'تم تعطيل الملف، وحُفظ السبب في سجل التدقيق.');
+      await loadTab('players');
+    } catch (error) {
+      notify(error.message ?? 'تعذر تحديث حالة الملف.', true);
+    } finally {
+      setBusy(false);
+    }
+  }));
+}
+
 async function renderAchievements(target) {
   const { data, error } = await supabase.from('achievements')
     .select('id,code,title_ar,description_ar,status,criteria').order('code');
@@ -594,6 +650,103 @@ async function renderAudit(target) {
   target.innerHTML = `<div class="section-heading"><div><h2>سجل الإدارة</h2><p class="muted">آخر ١٠٠ إجراء إداري مسجل في النظام.</p></div></div><div class="table-card"><table><thead><tr><th>الوقت</th><th>الإجراء</th><th>الكيان</th><th>المعرّف</th><th>التفاصيل</th></tr></thead><tbody>${(data ?? []).map((item) => `<tr><td>${new Date(item.created_at).toLocaleString('ar')}</td><td>${escapeHtml(item.action)}</td><td>${escapeHtml(item.entity_type)}</td><td><code>${escapeHtml(item.entity_id ?? '')}</code></td><td><code>${escapeHtml(JSON.stringify(item.details ?? {}))}</code></td></tr>`).join('')}</tbody></table></div>`;
 }
 
+
+async function renderTournaments(target) {
+  const canManage = ['owner', 'admin'].includes(role);
+  const [{ data: tournaments, error: tournamentError }, { data: rounds, error: roundsError }, { data: levels, error: levelsError }] = await Promise.all([
+    supabase.from('tournaments').select('id,slug,title_ar,description_ar,status,registration_opens_at,registration_closes_at,starts_at,ends_at,max_participants,created_at').order('starts_at', { ascending: false }).limit(100),
+    supabase.from('tournament_rounds').select('id,tournament_id,round_number,level_id,opens_at,closes_at,status,game_levels(title_ar,level_number)').order('created_at', { ascending: false }).limit(500),
+    supabase.from('game_levels').select('id,level_number,title_ar,game_modes(title_ar,game_worlds(title_ar))').eq('status', 'published').order('level_number').limit(1000),
+  ]);
+  if (tournamentError) throw tournamentError;
+  if (roundsError) throw roundsError;
+  if (levelsError) throw levelsError;
+  const tournamentRows = tournaments ?? [];
+  const roundRows = rounds ?? [];
+  const levelRows = levels ?? [];
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>البطولات متعددة الجولات</h2><p class="muted">أنشئ بطولة، افتح التسجيل، أضف الجولات ومراحلها وحدد نوافذ اللعب. النتائج والترتيب يحتسبهما Backend.</p></div></div>
+    ${canManage ? `<form id="tournament-form" class="form-card grid-form">
+      <label>المعرّف التقني<input name="slug" pattern="[a-z0-9-]+" maxlength="60" required placeholder="winter-cup-2027" /></label>
+      <label>عنوان البطولة<input name="title_ar" maxlength="120" required /></label>
+      <label class="wide">الوصف<input name="description_ar" maxlength="500" /></label>
+      <label>بداية التسجيل<input name="registration_opens_at" type="datetime-local" required /></label>
+      <label>نهاية التسجيل<input name="registration_closes_at" type="datetime-local" required /></label>
+      <label>بداية البطولة<input name="starts_at" type="datetime-local" required /></label>
+      <label>نهاية البطولة<input name="ends_at" type="datetime-local" required /></label>
+      <label>الحد الأقصى للمشاركين<input name="max_participants" type="number" min="2" max="10000" value="256" required /></label>
+      <button class="primary">إنشاء بطولة كمسودة</button>
+    </form>
+    <form id="tournament-round-form" class="form-card grid-form">
+      <label>البطولة<select name="tournament_id" required>${tournamentRows.map((row) => `<option value="${row.id}">${escapeHtml(row.title_ar)} · ${escapeHtml(row.status)}</option>`).join('')}</select></label>
+      <label>رقم الجولة<input name="round_number" type="number" min="1" max="20" required /></label>
+      <label class="wide">مرحلة الجولة<select name="level_id" required>${levelRows.map((level) => `<option value="${level.id}">${escapeHtml(level.title_ar ?? `مرحلة ${level.level_number}`)} · ${escapeHtml(level.game_modes?.game_worlds?.title_ar ?? '')}</option>`).join('')}</select></label>
+      <label>فتح الجولة<input name="opens_at" type="datetime-local" required /></label>
+      <label>إغلاق الجولة<input name="closes_at" type="datetime-local" required /></label>
+      <button class="primary">إضافة الجولة كموعد مجدول</button>
+    </form>` : '<div class="section-card"><p class="muted">هذا الحساب يملك صلاحية القراءة فقط للبطولات. إدارة الإنشاء والنشر متاحة للمالك والمدير، وتُفرض كذلك بواسطة RLS في قاعدة البيانات.</p></div>'}
+    <div class="section-card"><h3>البطولات المنشورة والمسودات</h3><div class="table-card"><table><thead><tr><th>البطولة</th><th>التسجيل</th><th>المدة</th><th>المشاركون</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
+      ${tournamentRows.map((row) => `<tr><td><strong>${escapeHtml(row.title_ar)}</strong><small>${escapeHtml(row.slug)}</small></td><td>${new Date(row.registration_opens_at).toLocaleString('ar')}<small>إلى ${new Date(row.registration_closes_at).toLocaleString('ar')}</small></td><td>${new Date(row.starts_at).toLocaleString('ar')}<small>إلى ${new Date(row.ends_at).toLocaleString('ar')}</small></td><td>${roundRows.filter((round) => round.tournament_id === row.id).length} جولة</td><td>${statusBadge(row.status)}</td><td>${canManage ? `<select data-tournament-status="${row.id}"><option value="draft" ${row.status === 'draft' ? 'selected' : ''}>مسودة</option><option value="published" ${row.status === 'published' ? 'selected' : ''}>منشورة</option><option value="active" ${row.status === 'active' ? 'selected' : ''}>نشطة</option><option value="completed" ${row.status === 'completed' ? 'selected' : ''}>مكتملة</option><option value="cancelled" ${row.status === 'cancelled' ? 'selected' : ''}>ملغاة</option></select>` : 'قراءة فقط'}</td></tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="section-card"><h3>جدول الجولات</h3><div class="table-card"><table><thead><tr><th>البطولة</th><th>الجولة</th><th>المرحلة</th><th>نافذة اللعب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
+      ${roundRows.map((round) => { const parent = tournamentRows.find((row) => row.id === round.tournament_id); return `<tr><td>${escapeHtml(parent?.title_ar ?? 'بطولة')}</td><td>${round.round_number}</td><td>${escapeHtml(round.game_levels?.title_ar ?? `مرحلة ${round.game_levels?.level_number ?? ''}`)}</td><td>${new Date(round.opens_at).toLocaleString('ar')}<small>إلى ${new Date(round.closes_at).toLocaleString('ar')}</small></td><td>${statusBadge(round.status)}</td><td>${canManage ? `<select data-round-status="${round.id}"><option value="scheduled" ${round.status === 'scheduled' ? 'selected' : ''}>مجدولة</option><option value="open" ${round.status === 'open' ? 'selected' : ''}>مفتوحة</option><option value="closed" ${round.status === 'closed' ? 'selected' : ''}>مغلقة</option><option value="cancelled" ${round.status === 'cancelled' ? 'selected' : ''}>ملغاة</option></select>` : 'قراءة فقط'}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+
+  if (!canManage) return;
+  document.querySelector('#tournament-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const data = Object.fromEntries(new FormData(form));
+    const toIso = (value) => new Date(String(value)).toISOString();
+    const payload = {
+      slug: String(data.slug).trim().toLowerCase(),
+      title_ar: String(data.title_ar).trim(),
+      description_ar: String(data.description_ar ?? '').trim(),
+      status: 'draft',
+      registration_opens_at: toIso(data.registration_opens_at),
+      registration_closes_at: toIso(data.registration_closes_at),
+      starts_at: toIso(data.starts_at),
+      ends_at: toIso(data.ends_at),
+      max_participants: Number(data.max_participants),
+      created_by: session.user.id,
+    };
+    if (!/^[a-z0-9][a-z0-9-]{1,59}$/.test(payload.slug) || !Number.isInteger(payload.max_participants) || payload.max_participants < 2 || payload.max_participants > 10000) return notify('تحقق من المعرّف وحد المشاركين.', true);
+    if (!(Date.parse(payload.registration_opens_at) < Date.parse(payload.registration_closes_at) && Date.parse(payload.registration_closes_at) <= Date.parse(payload.starts_at) && Date.parse(payload.starts_at) < Date.parse(payload.ends_at))) return notify('ترتيب مواعيد التسجيل والبطولة غير صحيح.', true);
+    const { error } = await supabase.from('tournaments').insert(payload);
+    if (error) return notify(error.message, true);
+    notify('تم إنشاء البطولة كمسودة. أضف الجولات ثم انشرها.');
+    await loadTab('tournaments');
+  });
+
+  document.querySelector('#tournament-round-form')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const payload = {
+      tournament_id: data.tournament_id,
+      round_number: Number(data.round_number),
+      level_id: data.level_id,
+      opens_at: new Date(String(data.opens_at)).toISOString(),
+      closes_at: new Date(String(data.closes_at)).toISOString(),
+      status: 'scheduled',
+    };
+    if (!Number.isInteger(payload.round_number) || payload.round_number < 1 || payload.round_number > 20 || Date.parse(payload.opens_at) >= Date.parse(payload.closes_at)) return notify('رقم الجولة أو مواعيدها غير صالحة.', true);
+    const { error } = await supabase.from('tournament_rounds').insert(payload);
+    if (error) return notify(error.message, true);
+    notify('تمت إضافة الجولة. افتحها عند حلول موعدها.');
+    await loadTab('tournaments');
+  });
+
+  document.querySelectorAll('[data-tournament-status]').forEach((select) => select.addEventListener('change', async (event) => {
+    const { error } = await supabase.from('tournaments').update({ status: event.currentTarget.value, updated_at: new Date().toISOString() }).eq('id', event.currentTarget.dataset.tournamentStatus);
+    if (error) return notify(error.message, true);
+    notify('تم تحديث حالة البطولة.');
+  }));
+  document.querySelectorAll('[data-round-status]').forEach((select) => select.addEventListener('change', async (event) => {
+    const { error } = await supabase.from('tournament_rounds').update({ status: event.currentTarget.value, updated_at: new Date().toISOString() }).eq('id', event.currentTarget.dataset.roundStatus);
+    if (error) return notify(error.message, true);
+    notify('تم تحديث حالة الجولة.');
+  }));
+}
 
 async function renderEngagement(target) {
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
