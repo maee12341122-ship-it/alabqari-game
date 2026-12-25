@@ -63,24 +63,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final modes = modeRows.map((row) => Map<String, dynamic>.from(row)).toList();
       final modeIds = modes.map((row) => row['id'] as String).toList();
 
-      final levelRows = await client
-          .from('game_levels')
-          .select('id,mode_id,level_number,title_ar,difficulty,status,content_version')
-          .inFilter('mode_id', modeIds)
-          .eq('status', 'published')
-          .order('level_number');
-      if (levelRows.isEmpty) return bundled;
-      final levels = levelRows.map((row) => Map<String, dynamic>.from(row)).toList();
+      const pageSize = 250;
+      final levels = <Map<String, dynamic>>[];
+      for (var offset = 0; offset < 10000; offset += pageSize) {
+        final page = await client
+            .from('game_levels')
+            .select('id,mode_id,level_number,title_ar,difficulty,status,content_version')
+            .inFilter('mode_id', modeIds)
+            .eq('status', 'published')
+            .order('level_number')
+            .range(offset, offset + pageSize - 1);
+        final rows = page.map((row) => Map<String, dynamic>.from(row)).toList();
+        levels.addAll(rows);
+        if (rows.length < pageSize) break;
+      }
+      if (levels.isEmpty) return bundled;
       final levelIds = levels.map((row) => row['id'] as String).toList();
 
-      final contentRows = await client
-          .from('level_content')
-          .select('level_id,content')
-          .inFilter('level_id', levelIds);
       final contentByLevel = <String, Map<String, dynamic>>{};
-      for (final row in contentRows) {
-        contentByLevel[row['level_id'] as String] =
-            Map<String, dynamic>.from(row['content'] as Map);
+      for (var offset = 0; offset < levelIds.length; offset += 200) {
+        final batchIds = levelIds.skip(offset).take(200).toList();
+        final contentRows = await client
+            .from('level_content')
+            .select('level_id,content')
+            .inFilter('level_id', batchIds);
+        for (final row in contentRows) {
+          contentByLevel[row['level_id'] as String] =
+              Map<String, dynamic>.from(row['content'] as Map);
+        }
       }
       if (contentByLevel.length != levels.length) return bundled;
 
@@ -144,18 +154,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final token = client.auth.currentSession?.accessToken;
       final playerId = await _store.activePlayerId();
       if (token == null || playerId == null || !(await _store.hasPendingSync())) return;
+      final syncedRevision = await _store.pendingSyncRevision();
       final rows = await _store.exportSyncProgress();
       if (rows.isEmpty) {
-        await _store.markPendingSyncCompleted();
+        await _store.markPendingSyncCompleted(syncedRevision: syncedRevision);
         return;
       }
       await _api.claimGuestProgress(
         accessToken: token,
         playerId: playerId,
-        claimId: _store.createOperationId(),
+        claimId: await _store.pendingSyncOperationId(playerId: playerId),
         progress: rows,
       );
-      await _store.markPendingSyncCompleted();
       final cloud = await _api.getProgress(accessToken: token, playerId: playerId);
       final progress = cloud['progress'];
       if (progress is List) await _store.importCloudProgress(progress);
@@ -166,6 +176,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           xp: (wallet['xp_balance'] as num?)?.toInt() ?? 0,
         );
       }
+      // Only close this outbox batch after both claim and cloud refresh succeeded.
+      // If connectivity drops in between, the same claimId is retried idempotently.
+      await _store.markPendingSyncCompleted(syncedRevision: syncedRevision);
       if (mounted) await _refreshStats();
     } catch (_) {
       // Retain the local outbox marker; the next foreground tick retries.
@@ -505,6 +518,9 @@ class _WorldCard extends StatelessWidget {
     (Color(0xFFFFE8EA), Color(0xFFD45B73), 'assets/images/mascots/owl.png'),
     (Color(0xFFE4F0FF), Color(0xFF2866A6), 'assets/images/mascots/robot.png'),
     (Color(0xFFFFE6D6), Color(0xFFB85D2A), 'assets/images/mascots/fox.png'),
+    (Color(0xFFE8ECFF), Color(0xFF4B58B8), 'assets/images/mascots/owl.png'),
+    (Color(0xFFE8F1FF), Color(0xFF2866A6), 'assets/images/mascots/robot.png'),
+    (Color(0xFFE8F4E8), Color(0xFF397D55), 'assets/images/mascots/bird.png'),
   ];
   @override
   Widget build(BuildContext context) {

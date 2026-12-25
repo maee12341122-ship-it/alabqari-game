@@ -22,7 +22,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     with SingleTickerProviderStateMixin {
   final _store = LocalProgressStore();
   final _api = EngagementApi();
-  late final TabController _tabs = TabController(length: 5, vsync: this);
+  late final TabController _tabs = TabController(length: 6, vsync: this);
   Map<String, dynamic>? _snapshot;
   String? _error;
   bool _loading = true;
@@ -69,6 +69,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       }
       final friends = await _api.friendChallenges(playerId: _playerId!, accessToken: _token!);
       data['friendChallenges'] = friends['challenges'] ?? [];
+      final tournaments = await _api.tournaments(playerId: _playerId!, accessToken: _token!);
+      data['tournaments'] = tournaments['tournaments'] ?? [];
       if (mounted) setState(() { _snapshot = data; _loading = false; });
     } catch (error) {
       if (mounted) setState(() { _error = error.toString(); _loading = false; });
@@ -182,6 +184,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           Tab(text: 'المتصدرون'),
           Tab(text: 'المتجر'),
           Tab(text: 'الأصدقاء'),
+          Tab(text: 'البطولات'),
         ],
       ),
       actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
@@ -207,6 +210,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               _leaderboardTab(),
               _storeTab(),
               _friendsTab(),
+              _tournamentsTab(),
             ],
           ),
   );
@@ -518,6 +522,173 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                       ),
                     ),
                 ]),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _joinTournament(String tournamentId) async {
+    if (_playerId == null || _token == null) return;
+    try {
+      await _api.joinTournament(
+        playerId: _playerId!,
+        tournamentId: tournamentId,
+        accessToken: _token!,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تسجيلك في البطولة. تابع مواعيد الجولات.')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      final message = error.toString();
+      final text = message.contains('social_features_disabled_by_parent')
+          ? 'البطولات الاجتماعية معطلة في إعدادات ولي الأمر.'
+          : message.contains('tournament_full')
+              ? 'اكتمل عدد المشاركين في هذه البطولة.'
+              : 'تعذر الانضمام. قد يكون التسجيل مغلقاً أو انتهى موعده.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    }
+  }
+
+  Widget _tournamentsTab() {
+    final tournaments = List<Map<String, dynamic>>.from(
+      (_snapshot?['tournaments'] as List? ?? [])
+          .map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    if (tournaments.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(24), children: const [
+          Card(child: Padding(
+            padding: EdgeInsets.all(18),
+            child: Text(
+              'لا توجد بطولة منشورة حالياً. ستظهر هنا البطولات ومواعيد جولاتها عند نشرها من لوحة الإدارة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AbqariColors.muted, height: 1.6),
+            ),
+          )),
+        ]),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Card(child: Padding(
+            padding: EdgeInsets.all(14),
+            child: Text(
+              'بطولات متعددة الجولات. ينضم اللاعب أولاً، ثم يلعب كل جولة خلال نافذتها الزمنية. النتيجة والترتيب يحتسبهما الخادم.',
+              style: TextStyle(color: AbqariColors.muted, height: 1.55),
+            ),
+          )),
+          ...tournaments.map((tournament) {
+            final id = tournament['id']?.toString() ?? '';
+            final joined = tournament['joined'] == true;
+            final registrationOpen = tournament['registrationOpen'] == true;
+            final currentRound = tournament['currentRound'] is Map
+                ? Map<String, dynamic>.from(tournament['currentRound'] as Map)
+                : null;
+            final rounds = List<Map<String, dynamic>>.from(
+              (tournament['rounds'] as List? ?? [])
+                  .map((row) => Map<String, dynamic>.from(row as Map)),
+            );
+            final leaderboard = List<Map<String, dynamic>>.from(
+              (tournament['leaderboard'] as List? ?? [])
+                  .map((row) => Map<String, dynamic>.from(row as Map)),
+            );
+            GameLevel? playableLevel;
+            if (currentRound != null) {
+              final wantedId = currentRound['levelId']?.toString();
+              for (final level in _catalogLevels) {
+                if (level.id == wantedId) { playableLevel = level; break; }
+              }
+            }
+            return Card(
+              margin: const EdgeInsets.only(bottom: 14),
+              child: Padding(
+                padding: const EdgeInsets.all(15),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      const Icon(Icons.emoji_events_rounded, color: AbqariColors.gold, size: 26),
+                      const SizedBox(width: 9),
+                      Expanded(child: Text(
+                        tournament['title']?.toString() ?? 'بطولة العبقري',
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: AbqariColors.navy),
+                      )),
+                      if (joined) const Chip(label: Text('مسجل')),
+                    ]),
+                    if ((tournament['description']?.toString() ?? '').isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(tournament['description'].toString(), style: const TextStyle(color: AbqariColors.muted, height: 1.4)),
+                    ],
+                    const SizedBox(height: 9),
+                    Text('تبدأ: ${tournament['startsAt'] ?? 'لم تحدد'}', style: const TextStyle(fontSize: 11, color: AbqariColors.muted)),
+                    Text('تنتهي: ${tournament['endsAt'] ?? 'لم تحدد'}', style: const TextStyle(fontSize: 11, color: AbqariColors.muted)),
+                    const SizedBox(height: 9),
+                    if (!joined && registrationOpen)
+                      SizedBox(width: double.infinity, child: FilledButton.icon(
+                        onPressed: id.isEmpty ? null : () => _joinTournament(id),
+                        icon: const Icon(Icons.how_to_reg_rounded),
+                        label: const Text('انضم إلى البطولة'),
+                      ))
+                    else if (!joined)
+                      const Text('التسجيل غير مفتوح حالياً.', style: TextStyle(color: AbqariColors.muted)),
+                    if (joined) ...[
+                      Text('نقاطك: ${tournament['totalScore'] ?? 0}  ·  النجوم: ${tournament['totalStars'] ?? 0}  ·  الجولات: ${tournament['roundsCompleted'] ?? 0}',
+                        style: const TextStyle(fontWeight: FontWeight.w800, color: AbqariColors.purple)),
+                      const SizedBox(height: 8),
+                      if (currentRound != null && playableLevel != null)
+                        SizedBox(width: double.infinity, child: FilledButton.icon(
+                          onPressed: () async {
+                            await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => GameScreen(
+                                level: playableLevel!,
+                                tournamentRoundId: currentRound['id']?.toString(),
+                              ),
+                            ));
+                            await _load();
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: Text('ابدأ الجولة ${currentRound['number'] ?? ''}'),
+                        ))
+                      else
+                        const Text('لا توجد جولة مفتوحة الآن. ستظهر الجولة هنا عند بدء موعدها.',
+                          style: TextStyle(color: AbqariColors.muted)),
+                    ],
+                    if (rounds.isNotEmpty) ...[
+                      const Divider(height: 22),
+                      const Text('جولات البطولة', style: TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+                      ...rounds.map((round) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(radius: 14, child: Text('${round['number']}')),
+                        title: Text(round['levelTitle']?.toString() ?? 'جولة', style: const TextStyle(fontSize: 12)),
+                        subtitle: Text('الحالة: ${round['status'] ?? 'scheduled'}', style: const TextStyle(fontSize: 10)),
+                        trailing: Text('${round['opensAt'] ?? ''}', style: const TextStyle(fontSize: 9, color: AbqariColors.muted)),
+                      )),
+                    ],
+                    if (leaderboard.isNotEmpty) ...[
+                      const Divider(height: 22),
+                      const Text('أفضل النتائج', style: TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+                      ...leaderboard.take(5).map((row) => ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: CircleAvatar(radius: 13, child: Text('${row['rank']}')),
+                        title: Text(row['isCurrentPlayer'] == true ? 'نتيجتك' : 'لاعب ${row['rank']}', style: const TextStyle(fontSize: 12)),
+                        trailing: Text('${row['score']} نقطة', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+                      )),
+                    ],
+                  ],
+                ),
               ),
             );
           }),

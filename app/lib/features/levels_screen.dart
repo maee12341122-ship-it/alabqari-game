@@ -141,10 +141,11 @@ class _LevelTile extends StatelessWidget {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.level, this.friendChallengeId, this.dailyChallengeId});
+  const GameScreen({super.key, required this.level, this.friendChallengeId, this.dailyChallengeId, this.tournamentRoundId});
   final GameLevel level;
   final String? friendChallengeId;
   final String? dailyChallengeId;
+  final String? tournamentRoundId;
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
@@ -177,6 +178,7 @@ class _GameScreenState extends State<GameScreen> {
         levelId: widget.level.id,
         friendChallengeId: widget.friendChallengeId,
         dailyChallengeId: widget.dailyChallengeId,
+        tournamentRoundId: widget.tournamentRoundId,
       );
       if (mounted) setState(() => _attemptId = attempt);
     } catch (_) {
