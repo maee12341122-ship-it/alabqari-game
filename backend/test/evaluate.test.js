@@ -355,3 +355,25 @@ test('knowledge world questions use the existing server-validated choice engine'
     assert.equal(evaluateLevel(content, { answer: wrong }, 12).accepted, false);
   }
 });
+
+
+test('all vocabulary-world word stages pass the existing server evaluator', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+  const world = catalog.worlds.find((item) => item.slug === 'vocabulary');
+  assert.ok(world);
+  assert.equal(world.mode_key, 'vocabulary');
+  assert.equal(world.levels.length, 100);
+  const answers = new Set();
+  for (const level of world.levels) {
+    const content = level.content;
+    assert.equal(content.kind, 'word');
+    assert.ok(content.letters.every((letter) => typeof letter === 'string' && [...letter].length === 1));
+    assert.equal([...content.letters].sort().join(''), [...content.answer].sort().join(''));
+    assert.ok(!answers.has(content.answer), `duplicate answer at ${level.level_number}`);
+    answers.add(content.answer);
+    assert.equal(evaluateLevel(content, { answer: content.answer }, 18).accepted, true, `correct answer at ${level.level_number}`);
+    const wrong = `${content.answer}x`;
+    assert.equal(evaluateLevel(content, { answer: wrong }, 18).accepted, false, `wrong answer at ${level.level_number}`);
+  }
+  assert.equal(answers.size, 100);
+});

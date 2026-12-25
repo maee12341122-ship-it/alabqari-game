@@ -11,9 +11,9 @@ const allLevels = catalog.worlds.flatMap((world) => world.levels.map((level) => 
 const fail = (message) => { console.error(`FAIL: ${message}`); process.exitCode = 1; };
 const assert = (condition, message) => { if (!condition) fail(message); };
 
-assert(catalog.worlds.length === 6, 'expected six worlds');
-assert(allLevels.length === 410, `expected 410 levels, found ${allLevels.length}`);
-const expectedCounts = { memory: 30, math: 40, logic: 100, words: 40, focus: 100, knowledge: 100 };
+assert(catalog.worlds.length === 7, 'expected seven worlds');
+assert(allLevels.length === 510, `expected 510 levels, found ${allLevels.length}`);
+const expectedCounts = { memory: 30, math: 40, logic: 100, words: 40, focus: 100, knowledge: 100, vocabulary: 100 };
 for (const [slug, expected] of Object.entries(expectedCounts)) {
   const world = catalog.worlds.find((item) => item.slug === slug);
   assert(Boolean(world), `missing world ${slug}`);
@@ -42,6 +42,28 @@ for (const level of knowledgeWorld?.levels ?? []) {
   knowledgeCategories.set(content.category_ar, (knowledgeCategories.get(content.category_ar) ?? 0) + 1);
 }
 assert(knowledgeCategories.size === 10 && [...knowledgeCategories.values()].every((count) => count === 10), 'knowledge world must have ten categories with ten questions each');
+
+const vocabularyWorld = catalog.worlds.find((world) => world.slug === 'vocabulary');
+assert(vocabularyWorld?.mode_key === 'vocabulary', 'vocabulary world must use the vocabulary mode key');
+const vocabularyAnswers = (vocabularyWorld?.levels ?? []).map((level) => level.content.answer);
+assert(new Set(vocabularyAnswers).size === 100, 'vocabulary world must contain 100 unique words');
+const vocabularyCategories = new Map();
+for (const level of vocabularyWorld?.levels ?? []) {
+  const content = level.content;
+  const answerLetters = typeof content.answer === 'string' ? [...content.answer] : [];
+  assert(content.kind === 'word', `vocabulary/${level.level_number}: stages must use the word engine`);
+  assert(answerLetters.length >= 3 && answerLetters.length <= 8, `vocabulary/${level.level_number}: word length out of range`);
+  assert(Array.isArray(content.letters) && content.letters.length === answerLetters.length, `vocabulary/${level.level_number}: tile count mismatch`);
+  assert(content.letters.every((letter) => typeof letter === 'string' && [...letter].length === 1), `vocabulary/${level.level_number}: each tile must be one character`);
+  assert([...content.letters].sort().join('') === [...answerLetters].sort().join(''), `vocabulary/${level.level_number}: tile letters do not match answer`);
+  assert(typeof content.clue_ar === 'string' && content.clue_ar.trim(), `vocabulary/${level.level_number}: missing clue`);
+  assert(typeof content.emoji === 'string' && content.emoji.trim(), `vocabulary/${level.level_number}: missing visual symbol`);
+  assert(Array.isArray(content.hints) && content.hints.length === 3 && content.hints.every((hint) => typeof hint === 'string' && hint.trim()), `vocabulary/${level.level_number}: expected three offline hints`);
+  assert(content.world_slug === 'vocabulary', `vocabulary/${level.level_number}: wrong world slug`);
+  vocabularyCategories.set(content.category_ar, (vocabularyCategories.get(content.category_ar) ?? 0) + 1);
+}
+assert(vocabularyCategories.size === 10 && [...vocabularyCategories.values()].every((count) => count === 10), 'vocabulary world must have ten categories with ten words each');
+
 
 const ids = new Set();
 for (const world of catalog.worlds) {
@@ -135,6 +157,7 @@ const deductionSql = fs.readFileSync(path.join(root, 'supabase/migrations/0018_d
 const patternSql = fs.readFileSync(path.join(root, 'supabase/migrations/0019_pattern_discovery_levels.sql'), 'utf8');
 const focusSql = fs.readFileSync(path.join(root, 'supabase/migrations/0020_focus_world_levels.sql'), 'utf8');
 const knowledgeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0021_knowledge_world_levels.sql'), 'utf8');
+const vocabularySql = fs.readFileSync(path.join(root, 'supabase/migrations/0022_vocabulary_world_levels.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -142,9 +165,9 @@ const levelInsertCount = (seed.match(/insert into public\.game_levels \(/g) ?? [
 const contentInsertCount = (seed.match(/insert into public\.level_content \(/g) ?? []).length;
 assert(levelInsertCount === 140, `base SQL seed has ${levelInsertCount} level rows`);
 assert(contentInsertCount === 140, `base SQL seed has ${contentInsertCount} content rows`);
-const totalSqlLevels = levelInsertCount + [sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql, deductionSql, patternSql].reduce((sum, source) => sum + (source.match(/insert into public\.game_levels \(/g) ?? []).length, 0) + (focusSql.match(/insert into public\.game_levels \(/g) ?? []).length + (knowledgeSql.match(/insert into public\.game_levels \(/g) ?? []).length;
-const totalSqlContent = contentInsertCount + [sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql, deductionSql, patternSql].reduce((sum, source) => sum + (source.match(/insert into public\.level_content \(/g) ?? []).length, 0) + (focusSql.match(/insert into public\.level_content \(/g) ?? []).length + (knowledgeSql.match(/insert into public\.level_content \(/g) ?? []).length;
-assert(totalSqlLevels === 410 && totalSqlContent === 410, `all migrations must contain 410 level/content rows, found ${totalSqlLevels}/${totalSqlContent}`);
+const totalSqlLevels = levelInsertCount + [sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql, deductionSql, patternSql].reduce((sum, source) => sum + (source.match(/insert into public\.game_levels \(/g) ?? []).length, 0) + (focusSql.match(/insert into public\.game_levels \(/g) ?? []).length + (knowledgeSql.match(/insert into public\.game_levels \(/g) ?? []).length + (vocabularySql.match(/insert into public\.game_levels \(/g) ?? []).length;
+const totalSqlContent = contentInsertCount + [sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql, deductionSql, patternSql].reduce((sum, source) => sum + (source.match(/insert into public\.level_content \(/g) ?? []).length, 0) + (focusSql.match(/insert into public\.level_content \(/g) ?? []).length + (knowledgeSql.match(/insert into public\.level_content \(/g) ?? []).length + (vocabularySql.match(/insert into public\.level_content \(/g) ?? []).length;
+assert(totalSqlLevels === 510 && totalSqlContent === 510, `all migrations must contain 510 level/content rows, found ${totalSqlLevels}/${totalSqlContent}`);
 assert((sequenceSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'sequence migration must add ten level rows');
 assert((sequenceSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'sequence migration must add ten content rows');
 assert((orderingSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'ordering migration must add ten level rows');
@@ -173,6 +196,16 @@ assert((knowledgeSql.match(/insert into public\.game_worlds \(/g) ?? []).length 
 assert((knowledgeSql.match(/insert into public\.game_modes \(/g) ?? []).length === 1, 'knowledge migration must add one choice mode');
 assert((knowledgeSql.match(/\('[0-9a-f-]{36}'::uuid,'[^']{1,500}','[^']{1,500}','[^']{1,500}'\)/g) ?? []).length === 100, 'knowledge migration must seed 100 hint triples');
 assert(knowledgeSql.includes("'knowledge-choice','knowledge'"), 'knowledge migration must use the existing knowledge choice mode');
+
+assert((vocabularySql.match(/insert into public\.game_levels \(/g) ?? []).length === 100, 'vocabulary migration must add 100 level rows');
+assert((vocabularySql.match(/insert into public\.level_content \(/g) ?? []).length === 100, 'vocabulary migration must add 100 content rows');
+assert(vocabularySql.includes("'vocabulary','عالم المفردات'"), 'vocabulary migration must seed the seventh world');
+assert(vocabularySql.includes("'vocabulary-word','vocabulary'"), 'vocabulary migration must reuse the vocabulary word mode');
+assert(vocabularySql.includes('on conflict (mode_id,level_number) do nothing') && vocabularySql.includes('on conflict (level_id) do nothing'), 'vocabulary migration must be safe to re-run');
+assert((vocabularySql.match(/insert into public\.game_worlds \(/g) ?? []).length === 1, 'vocabulary migration must add one world');
+assert((vocabularySql.match(/insert into public\.game_modes \(/g) ?? []).length === 1, 'vocabulary migration must add one word mode');
+assert((vocabularySql.match(/\('[0-9a-f-]{36}'::uuid,'[^']{1,500}','[^']{1,500}','[^']{1,500}'\)/g) ?? []).length === 100, 'vocabulary migration must seed 100 hint triples');
+
 assert((focusSql.match(/\('[0-9a-f-]{36}'::uuid,'[^']{1,500}','[^']{1,500}','[^']{1,500}'\)/g) ?? []).length === 100, 'focus migration must seed 100 custom hint triples');
 assert(focusSql.includes("'focus','عالم التركيز'") && focusSql.includes("'focus-memory','memory'"), 'focus migration must seed a focus world using the memory engine');
 assert(focusSql.includes('on conflict (mode_id,level_number) do nothing') && focusSql.includes('on conflict (level_id) do nothing'), 'focus migration must be safe to re-run');
@@ -224,10 +257,20 @@ for (const mascot of ['owl.png', 'robot.png', 'fox.png', 'bird.png']) {
   assert(fs.existsSync(path.join(root, 'app/assets/images/mascots', mascot)), `missing mascot asset ${mascot}`);
 }
 for (const world of catalog.worlds) {
-  const worldSql = world.slug === 'focus' ? focusSql : (world.slug === 'knowledge' ? knowledgeSql : seed);
+  const worldSql = world.slug === 'focus' ? focusSql : (world.slug === 'knowledge' ? knowledgeSql : (world.slug === 'vocabulary' ? vocabularySql : seed));
   assert(worldSql.includes(world.id), `SQL content migrations missing world id ${world.id}`);
   for (const level of world.levels) {
-    const source = world.slug === 'focus' ? focusSql : (world.slug === 'knowledge' ? knowledgeSql : (world.slug === 'math' && level.level_number > 30 ? arithmeticSql : (world.slug === 'logic' && level.level_number > 90 ? patternSql : (world.slug === 'logic' && level.level_number > 80 ? deductionSql : (world.slug === 'logic' && level.level_number > 70 ? spatialSql : (world.slug === 'logic' && level.level_number > 60 ? matchingSql : (world.slug === 'logic' && level.level_number > 50 ? orderingSql : (world.slug === 'logic' && level.level_number > 40 ? sequenceSql : seed))))))));
+    let source = seed;
+    if (world.slug === 'focus') source = focusSql;
+    else if (world.slug === 'knowledge') source = knowledgeSql;
+    else if (world.slug === 'vocabulary') source = vocabularySql;
+    else if (world.slug === 'math' && level.level_number > 30) source = arithmeticSql;
+    else if (world.slug === 'logic' && level.level_number > 90) source = patternSql;
+    else if (world.slug === 'logic' && level.level_number > 80) source = deductionSql;
+    else if (world.slug === 'logic' && level.level_number > 70) source = spatialSql;
+    else if (world.slug === 'logic' && level.level_number > 60) source = matchingSql;
+    else if (world.slug === 'logic' && level.level_number > 50) source = orderingSql;
+    else if (world.slug === 'logic' && level.level_number > 40) source = sequenceSql;
     assert(source.includes(level.id), `SQL content migrations missing level id ${level.id}`);
   }
 }
@@ -255,6 +298,19 @@ for (const [, escapedJson, checksum, levelId] of knowledgeSqlRows) {
   const catalogLevel = allLevels.find((level) => level.id === levelId);
   assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `knowledge SQL content differs from offline catalog for ${levelId}`);
 }
+
+const vocabularySqlRows = [...vocabularySql.matchAll(/select id,1,'(.*?)'::jsonb,'\[\]'::jsonb,'([0-9a-f]{64})'\s*from public\.game_levels where id='([0-9a-f-]{36})'::uuid/gs)];
+assert(vocabularySqlRows.length === 100, `vocabulary migration must contain 100 checksum-backed content rows, found ${vocabularySqlRows.length}`);
+for (const [, escapedJson, checksum, levelId] of vocabularySqlRows) {
+  const rawJson = escapedJson.replace(/''/g, "'");
+  let sqlContent;
+  try { sqlContent = JSON.parse(rawJson); } catch { fail(`vocabulary migration has invalid JSON for ${levelId}`); continue; }
+  const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
+  assert(actualHash === checksum, `vocabulary migration checksum mismatch for ${levelId}`);
+  const catalogLevel = allLevels.find((level) => level.id === levelId);
+  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `vocabulary SQL content differs from offline catalog for ${levelId}`);
+}
+
 
 
 const appSource = fs.readdirSync(path.join(root, 'app/lib'), { recursive: true })
@@ -297,8 +353,8 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 21, `expected 21 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[20].startsWith('0021_'), 'migration series must run from 0001 through 0021');
+assert(migrations.length === 22, `expected 22 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[21].startsWith('0022_'), 'migration series must run from 0001 through 0022');
 for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
   assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
 }
@@ -356,6 +412,7 @@ assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').inclu
 assert(appSource.includes('PatternGamePanel') && appSource.includes("kind == 'pattern'"), 'Flutter must render the pattern-discovery engine');
 assert(appSource.includes("if (kind == 'pattern')"), 'Flutter must provide offline pattern hints');
 assert(adminSource.includes("content.kind === 'pattern'") && adminSource.includes('function isValidPatternContent'), 'Admin must validate cyclic pattern content');
+assert(adminSource.includes("content.kind === 'word'") && adminSource.includes('each tile must be one character') === false, 'Admin must validate word-stage content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolvePatternAnswer'), 'Backend must derive pattern answers from the grid rule');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 6 worlds, 410 unique levels (310 existing + 100 knowledge choice), 410 SQL level/content rows, 15 achievements, 4 mascots, 21 migrations, all ten game engines, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 7 worlds, 510 unique levels (410 existing + 100 vocabulary word), 510 SQL level/content rows, 15 achievements, 4 mascots, 22 migrations, all ten game engines, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');

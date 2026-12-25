@@ -11898,6 +11898,3011 @@
       "sort_order": 6,
       "id": "ae07583d-014a-5962-b581-5722dc086b39",
       "mode_id": "0f6f3f2f-3fca-5078-a532-186f2f716321"
+    },
+    {
+      "slug": "vocabulary",
+      "title_ar": "عالم المفردات",
+      "title_en": "Vocabulary World",
+      "description_ar": "كوّن كلمات عربية من حروف مبعثرة، واكتشف مفردات من الحيوانات والطبيعة والأماكن والأدوات وغيرها.",
+      "mode_key": "vocabulary",
+      "levels": [
+        {
+          "level_number": 1,
+          "title_ar": "مفردات اللغة 1",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان مفترس قوي يُعرف بلقب ملك الغابة.",
+            "emoji": "🦁",
+            "letters": [
+              "س",
+              "د",
+              "أ"
+            ],
+            "answer": "أسد",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "أسد: حيوان مفترس قوي يُعرف بلقب ملك الغابة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان مفترس قوي يُعرف بلقب ملك الغابة.",
+              "الكلمة المطلوبة هي: أسد."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 1
+          },
+          "id": "6b82e4c6-6ad6-54ed-a0bb-bf5b9046609d"
+        },
+        {
+          "level_number": 2,
+          "title_ar": "مفردات اللغة 2",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان صحراوي يتحمل العطش وله سنام على ظهره.",
+            "emoji": "🐪",
+            "letters": [
+              "م",
+              "ل",
+              "ج"
+            ],
+            "answer": "جمل",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "جمل: حيوان صحراوي يتحمل العطش وله سنام على ظهره.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان صحراوي يتحمل العطش وله سنام على ظهره.",
+              "الكلمة المطلوبة هي: جمل."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 2
+          },
+          "id": "eea80c6f-ce80-507e-a09f-6dfbb15cdbc2"
+        },
+        {
+          "level_number": 3,
+          "title_ar": "مفردات اللغة 3",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان أليف يُستخدم للركوب والسباق.",
+            "emoji": "🐎",
+            "letters": [
+              "ا",
+              "ن",
+              "ح",
+              "ص"
+            ],
+            "answer": "حصان",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "حصان: حيوان أليف يُستخدم للركوب والسباق.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان أليف يُستخدم للركوب والسباق.",
+              "الكلمة المطلوبة هي: حصان."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 3
+          },
+          "id": "59c138f4-f36c-592d-8899-693cd635fe4e"
+        },
+        {
+          "level_number": 4,
+          "title_ar": "مفردات اللغة 4",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان رشيق سريع، وله قرون في كثير من أنواعه.",
+            "emoji": "🦌",
+            "letters": [
+              "غ",
+              "ا",
+              "ز",
+              "ل"
+            ],
+            "answer": "غزال",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "غزال: حيوان رشيق سريع، وله قرون في كثير من أنواعه.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان رشيق سريع، وله قرون في كثير من أنواعه.",
+              "الكلمة المطلوبة هي: غزال."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 4
+          },
+          "id": "1c357c50-4770-5bd1-a368-418d73c2261e"
+        },
+        {
+          "level_number": 5,
+          "title_ar": "مفردات اللغة 5",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "قط كبير مفترس يتميز بوجود خطوط داكنة على جسمه.",
+            "emoji": "🐅",
+            "letters": [
+              "م",
+              "ر",
+              "ن"
+            ],
+            "answer": "نمر",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "نمر: قط كبير مفترس يتميز بوجود خطوط داكنة على جسمه.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "قط كبير مفترس يتميز بوجود خطوط داكنة على جسمه.",
+              "الكلمة المطلوبة هي: نمر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 5
+          },
+          "id": "dc7601da-daa6-5882-b240-86f9c7525d9b"
+        },
+        {
+          "level_number": 6,
+          "title_ar": "مفردات اللغة 6",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان يتسلق الأشجار ويستخدم يديه في الإمساك بالأشياء.",
+            "emoji": "🐒",
+            "letters": [
+              "د",
+              "ر",
+              "ق"
+            ],
+            "answer": "قرد",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "قرد: حيوان يتسلق الأشجار ويستخدم يديه في الإمساك بالأشياء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان يتسلق الأشجار ويستخدم يديه في الإمساك بالأشياء.",
+              "الكلمة المطلوبة هي: قرد."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 6
+          },
+          "id": "f5d30bbb-f1c8-5aa3-a341-078e58d95002"
+        },
+        {
+          "level_number": 7,
+          "title_ar": "مفردات اللغة 7",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان صغير أذناه طويلتان ويشتهر بالقفز.",
+            "emoji": "🐇",
+            "letters": [
+              "ب",
+              "ن",
+              "ر",
+              "أ"
+            ],
+            "answer": "أرنب",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "أرنب: حيوان صغير أذناه طويلتان ويشتهر بالقفز.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان صغير أذناه طويلتان ويشتهر بالقفز.",
+              "الكلمة المطلوبة هي: أرنب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 7
+          },
+          "id": "da829eae-cb65-5aae-8a01-e6923d7c8c32"
+        },
+        {
+          "level_number": 8,
+          "title_ar": "مفردات اللغة 8",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أكبر حيوان بري حي، وله خرطوم طويل.",
+            "emoji": "🐘",
+            "letters": [
+              "ل",
+              "ف",
+              "ي"
+            ],
+            "answer": "فيل",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "فيل: أكبر حيوان بري حي، وله خرطوم طويل.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "أكبر حيوان بري حي، وله خرطوم طويل.",
+              "الكلمة المطلوبة هي: فيل."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 8
+          },
+          "id": "c2aa86f0-0dd4-5fa2-8d9b-8f2c52f24e41"
+        },
+        {
+          "level_number": 9,
+          "title_ar": "مفردات اللغة 9",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان بري معروف بذيله الكثيف وحذره.",
+            "emoji": "🦊",
+            "letters": [
+              "ب",
+              "ل",
+              "ث",
+              "ع"
+            ],
+            "answer": "ثعلب",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "ثعلب: حيوان بري معروف بذيله الكثيف وحذره.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان بري معروف بذيله الكثيف وحذره.",
+              "الكلمة المطلوبة هي: ثعلب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 9
+          },
+          "id": "dccdc324-a444-5e02-bba9-378944884233"
+        },
+        {
+          "level_number": 10,
+          "title_ar": "مفردات اللغة 10",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حيوان بطيء الحركة يحمي جسمه بصدفة صلبة.",
+            "emoji": "🐢",
+            "letters": [
+              "ل",
+              "ح",
+              "ة",
+              "ف",
+              "س",
+              "ا"
+            ],
+            "answer": "سلحفاة",
+            "category_ar": "الحيوانات",
+            "explanation_ar": "سلحفاة: حيوان بطيء الحركة يحمي جسمه بصدفة صلبة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الحيوانات.",
+              "حيوان بطيء الحركة يحمي جسمه بصدفة صلبة.",
+              "الكلمة المطلوبة هي: سلحفاة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 10
+          },
+          "id": "8e62c29c-fc19-585b-ae97-f21862f99ecd"
+        },
+        {
+          "level_number": 11,
+          "title_ar": "مفردات اللغة 11",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "ارتفاع طبيعي كبير في سطح الأرض.",
+            "emoji": "⛰️",
+            "letters": [
+              "ل",
+              "ج",
+              "ب"
+            ],
+            "answer": "جبل",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "جبل: ارتفاع طبيعي كبير في سطح الأرض.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "ارتفاع طبيعي كبير في سطح الأرض.",
+              "الكلمة المطلوبة هي: جبل."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 11
+          },
+          "id": "b35e2721-0982-59bc-81f0-9aa300c00390"
+        },
+        {
+          "level_number": 12,
+          "title_ar": "مفردات اللغة 12",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مجرى مائي طبيعي يجري غالباً نحو بحر أو بحيرة.",
+            "emoji": "🏞️",
+            "letters": [
+              "ه",
+              "ر",
+              "ن"
+            ],
+            "answer": "نهر",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "نهر: مجرى مائي طبيعي يجري غالباً نحو بحر أو بحيرة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "مجرى مائي طبيعي يجري غالباً نحو بحر أو بحيرة.",
+              "الكلمة المطلوبة هي: نهر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 12
+          },
+          "id": "1fad1f34-aac9-5466-89c7-6a97c1719977"
+        },
+        {
+          "level_number": 13,
+          "title_ar": "مفردات اللغة 13",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مسطح واسع من المياه المالحة.",
+            "emoji": "🌊",
+            "letters": [
+              "ح",
+              "ب",
+              "ر"
+            ],
+            "answer": "بحر",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "بحر: مسطح واسع من المياه المالحة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "مسطح واسع من المياه المالحة.",
+              "الكلمة المطلوبة هي: بحر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 13
+          },
+          "id": "ff6e5628-67fd-5aaa-bd0f-35ef8bdf4123"
+        },
+        {
+          "level_number": 14,
+          "title_ar": "مفردات اللغة 14",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مادة صلبة طبيعية تكوّن أجزاء من القشرة الأرضية.",
+            "emoji": "🪨",
+            "letters": [
+              "ر",
+              "ص",
+              "خ"
+            ],
+            "answer": "صخر",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "صخر: مادة صلبة طبيعية تكوّن أجزاء من القشرة الأرضية.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "مادة صلبة طبيعية تكوّن أجزاء من القشرة الأرضية.",
+              "الكلمة المطلوبة هي: صخر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 14
+          },
+          "id": "4a12493b-2e72-59ff-bc56-8befc736068f"
+        },
+        {
+          "level_number": 15,
+          "title_ar": "مفردات اللغة 15",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حبيبات صغيرة تغطي الشواطئ والصحارى.",
+            "emoji": "🏖️",
+            "letters": [
+              "م",
+              "ل",
+              "ر"
+            ],
+            "answer": "رمل",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "رمل: حبيبات صغيرة تغطي الشواطئ والصحارى.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "حبيبات صغيرة تغطي الشواطئ والصحارى.",
+              "الكلمة المطلوبة هي: رمل."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 15
+          },
+          "id": "39105d5e-5824-5b4d-a975-a8aa2e9ee065"
+        },
+        {
+          "level_number": 16,
+          "title_ar": "مفردات اللغة 16",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "تجمع من قطرات الماء أو بلورات الثلج في السماء.",
+            "emoji": "☁️",
+            "letters": [
+              "ب",
+              "س",
+              "ا",
+              "ح"
+            ],
+            "answer": "سحاب",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "سحاب: تجمع من قطرات الماء أو بلورات الثلج في السماء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "تجمع من قطرات الماء أو بلورات الثلج في السماء.",
+              "الكلمة المطلوبة هي: سحاب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 16
+          },
+          "id": "78aa765f-995a-567e-9502-5b32300d68bd"
+        },
+        {
+          "level_number": 17,
+          "title_ar": "مفردات اللغة 17",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "قطرات ماء تسقط من السحب إلى الأرض.",
+            "emoji": "🌧️",
+            "letters": [
+              "م",
+              "ر",
+              "ط"
+            ],
+            "answer": "مطر",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "مطر: قطرات ماء تسقط من السحب إلى الأرض.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "قطرات ماء تسقط من السحب إلى الأرض.",
+              "الكلمة المطلوبة هي: مطر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 17
+          },
+          "id": "67737666-79e7-5323-9c88-9f1cd789de3c"
+        },
+        {
+          "level_number": 18,
+          "title_ar": "مفردات اللغة 18",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وميض ضوئي قوي يظهر في أثناء العواصف.",
+            "emoji": "⚡",
+            "letters": [
+              "ق",
+              "ب",
+              "ر"
+            ],
+            "answer": "برق",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "برق: وميض ضوئي قوي يظهر في أثناء العواصف.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "وميض ضوئي قوي يظهر في أثناء العواصف.",
+              "الكلمة المطلوبة هي: برق."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 18
+          },
+          "id": "512c5e77-9ddd-5997-8ea8-d1285ff5fe89"
+        },
+        {
+          "level_number": 19,
+          "title_ar": "مفردات اللغة 19",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "نبات له ساق خشبية وفروع وأوراق.",
+            "emoji": "🌳",
+            "letters": [
+              "ر",
+              "ج",
+              "ش"
+            ],
+            "answer": "شجر",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "شجر: نبات له ساق خشبية وفروع وأوراق.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "نبات له ساق خشبية وفروع وأوراق.",
+              "الكلمة المطلوبة هي: شجر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 19
+          },
+          "id": "9b13f5f3-a805-5608-be43-60a4d58aa126"
+        },
+        {
+          "level_number": 20,
+          "title_ar": "مفردات اللغة 20",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "اسم آخر للسحاب الذي يظهر في السماء.",
+            "emoji": "🌥️",
+            "letters": [
+              "ي",
+              "م",
+              "غ"
+            ],
+            "answer": "غيم",
+            "category_ar": "الطبيعة",
+            "explanation_ar": "غيم: اسم آخر للسحاب الذي يظهر في السماء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الطبيعة.",
+              "اسم آخر للسحاب الذي يظهر في السماء.",
+              "الكلمة المطلوبة هي: غيم."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 20
+          },
+          "id": "71f6a48b-cacf-5c7d-8792-60353ea036e0"
+        },
+        {
+          "level_number": 21,
+          "title_ar": "مفردات اللغة 21",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "فاكهة مستديرة قد تكون حمراء أو خضراء.",
+            "emoji": "🍎",
+            "letters": [
+              "ح",
+              "ا",
+              "ت",
+              "ف"
+            ],
+            "answer": "تفاح",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "تفاح: فاكهة مستديرة قد تكون حمراء أو خضراء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "فاكهة مستديرة قد تكون حمراء أو خضراء.",
+              "الكلمة المطلوبة هي: تفاح."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 21
+          },
+          "id": "e54e29dc-a0f3-5915-aded-18d0c3c837de"
+        },
+        {
+          "level_number": 22,
+          "title_ar": "مفردات اللغة 22",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "فاكهة صفراء طويلة ذات قشرة سهلة التقشير.",
+            "emoji": "🍌",
+            "letters": [
+              "ز",
+              "م",
+              "و"
+            ],
+            "answer": "موز",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "موز: فاكهة صفراء طويلة ذات قشرة سهلة التقشير.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "فاكهة صفراء طويلة ذات قشرة سهلة التقشير.",
+              "الكلمة المطلوبة هي: موز."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 22
+          },
+          "id": "0095922e-bdea-5567-96f3-0ae9a2c6d7aa"
+        },
+        {
+          "level_number": 23,
+          "title_ar": "مفردات اللغة 23",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "ثمار صغيرة تنمو في عناقيد.",
+            "emoji": "🍇",
+            "letters": [
+              "ب",
+              "ن",
+              "ع"
+            ],
+            "answer": "عنب",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "عنب: ثمار صغيرة تنمو في عناقيد.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "ثمار صغيرة تنمو في عناقيد.",
+              "الكلمة المطلوبة هي: عنب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 23
+          },
+          "id": "a7118501-403f-5c00-aba8-f2903bc82d10"
+        },
+        {
+          "level_number": 24,
+          "title_ar": "مفردات اللغة 24",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "ثمرة نخيل حلوة تشتهر بها مناطق عربية كثيرة.",
+            "emoji": "🌴",
+            "letters": [
+              "ر",
+              "ت",
+              "م"
+            ],
+            "answer": "تمر",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "تمر: ثمرة نخيل حلوة تشتهر بها مناطق عربية كثيرة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "ثمرة نخيل حلوة تشتهر بها مناطق عربية كثيرة.",
+              "الكلمة المطلوبة هي: تمر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 24
+          },
+          "id": "569e84b6-ce7e-5947-9999-995d03ab2f95"
+        },
+        {
+          "level_number": 25,
+          "title_ar": "مفردات اللغة 25",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "فاكهة حمضية صفراء أو خضراء.",
+            "emoji": "🍋",
+            "letters": [
+              "ل",
+              "ن",
+              "و",
+              "م",
+              "ي"
+            ],
+            "answer": "ليمون",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "ليمون: فاكهة حمضية صفراء أو خضراء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "فاكهة حمضية صفراء أو خضراء.",
+              "الكلمة المطلوبة هي: ليمون."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 25
+          },
+          "id": "a0775e4f-6658-531b-87bd-26322b78dee3"
+        },
+        {
+          "level_number": 26,
+          "title_ar": "مفردات اللغة 26",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "خضار أخضر طويل يُؤكل طازجاً غالباً.",
+            "emoji": "🥒",
+            "letters": [
+              "ر",
+              "خ",
+              "ي",
+              "ا"
+            ],
+            "answer": "خيار",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "خيار: خضار أخضر طويل يُؤكل طازجاً غالباً.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "خضار أخضر طويل يُؤكل طازجاً غالباً.",
+              "الكلمة المطلوبة هي: خيار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 26
+          },
+          "id": "23a6ec8c-1373-5f3f-8331-5ed035f71353"
+        },
+        {
+          "level_number": 27,
+          "title_ar": "مفردات اللغة 27",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "خضار جذري برتقالي اللون.",
+            "emoji": "🥕",
+            "letters": [
+              "ز",
+              "ر",
+              "ج"
+            ],
+            "answer": "جزر",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "جزر: خضار جذري برتقالي اللون.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "خضار جذري برتقالي اللون.",
+              "الكلمة المطلوبة هي: جزر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 27
+          },
+          "id": "f0659424-a02e-55ac-b34f-3c1ad95b5feb"
+        },
+        {
+          "level_number": 28,
+          "title_ar": "مفردات اللغة 28",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حبوب تُطحن لصناعة الدقيق والخبز.",
+            "emoji": "🌾",
+            "letters": [
+              "ح",
+              "م",
+              "ق"
+            ],
+            "answer": "قمح",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "قمح: حبوب تُطحن لصناعة الدقيق والخبز.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "حبوب تُطحن لصناعة الدقيق والخبز.",
+              "الكلمة المطلوبة هي: قمح."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 28
+          },
+          "id": "11eb56ba-5474-5151-b750-ccfb14615edb"
+        },
+        {
+          "level_number": 29,
+          "title_ar": "مفردات اللغة 29",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "غذاء حلو يصنعه النحل من رحيق الأزهار.",
+            "emoji": "🍯",
+            "letters": [
+              "س",
+              "ع",
+              "ل"
+            ],
+            "answer": "عسل",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "عسل: غذاء حلو يصنعه النحل من رحيق الأزهار.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "غذاء حلو يصنعه النحل من رحيق الأزهار.",
+              "الكلمة المطلوبة هي: عسل."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 29
+          },
+          "id": "5cc4325d-ca45-56c5-a082-866ba744eba5"
+        },
+        {
+          "level_number": 30,
+          "title_ar": "مفردات اللغة 30",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "ثمار تُعصر لاستخراج زيت شائع في الطعام.",
+            "emoji": "🫒",
+            "letters": [
+              "ز",
+              "ي",
+              "و",
+              "ن",
+              "ت"
+            ],
+            "answer": "زيتون",
+            "category_ar": "الأطعمة",
+            "explanation_ar": "زيتون: ثمار تُعصر لاستخراج زيت شائع في الطعام.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأطعمة.",
+              "ثمار تُعصر لاستخراج زيت شائع في الطعام.",
+              "الكلمة المطلوبة هي: زيتون."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 30
+          },
+          "id": "ed965785-8c5b-5a30-8d16-2af6af8dc1b9"
+        },
+        {
+          "level_number": 31,
+          "title_ar": "مفردات اللغة 31",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "زهرة جميلة قد تُهدى في المناسبات.",
+            "emoji": "🌹",
+            "letters": [
+              "و",
+              "ة",
+              "د",
+              "ر"
+            ],
+            "answer": "وردة",
+            "category_ar": "النباتات",
+            "explanation_ar": "وردة: زهرة جميلة قد تُهدى في المناسبات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "زهرة جميلة قد تُهدى في المناسبات.",
+              "الكلمة المطلوبة هي: وردة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 31
+          },
+          "id": "83ae7537-1a4c-5483-8125-f2a135f7cba3"
+        },
+        {
+          "level_number": 32,
+          "title_ar": "مفردات اللغة 32",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "جزء ملون من النبات يساعد في التكاثر.",
+            "emoji": "🌸",
+            "letters": [
+              "ز",
+              "ه",
+              "ة",
+              "ر"
+            ],
+            "answer": "زهرة",
+            "category_ar": "النباتات",
+            "explanation_ar": "زهرة: جزء ملون من النبات يساعد في التكاثر.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "جزء ملون من النبات يساعد في التكاثر.",
+              "الكلمة المطلوبة هي: زهرة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 32
+          },
+          "id": "af44c5bd-1b77-5987-9794-e701388d8a5e"
+        },
+        {
+          "level_number": 33,
+          "title_ar": "مفردات اللغة 33",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "نبات عطري تُستخدم أوراقه في الشاي والطعام.",
+            "emoji": "🌿",
+            "letters": [
+              "ع",
+              "ن",
+              "ا",
+              "ن",
+              "ع"
+            ],
+            "answer": "نعناع",
+            "category_ar": "النباتات",
+            "explanation_ar": "نعناع: نبات عطري تُستخدم أوراقه في الشاي والطعام.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "نبات عطري تُستخدم أوراقه في الشاي والطعام.",
+              "الكلمة المطلوبة هي: نعناع."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 33
+          },
+          "id": "72c94eab-f99f-5fd8-9ee7-4287ff10fa45"
+        },
+        {
+          "level_number": 34,
+          "title_ar": "مفردات اللغة 34",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "نبات عطري بأوراق خضراء ورائحة مميزة.",
+            "emoji": "🪴",
+            "letters": [
+              "ح",
+              "ا",
+              "ي",
+              "ن",
+              "ر"
+            ],
+            "answer": "ريحان",
+            "category_ar": "النباتات",
+            "explanation_ar": "ريحان: نبات عطري بأوراق خضراء ورائحة مميزة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "نبات عطري بأوراق خضراء ورائحة مميزة.",
+              "الكلمة المطلوبة هي: ريحان."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 34
+          },
+          "id": "73e9911a-6418-5b77-92de-d71cba46f8db"
+        },
+        {
+          "level_number": 35,
+          "title_ar": "مفردات اللغة 35",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "نبات يتحمل الجفاف ويخزن الماء في أجزائه.",
+            "emoji": "🌵",
+            "letters": [
+              "ر",
+              "ص",
+              "ا",
+              "ب"
+            ],
+            "answer": "صبار",
+            "category_ar": "النباتات",
+            "explanation_ar": "صبار: نبات يتحمل الجفاف ويخزن الماء في أجزائه.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "نبات يتحمل الجفاف ويخزن الماء في أجزائه.",
+              "الكلمة المطلوبة هي: صبار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 35
+          },
+          "id": "5effa4ca-1d07-5ebc-b6a2-3a509e7a75a0"
+        },
+        {
+          "level_number": 36,
+          "title_ar": "مفردات اللغة 36",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أشجار طويلة تنتج التمر.",
+            "emoji": "🌴",
+            "letters": [
+              "ن",
+              "ي",
+              "خ",
+              "ل"
+            ],
+            "answer": "نخيل",
+            "category_ar": "النباتات",
+            "explanation_ar": "نخيل: أشجار طويلة تنتج التمر.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "أشجار طويلة تنتج التمر.",
+              "الكلمة المطلوبة هي: نخيل."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 36
+          },
+          "id": "6cef2947-1766-5bdc-9bc4-21c2d62619d4"
+        },
+        {
+          "level_number": 37,
+          "title_ar": "مفردات اللغة 37",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "جزء من نبات الحبوب يحمل الحبات.",
+            "emoji": "🌾",
+            "letters": [
+              "ة",
+              "ب",
+              "ل",
+              "س",
+              "ن"
+            ],
+            "answer": "سنبلة",
+            "category_ar": "النباتات",
+            "explanation_ar": "سنبلة: جزء من نبات الحبوب يحمل الحبات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "جزء من نبات الحبوب يحمل الحبات.",
+              "الكلمة المطلوبة هي: سنبلة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 37
+          },
+          "id": "c84d8679-86a5-59c7-a610-7e560d394288"
+        },
+        {
+          "level_number": 38,
+          "title_ar": "مفردات اللغة 38",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "نبات صغير يُنقل أو يُزرع لينمو في مكانه.",
+            "emoji": "🌱",
+            "letters": [
+              "ل",
+              "ت",
+              "ة",
+              "ش"
+            ],
+            "answer": "شتلة",
+            "category_ar": "النباتات",
+            "explanation_ar": "شتلة: نبات صغير يُنقل أو يُزرع لينمو في مكانه.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "نبات صغير يُنقل أو يُزرع لينمو في مكانه.",
+              "الكلمة المطلوبة هي: شتلة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 38
+          },
+          "id": "4f2e9ff0-37d4-58a6-a92f-aa5b709fa98b"
+        },
+        {
+          "level_number": 39,
+          "title_ar": "مفردات اللغة 39",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "فرع صغير ينمو من ساق الشجرة.",
+            "emoji": "🌿",
+            "letters": [
+              "ن",
+              "غ",
+              "ص"
+            ],
+            "answer": "غصن",
+            "category_ar": "النباتات",
+            "explanation_ar": "غصن: فرع صغير ينمو من ساق الشجرة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "فرع صغير ينمو من ساق الشجرة.",
+              "الكلمة المطلوبة هي: غصن."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 39
+          },
+          "id": "ed91ce32-3d53-5f0e-90f4-33d8e6b65fa7"
+        },
+        {
+          "level_number": 40,
+          "title_ar": "مفردات اللغة 40",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "جزء من النبات يمكن أن ينبت ليكوّن نباتاً جديداً.",
+            "emoji": "🌰",
+            "letters": [
+              "ر",
+              "ب",
+              "ة",
+              "ذ"
+            ],
+            "answer": "بذرة",
+            "category_ar": "النباتات",
+            "explanation_ar": "بذرة: جزء من النبات يمكن أن ينبت ليكوّن نباتاً جديداً.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: النباتات.",
+              "جزء من النبات يمكن أن ينبت ليكوّن نباتاً جديداً.",
+              "الكلمة المطلوبة هي: بذرة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 40
+          },
+          "id": "5b8e669f-9af4-52f1-b5ef-3ca5ef467632"
+        },
+        {
+          "level_number": 41,
+          "title_ar": "مفردات اللغة 41",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مكان مخصص للصلاة عند المسلمين.",
+            "emoji": "🕌",
+            "letters": [
+              "س",
+              "م",
+              "ج",
+              "د"
+            ],
+            "answer": "مسجد",
+            "category_ar": "الأماكن",
+            "explanation_ar": "مسجد: مكان مخصص للصلاة عند المسلمين.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "مكان مخصص للصلاة عند المسلمين.",
+              "الكلمة المطلوبة هي: مسجد."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 41
+          },
+          "id": "d4e4b68e-a142-5c14-b911-4fd66d394301"
+        },
+        {
+          "level_number": 42,
+          "title_ar": "مفردات اللغة 42",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مكان يتعلم فيه الطلاب العلوم والمهارات.",
+            "emoji": "🏫",
+            "letters": [
+              "ة",
+              "م",
+              "ر",
+              "د",
+              "س"
+            ],
+            "answer": "مدرسة",
+            "category_ar": "الأماكن",
+            "explanation_ar": "مدرسة: مكان يتعلم فيه الطلاب العلوم والمهارات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "مكان يتعلم فيه الطلاب العلوم والمهارات.",
+              "الكلمة المطلوبة هي: مدرسة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 42
+          },
+          "id": "b7956947-f12b-5ab9-98ce-4c4744fc8e3e"
+        },
+        {
+          "level_number": 43,
+          "title_ar": "مفردات اللغة 43",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "تجمع سكاني كبير يضم أحياء وخدمات.",
+            "emoji": "🏙️",
+            "letters": [
+              "ي",
+              "ن",
+              "ة",
+              "د",
+              "م"
+            ],
+            "answer": "مدينة",
+            "category_ar": "الأماكن",
+            "explanation_ar": "مدينة: تجمع سكاني كبير يضم أحياء وخدمات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "تجمع سكاني كبير يضم أحياء وخدمات.",
+              "الكلمة المطلوبة هي: مدينة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 43
+          },
+          "id": "1d127c19-31cd-51e2-922c-c2566ed54b75"
+        },
+        {
+          "level_number": 44,
+          "title_ar": "مفردات اللغة 44",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "تجمع سكاني أصغر من المدينة غالباً.",
+            "emoji": "🏡",
+            "letters": [
+              "ر",
+              "ي",
+              "ة",
+              "ق"
+            ],
+            "answer": "قرية",
+            "category_ar": "الأماكن",
+            "explanation_ar": "قرية: تجمع سكاني أصغر من المدينة غالباً.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "تجمع سكاني أصغر من المدينة غالباً.",
+              "الكلمة المطلوبة هي: قرية."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 44
+          },
+          "id": "fd0bba07-a41a-5a17-955b-5b426ea17518"
+        },
+        {
+          "level_number": 45,
+          "title_ar": "مفردات اللغة 45",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مكان تُعرض فيه السلع للبيع والشراء.",
+            "emoji": "🛍️",
+            "letters": [
+              "و",
+              "ق",
+              "س"
+            ],
+            "answer": "سوق",
+            "category_ar": "الأماكن",
+            "explanation_ar": "سوق: مكان تُعرض فيه السلع للبيع والشراء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "مكان تُعرض فيه السلع للبيع والشراء.",
+              "الكلمة المطلوبة هي: سوق."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 45
+          },
+          "id": "6349f615-731b-5273-ae5c-4169e1564655"
+        },
+        {
+          "level_number": 46,
+          "title_ar": "مفردات اللغة 46",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "طريق داخل منطقة سكنية أو تجارية.",
+            "emoji": "🛣️",
+            "letters": [
+              "ا",
+              "ع",
+              "ش",
+              "ر"
+            ],
+            "answer": "شارع",
+            "category_ar": "الأماكن",
+            "explanation_ar": "شارع: طريق داخل منطقة سكنية أو تجارية.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "طريق داخل منطقة سكنية أو تجارية.",
+              "الكلمة المطلوبة هي: شارع."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 46
+          },
+          "id": "1fc12911-9ffa-5e0b-a1c1-d664755401cd"
+        },
+        {
+          "level_number": 47,
+          "title_ar": "مفردات اللغة 47",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "منشأة تعبر فوق نهر أو وادٍ أو طريق.",
+            "emoji": "🌉",
+            "letters": [
+              "ر",
+              "ج",
+              "س"
+            ],
+            "answer": "جسر",
+            "category_ar": "الأماكن",
+            "explanation_ar": "جسر: منشأة تعبر فوق نهر أو وادٍ أو طريق.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "منشأة تعبر فوق نهر أو وادٍ أو طريق.",
+              "الكلمة المطلوبة هي: جسر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 47
+          },
+          "id": "48a73ffd-27d3-5814-bca2-880d6520dcc0"
+        },
+        {
+          "level_number": 48,
+          "title_ar": "مفردات اللغة 48",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مكان ترسو فيه السفن لنقل الناس والبضائع.",
+            "emoji": "⚓",
+            "letters": [
+              "ء",
+              "ن",
+              "ا",
+              "م",
+              "ي"
+            ],
+            "answer": "ميناء",
+            "category_ar": "الأماكن",
+            "explanation_ar": "ميناء: مكان ترسو فيه السفن لنقل الناس والبضائع.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "مكان ترسو فيه السفن لنقل الناس والبضائع.",
+              "الكلمة المطلوبة هي: ميناء."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 48
+          },
+          "id": "abc906d5-36ce-5969-8735-955b150f1a86"
+        },
+        {
+          "level_number": 49,
+          "title_ar": "مفردات اللغة 49",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مكان تقلع منه الطائرات وتهبط فيه.",
+            "emoji": "🛫",
+            "letters": [
+              "ر",
+              "ط",
+              "ا",
+              "م"
+            ],
+            "answer": "مطار",
+            "category_ar": "الأماكن",
+            "explanation_ar": "مطار: مكان تقلع منه الطائرات وتهبط فيه.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "مكان تقلع منه الطائرات وتهبط فيه.",
+              "الكلمة المطلوبة هي: مطار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 49
+          },
+          "id": "1b48bc0e-46e5-5f19-aefb-d7e88b46a597"
+        },
+        {
+          "level_number": 50,
+          "title_ar": "مفردات اللغة 50",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مساحة خضراء فيها نباتات وممرات للزيارة.",
+            "emoji": "🏞️",
+            "letters": [
+              "ق",
+              "ة",
+              "ح",
+              "ي",
+              "د"
+            ],
+            "answer": "حديقة",
+            "category_ar": "الأماكن",
+            "explanation_ar": "حديقة: مساحة خضراء فيها نباتات وممرات للزيارة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأماكن.",
+              "مساحة خضراء فيها نباتات وممرات للزيارة.",
+              "الكلمة المطلوبة هي: حديقة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 50
+          },
+          "id": "c84d36f2-8fb0-5e14-868c-94a569bf2033"
+        },
+        {
+          "level_number": 51,
+          "title_ar": "مفردات اللغة 51",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "عضو عضلي يضخ الدم إلى أنحاء الجسم.",
+            "emoji": "❤️",
+            "letters": [
+              "ب",
+              "ق",
+              "ل"
+            ],
+            "answer": "قلب",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "قلب: عضو عضلي يضخ الدم إلى أنحاء الجسم.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "عضو عضلي يضخ الدم إلى أنحاء الجسم.",
+              "الكلمة المطلوبة هي: قلب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 51
+          },
+          "id": "6dc848b4-42f5-5997-8076-285fdf5f5d3f"
+        },
+        {
+          "level_number": 52,
+          "title_ar": "مفردات اللغة 52",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "عضو نستخدمه للرؤية.",
+            "emoji": "👁️",
+            "letters": [
+              "ي",
+              "ن",
+              "ع"
+            ],
+            "answer": "عين",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "عين: عضو نستخدمه للرؤية.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "عضو نستخدمه للرؤية.",
+              "الكلمة المطلوبة هي: عين."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 52
+          },
+          "id": "0d028c9b-e667-5f6c-b7ce-2111ff0c049f"
+        },
+        {
+          "level_number": 53,
+          "title_ar": "مفردات اللغة 53",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "جزء من الجسم يساعد على الوقوف والمشي.",
+            "emoji": "🦶",
+            "letters": [
+              "م",
+              "د",
+              "ق"
+            ],
+            "answer": "قدم",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "قدم: جزء من الجسم يساعد على الوقوف والمشي.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "جزء من الجسم يساعد على الوقوف والمشي.",
+              "الكلمة المطلوبة هي: قدم."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 53
+          },
+          "id": "9289125f-4bbb-5d21-a331-a2035f8886ee"
+        },
+        {
+          "level_number": 54,
+          "title_ar": "مفردات اللغة 54",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مفصل يصل الذراع بالجذع.",
+            "emoji": "💪",
+            "letters": [
+              "ت",
+              "ك",
+              "ف"
+            ],
+            "answer": "كتف",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "كتف: مفصل يصل الذراع بالجذع.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "مفصل يصل الذراع بالجذع.",
+              "الكلمة المطلوبة هي: كتف."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 54
+          },
+          "id": "d4fec129-d51b-5352-8925-abca5a35c8ef"
+        },
+        {
+          "level_number": 55,
+          "title_ar": "مفردات اللغة 55",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "الجزء العلوي من الجسم ويضم الدماغ.",
+            "emoji": "🧠",
+            "letters": [
+              "ر",
+              "س",
+              "أ"
+            ],
+            "answer": "رأس",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "رأس: الجزء العلوي من الجسم ويضم الدماغ.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "الجزء العلوي من الجسم ويضم الدماغ.",
+              "الكلمة المطلوبة هي: رأس."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 55
+          },
+          "id": "8a71c87a-bca7-5fff-8f1e-a6e28f5f6e6d"
+        },
+        {
+          "level_number": 56,
+          "title_ar": "مفردات اللغة 56",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أحد الأجزاء الصغيرة في اليد أو القدم.",
+            "emoji": "☝️",
+            "letters": [
+              "إ",
+              "ص",
+              "ع",
+              "ب"
+            ],
+            "answer": "إصبع",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "إصبع: أحد الأجزاء الصغيرة في اليد أو القدم.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "أحد الأجزاء الصغيرة في اليد أو القدم.",
+              "الكلمة المطلوبة هي: إصبع."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 56
+          },
+          "id": "9e0e39f5-34b9-5552-a39c-991dabea54ec"
+        },
+        {
+          "level_number": 57,
+          "title_ar": "مفردات اللغة 57",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "عضو يساعد الإنسان على التنفس.",
+            "emoji": "🫁",
+            "letters": [
+              "ئ",
+              "ة",
+              "ر"
+            ],
+            "answer": "رئة",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "رئة: عضو يساعد الإنسان على التنفس.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "عضو يساعد الإنسان على التنفس.",
+              "الكلمة المطلوبة هي: رئة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 57
+          },
+          "id": "311cdc4d-8368-5a99-bb93-6a91a637e467"
+        },
+        {
+          "level_number": 58,
+          "title_ar": "مفردات اللغة 58",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "عضو يتحكم في التفكير والحركة ووظائف كثيرة.",
+            "emoji": "🧠",
+            "letters": [
+              "غ",
+              "د",
+              "ا",
+              "م"
+            ],
+            "answer": "دماغ",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "دماغ: عضو يتحكم في التفكير والحركة ووظائف كثيرة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "عضو يتحكم في التفكير والحركة ووظائف كثيرة.",
+              "الكلمة المطلوبة هي: دماغ."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 58
+          },
+          "id": "bdc3cef2-9123-58f3-b073-5a3a272f6438"
+        },
+        {
+          "level_number": 59,
+          "title_ar": "مفردات اللغة 59",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "غطاء خارجي يحمي جسم الإنسان.",
+            "emoji": "🖐️",
+            "letters": [
+              "ل",
+              "ج",
+              "د"
+            ],
+            "answer": "جلد",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "جلد: غطاء خارجي يحمي جسم الإنسان.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "غطاء خارجي يحمي جسم الإنسان.",
+              "الكلمة المطلوبة هي: جلد."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 59
+          },
+          "id": "c13ee6ba-7b40-5fe6-963f-d691cda35d82"
+        },
+        {
+          "level_number": 60,
+          "title_ar": "مفردات اللغة 60",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "عضو في الفم يساعد على التذوق والكلام.",
+            "emoji": "👅",
+            "letters": [
+              "ا",
+              "س",
+              "ن",
+              "ل"
+            ],
+            "answer": "لسان",
+            "category_ar": "جسم الإنسان",
+            "explanation_ar": "لسان: عضو في الفم يساعد على التذوق والكلام.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: جسم الإنسان.",
+              "عضو في الفم يساعد على التذوق والكلام.",
+              "الكلمة المطلوبة هي: لسان."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 60
+          },
+          "id": "fe4ce981-b789-554c-8379-e50b03326962"
+        },
+        {
+          "level_number": 61,
+          "title_ar": "مفردات اللغة 61",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أداة نكتب بها الحروف والكلمات.",
+            "emoji": "🖊️",
+            "letters": [
+              "ل",
+              "ق",
+              "م"
+            ],
+            "answer": "قلم",
+            "category_ar": "الأدوات",
+            "explanation_ar": "قلم: أداة نكتب بها الحروف والكلمات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "أداة نكتب بها الحروف والكلمات.",
+              "الكلمة المطلوبة هي: قلم."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 61
+          },
+          "id": "8d61a809-9f9d-5661-977f-453d09a9bfc2"
+        },
+        {
+          "level_number": 62,
+          "title_ar": "مفردات اللغة 62",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "صفحات مكتوبة أو مطبوعة تجمع موضوعاً أو قصة.",
+            "emoji": "📘",
+            "letters": [
+              "ك",
+              "ا",
+              "ب",
+              "ت"
+            ],
+            "answer": "كتاب",
+            "category_ar": "الأدوات",
+            "explanation_ar": "كتاب: صفحات مكتوبة أو مطبوعة تجمع موضوعاً أو قصة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "صفحات مكتوبة أو مطبوعة تجمع موضوعاً أو قصة.",
+              "الكلمة المطلوبة هي: كتاب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 62
+          },
+          "id": "c876025c-d9ee-5223-8aa2-6fb3ca8054fc"
+        },
+        {
+          "level_number": 63,
+          "title_ar": "مفردات اللغة 63",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أوراق مجمعة نكتب فيها الملاحظات.",
+            "emoji": "📓",
+            "letters": [
+              "ر",
+              "د",
+              "ت",
+              "ف"
+            ],
+            "answer": "دفتر",
+            "category_ar": "الأدوات",
+            "explanation_ar": "دفتر: أوراق مجمعة نكتب فيها الملاحظات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "أوراق مجمعة نكتب فيها الملاحظات.",
+              "الكلمة المطلوبة هي: دفتر."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 63
+          },
+          "id": "51f9ae61-681d-523e-9a85-f1baa7df47ff"
+        },
+        {
+          "level_number": 64,
+          "title_ar": "مفردات اللغة 64",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أداة تفتح قفلاً أو تغلقه.",
+            "emoji": "🔑",
+            "letters": [
+              "م",
+              "ح",
+              "ا",
+              "ف",
+              "ت"
+            ],
+            "answer": "مفتاح",
+            "category_ar": "الأدوات",
+            "explanation_ar": "مفتاح: أداة تفتح قفلاً أو تغلقه.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "أداة تفتح قفلاً أو تغلقه.",
+              "الكلمة المطلوبة هي: مفتاح."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 64
+          },
+          "id": "621a0253-42a8-50c4-a74c-67d2df2d0860"
+        },
+        {
+          "level_number": 65,
+          "title_ar": "مفردات اللغة 65",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أداة تصدر الضوء لإنارة المكان.",
+            "emoji": "💡",
+            "letters": [
+              "م",
+              "ا",
+              "ص",
+              "ب",
+              "ح"
+            ],
+            "answer": "مصباح",
+            "category_ar": "الأدوات",
+            "explanation_ar": "مصباح: أداة تصدر الضوء لإنارة المكان.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "أداة تصدر الضوء لإنارة المكان.",
+              "الكلمة المطلوبة هي: مصباح."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 65
+          },
+          "id": "f6da15db-70b4-5998-86a5-7887b7baeb9b"
+        },
+        {
+          "level_number": 66,
+          "title_ar": "مفردات اللغة 66",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "قطعة أثاث للجلوس عليها.",
+            "emoji": "🪑",
+            "letters": [
+              "س",
+              "ك",
+              "ي",
+              "ر"
+            ],
+            "answer": "كرسي",
+            "category_ar": "الأدوات",
+            "explanation_ar": "كرسي: قطعة أثاث للجلوس عليها.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "قطعة أثاث للجلوس عليها.",
+              "الكلمة المطلوبة هي: كرسي."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 66
+          },
+          "id": "998411b2-b790-567c-b591-09de26709719"
+        },
+        {
+          "level_number": 67,
+          "title_ar": "مفردات اللغة 67",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "فتحة في الجدار يدخل منها الضوء والهواء.",
+            "emoji": "🪟",
+            "letters": [
+              "ن",
+              "ا",
+              "ذ",
+              "ف",
+              "ة"
+            ],
+            "answer": "نافذة",
+            "category_ar": "الأدوات",
+            "explanation_ar": "نافذة: فتحة في الجدار يدخل منها الضوء والهواء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "فتحة في الجدار يدخل منها الضوء والهواء.",
+              "الكلمة المطلوبة هي: نافذة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 67
+          },
+          "id": "ee661502-48cd-51e1-8888-00d9a74e4b4f"
+        },
+        {
+          "level_number": 68,
+          "title_ar": "مفردات اللغة 68",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "جهاز نستخدمه للاتصال والتواصل.",
+            "emoji": "📱",
+            "letters": [
+              "ت",
+              "ا",
+              "ه",
+              "ف"
+            ],
+            "answer": "هاتف",
+            "category_ar": "الأدوات",
+            "explanation_ar": "هاتف: جهاز نستخدمه للاتصال والتواصل.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "جهاز نستخدمه للاتصال والتواصل.",
+              "الكلمة المطلوبة هي: هاتف."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 68
+          },
+          "id": "b2cccded-fe86-5f80-b390-076e2e4a98f4"
+        },
+        {
+          "level_number": 69,
+          "title_ar": "مفردات اللغة 69",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "جهاز إلكتروني يعالج البيانات ويشغل البرامج.",
+            "emoji": "💻",
+            "letters": [
+              "ح",
+              "و",
+              "س",
+              "ا",
+              "ب"
+            ],
+            "answer": "حاسوب",
+            "category_ar": "الأدوات",
+            "explanation_ar": "حاسوب: جهاز إلكتروني يعالج البيانات ويشغل البرامج.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "جهاز إلكتروني يعالج البيانات ويشغل البرامج.",
+              "الكلمة المطلوبة هي: حاسوب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 69
+          },
+          "id": "67fea5c2-a0f9-519f-af2c-a8d028af2bbc"
+        },
+        {
+          "level_number": 70,
+          "title_ar": "مفردات اللغة 70",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "أداة ذات أسنان حادة لقطع الخشب.",
+            "emoji": "🪚",
+            "letters": [
+              "ش",
+              "ر",
+              "ا",
+              "م",
+              "ن"
+            ],
+            "answer": "منشار",
+            "category_ar": "الأدوات",
+            "explanation_ar": "منشار: أداة ذات أسنان حادة لقطع الخشب.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الأدوات.",
+              "أداة ذات أسنان حادة لقطع الخشب.",
+              "الكلمة المطلوبة هي: منشار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 70
+          },
+          "id": "fdc9d48b-464e-5b0a-bd62-dbf7099576c2"
+        },
+        {
+          "level_number": 71,
+          "title_ar": "مفردات اللغة 71",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وسيلة نقل تسير على قضبان.",
+            "emoji": "🚆",
+            "letters": [
+              "ط",
+              "ا",
+              "ر",
+              "ق"
+            ],
+            "answer": "قطار",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "قطار: وسيلة نقل تسير على قضبان.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "وسيلة نقل تسير على قضبان.",
+              "الكلمة المطلوبة هي: قطار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 71
+          },
+          "id": "cc53a147-6fd0-5018-8dab-75ddc9ddda8c"
+        },
+        {
+          "level_number": 72,
+          "title_ar": "مفردات اللغة 72",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مركبة كبيرة تبحر في الماء.",
+            "emoji": "🚢",
+            "letters": [
+              "ن",
+              "ة",
+              "س",
+              "ف",
+              "ي"
+            ],
+            "answer": "سفينة",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "سفينة: مركبة كبيرة تبحر في الماء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "مركبة كبيرة تبحر في الماء.",
+              "الكلمة المطلوبة هي: سفينة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 72
+          },
+          "id": "b05bf23e-8c91-56dc-92d9-88116fefee58"
+        },
+        {
+          "level_number": 73,
+          "title_ar": "مفردات اللغة 73",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مركبة تطير في الجو وتنقل المسافرين.",
+            "emoji": "✈️",
+            "letters": [
+              "ئ",
+              "ر",
+              "ا",
+              "ط",
+              "ة"
+            ],
+            "answer": "طائرة",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "طائرة: مركبة تطير في الجو وتنقل المسافرين.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "مركبة تطير في الجو وتنقل المسافرين.",
+              "الكلمة المطلوبة هي: طائرة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 73
+          },
+          "id": "65ae349c-8ec6-5fc6-8d85-3fc3aefd324a"
+        },
+        {
+          "level_number": 74,
+          "title_ar": "مفردات اللغة 74",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مركبة تسير على الطرق وتحمل ركاباً.",
+            "emoji": "🚗",
+            "letters": [
+              "ا",
+              "س",
+              "ر",
+              "ة",
+              "ي"
+            ],
+            "answer": "سيارة",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "سيارة: مركبة تسير على الطرق وتحمل ركاباً.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "مركبة تسير على الطرق وتحمل ركاباً.",
+              "الكلمة المطلوبة هي: سيارة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 74
+          },
+          "id": "c330f6e7-7361-5c02-90a0-09b98ced0b58"
+        },
+        {
+          "level_number": 75,
+          "title_ar": "مفردات اللغة 75",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وسيلة نقل ذات عجلتين وقد تعمل بالدواسات.",
+            "emoji": "🚲",
+            "letters": [
+              "ا",
+              "ة",
+              "ر",
+              "ج",
+              "د"
+            ],
+            "answer": "دراجة",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "دراجة: وسيلة نقل ذات عجلتين وقد تعمل بالدواسات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "وسيلة نقل ذات عجلتين وقد تعمل بالدواسات.",
+              "الكلمة المطلوبة هي: دراجة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 75
+          },
+          "id": "443c8b74-d0aa-5e91-8edb-9fb99ec50164"
+        },
+        {
+          "level_number": 76,
+          "title_ar": "مفردات اللغة 76",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مركبة كبيرة تنقل عدداً من الركاب.",
+            "emoji": "🚌",
+            "letters": [
+              "ا",
+              "ة",
+              "ف",
+              "ل",
+              "ح"
+            ],
+            "answer": "حافلة",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "حافلة: مركبة كبيرة تنقل عدداً من الركاب.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "مركبة كبيرة تنقل عدداً من الركاب.",
+              "الكلمة المطلوبة هي: حافلة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 76
+          },
+          "id": "275fd892-9064-5ff7-ac11-b39ff50407c0"
+        },
+        {
+          "level_number": 77,
+          "title_ar": "مفردات اللغة 77",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مركبة مخصصة لنقل البضائع والأحمال.",
+            "emoji": "🚚",
+            "letters": [
+              "ش",
+              "ة",
+              "ح",
+              "ا",
+              "ن"
+            ],
+            "answer": "شاحنة",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "شاحنة: مركبة مخصصة لنقل البضائع والأحمال.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "مركبة مخصصة لنقل البضائع والأحمال.",
+              "الكلمة المطلوبة هي: شاحنة."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 77
+          },
+          "id": "a558f031-2b10-5ee5-bb42-73b84ce230c6"
+        },
+        {
+          "level_number": 78,
+          "title_ar": "مفردات اللغة 78",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مركبة صغيرة تتحرك فوق الماء.",
+            "emoji": "🛶",
+            "letters": [
+              "ا",
+              "ر",
+              "ق",
+              "ب"
+            ],
+            "answer": "قارب",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "قارب: مركبة صغيرة تتحرك فوق الماء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "مركبة صغيرة تتحرك فوق الماء.",
+              "الكلمة المطلوبة هي: قارب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 78
+          },
+          "id": "95ab7747-562e-527b-ad3c-e9c938f9784f"
+        },
+        {
+          "level_number": 79,
+          "title_ar": "مفردات اللغة 79",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وسيلة تُستخدم للإبحار والتنقل في الماء.",
+            "emoji": "⛵",
+            "letters": [
+              "ب",
+              "م",
+              "ك",
+              "ر"
+            ],
+            "answer": "مركب",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "مركب: وسيلة تُستخدم للإبحار والتنقل في الماء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "وسيلة تُستخدم للإبحار والتنقل في الماء.",
+              "الكلمة المطلوبة هي: مركب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 79
+          },
+          "id": "a2226ca9-c9b6-5593-99dc-53741b764f7a"
+        },
+        {
+          "level_number": 80,
+          "title_ar": "مفردات اللغة 80",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "مركبة تُستخدم لدفع حمولة إلى الفضاء.",
+            "emoji": "🚀",
+            "letters": [
+              "ر",
+              "ص",
+              "خ",
+              "ا",
+              "و"
+            ],
+            "answer": "صاروخ",
+            "category_ar": "وسائل النقل",
+            "explanation_ar": "صاروخ: مركبة تُستخدم لدفع حمولة إلى الفضاء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: وسائل النقل.",
+              "مركبة تُستخدم لدفع حمولة إلى الفضاء.",
+              "الكلمة المطلوبة هي: صاروخ."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 80
+          },
+          "id": "204eb8ac-e652-5e9d-98af-f41cecf9422f"
+        },
+        {
+          "level_number": 81,
+          "title_ar": "مفردات اللغة 81",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يدرس الطب ويشخص الأمراض ويعالج المرضى.",
+            "emoji": "🩺",
+            "letters": [
+              "ب",
+              "ي",
+              "ب",
+              "ط"
+            ],
+            "answer": "طبيب",
+            "category_ar": "المهن",
+            "explanation_ar": "طبيب: شخص يدرس الطب ويشخص الأمراض ويعالج المرضى.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يدرس الطب ويشخص الأمراض ويعالج المرضى.",
+              "الكلمة المطلوبة هي: طبيب."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 81
+          },
+          "id": "988274d9-43cb-50a3-a553-0ae0069147e3"
+        },
+        {
+          "level_number": 82,
+          "title_ar": "مفردات اللغة 82",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يشرح الدروس ويساعد الطلاب على التعلم.",
+            "emoji": "👨‍🏫",
+            "letters": [
+              "ع",
+              "م",
+              "م",
+              "ل"
+            ],
+            "answer": "معلم",
+            "category_ar": "المهن",
+            "explanation_ar": "معلم: شخص يشرح الدروس ويساعد الطلاب على التعلم.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يشرح الدروس ويساعد الطلاب على التعلم.",
+              "الكلمة المطلوبة هي: معلم."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 82
+          },
+          "id": "d3218b75-f4ea-56a2-bf69-3bc09b758685"
+        },
+        {
+          "level_number": 83,
+          "title_ar": "مفردات اللغة 83",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "متخصص يصمم المباني أو الأنظمة أو الآلات.",
+            "emoji": "👷",
+            "letters": [
+              "د",
+              "ه",
+              "ن",
+              "م",
+              "س"
+            ],
+            "answer": "مهندس",
+            "category_ar": "المهن",
+            "explanation_ar": "مهندس: متخصص يصمم المباني أو الأنظمة أو الآلات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "متخصص يصمم المباني أو الأنظمة أو الآلات.",
+              "الكلمة المطلوبة هي: مهندس."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 83
+          },
+          "id": "16c62a94-fc0f-5f4f-a09b-1600c6f8d168"
+        },
+        {
+          "level_number": 84,
+          "title_ar": "مفردات اللغة 84",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يزرع الأرض ويعتني بالمحاصيل.",
+            "emoji": "🧑‍🌾",
+            "letters": [
+              "م",
+              "ز",
+              "ا",
+              "ع",
+              "ر"
+            ],
+            "answer": "مزارع",
+            "category_ar": "المهن",
+            "explanation_ar": "مزارع: شخص يزرع الأرض ويعتني بالمحاصيل.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يزرع الأرض ويعتني بالمحاصيل.",
+              "الكلمة المطلوبة هي: مزارع."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 84
+          },
+          "id": "255f12a4-6b90-5f4c-bede-33a3506979b7"
+        },
+        {
+          "level_number": 85,
+          "title_ar": "مفردات اللغة 85",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "حرفي يصنع الأثاث ويعمل بالخشب.",
+            "emoji": "🪚",
+            "letters": [
+              "ر",
+              "ا",
+              "ج",
+              "ن"
+            ],
+            "answer": "نجار",
+            "category_ar": "المهن",
+            "explanation_ar": "نجار: حرفي يصنع الأثاث ويعمل بالخشب.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "حرفي يصنع الأثاث ويعمل بالخشب.",
+              "الكلمة المطلوبة هي: نجار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 85
+          },
+          "id": "03b256ea-7164-5735-a3af-e24666bd7d77"
+        },
+        {
+          "level_number": 86,
+          "title_ar": "مفردات اللغة 86",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يقود الطائرة.",
+            "emoji": "🧑‍✈️",
+            "letters": [
+              "ي",
+              "ر",
+              "ا",
+              "ط"
+            ],
+            "answer": "طيار",
+            "category_ar": "المهن",
+            "explanation_ar": "طيار: شخص يقود الطائرة.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يقود الطائرة.",
+              "الكلمة المطلوبة هي: طيار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 86
+          },
+          "id": "b3663cbb-f55b-5dc4-9ae4-7935023a56cb"
+        },
+        {
+          "level_number": 87,
+          "title_ar": "مفردات اللغة 87",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يعمل على حفظ الأمن وتطبيق القانون.",
+            "emoji": "👮",
+            "letters": [
+              "ط",
+              "ي",
+              "ش",
+              "ر"
+            ],
+            "answer": "شرطي",
+            "category_ar": "المهن",
+            "explanation_ar": "شرطي: شخص يعمل على حفظ الأمن وتطبيق القانون.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يعمل على حفظ الأمن وتطبيق القانون.",
+              "الكلمة المطلوبة هي: شرطي."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 87
+          },
+          "id": "7b85d0bd-31e6-5efb-b23f-a461f0a0769e"
+        },
+        {
+          "level_number": 88,
+          "title_ar": "مفردات اللغة 88",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يجهز الخبز والمعجنات.",
+            "emoji": "🥖",
+            "letters": [
+              "ا",
+              "ز",
+              "خ",
+              "ب"
+            ],
+            "answer": "خباز",
+            "category_ar": "المهن",
+            "explanation_ar": "خباز: شخص يجهز الخبز والمعجنات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يجهز الخبز والمعجنات.",
+              "الكلمة المطلوبة هي: خباز."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 88
+          },
+          "id": "58a662af-4aa5-56ee-a76c-ee467f968b17"
+        },
+        {
+          "level_number": 89,
+          "title_ar": "مفردات اللغة 89",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يعمل أو يسافر على متن السفن.",
+            "emoji": "⚓",
+            "letters": [
+              "ب",
+              "ر",
+              "ح",
+              "ا"
+            ],
+            "answer": "بحار",
+            "category_ar": "المهن",
+            "explanation_ar": "بحار: شخص يعمل أو يسافر على متن السفن.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يعمل أو يسافر على متن السفن.",
+              "الكلمة المطلوبة هي: بحار."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 89
+          },
+          "id": "558938f6-68ef-50cb-a77b-338099cc5581"
+        },
+        {
+          "level_number": 90,
+          "title_ar": "مفردات اللغة 90",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "شخص يصنع اللوحات باستخدام الألوان.",
+            "emoji": "🎨",
+            "letters": [
+              "ر",
+              "ا",
+              "م",
+              "س"
+            ],
+            "answer": "رسام",
+            "category_ar": "المهن",
+            "explanation_ar": "رسام: شخص يصنع اللوحات باستخدام الألوان.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: المهن.",
+              "شخص يصنع اللوحات باستخدام الألوان.",
+              "الكلمة المطلوبة هي: رسام."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 90
+          },
+          "id": "40751c6a-6ab9-5295-b5f1-a352a5fc03bc"
+        },
+        {
+          "level_number": 91,
+          "title_ar": "مفردات اللغة 91",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "صفة لمن يواجه المواقف الصعبة بثبات.",
+            "emoji": "🦁",
+            "letters": [
+              "ج",
+              "ش",
+              "ع",
+              "ا"
+            ],
+            "answer": "شجاع",
+            "category_ar": "الصفات",
+            "explanation_ar": "شجاع: صفة لمن يواجه المواقف الصعبة بثبات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "صفة لمن يواجه المواقف الصعبة بثبات.",
+              "الكلمة المطلوبة هي: شجاع."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 91
+          },
+          "id": "07a74810-0ed5-503c-bb19-d1716bdbf977"
+        },
+        {
+          "level_number": 92,
+          "title_ar": "مفردات اللغة 92",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وصف لمن يشعر بالفرح والرضا.",
+            "emoji": "😊",
+            "letters": [
+              "د",
+              "ي",
+              "ع",
+              "س"
+            ],
+            "answer": "سعيد",
+            "category_ar": "الصفات",
+            "explanation_ar": "سعيد: وصف لمن يشعر بالفرح والرضا.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "وصف لمن يشعر بالفرح والرضا.",
+              "الكلمة المطلوبة هي: سعيد."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 92
+          },
+          "id": "69042a7d-6e24-54b0-9e1e-c9b32af8e927"
+        },
+        {
+          "level_number": 93,
+          "title_ar": "مفردات اللغة 93",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "صفة لمن يحافظ على الأمانة والحقوق.",
+            "emoji": "🤝",
+            "letters": [
+              "ن",
+              "ي",
+              "أ",
+              "م"
+            ],
+            "answer": "أمين",
+            "category_ar": "الصفات",
+            "explanation_ar": "أمين: صفة لمن يحافظ على الأمانة والحقوق.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "صفة لمن يحافظ على الأمانة والحقوق.",
+              "الكلمة المطلوبة هي: أمين."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 93
+          },
+          "id": "c14f6c3f-20c6-5e51-8c34-ea0d210edd6a"
+        },
+        {
+          "level_number": 94,
+          "title_ar": "مفردات اللغة 94",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وصف لمن ينجز الحركة في وقت قصير.",
+            "emoji": "⚡",
+            "letters": [
+              "ر",
+              "ع",
+              "س",
+              "ي"
+            ],
+            "answer": "سريع",
+            "category_ar": "الصفات",
+            "explanation_ar": "سريع: وصف لمن ينجز الحركة في وقت قصير.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "وصف لمن ينجز الحركة في وقت قصير.",
+              "الكلمة المطلوبة هي: سريع."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 94
+          },
+          "id": "2935cff9-b117-5e00-8ac3-d7cb139701dd"
+        },
+        {
+          "level_number": 95,
+          "title_ar": "مفردات اللغة 95",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "عكس سريع؛ يتحرك أو يحدث على مهل.",
+            "emoji": "🐢",
+            "letters": [
+              "ء",
+              "ط",
+              "ب",
+              "ي"
+            ],
+            "answer": "بطيء",
+            "category_ar": "الصفات",
+            "explanation_ar": "بطيء: عكس سريع؛ يتحرك أو يحدث على مهل.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "عكس سريع؛ يتحرك أو يحدث على مهل.",
+              "الكلمة المطلوبة هي: بطيء."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 95
+          },
+          "id": "d38f64b5-8dac-50ab-b66c-19b2ab963234"
+        },
+        {
+          "level_number": 96,
+          "title_ar": "مفردات اللغة 96",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وصف لمن يحسن الفهم وحل المشكلات.",
+            "emoji": "💡",
+            "letters": [
+              "ي",
+              "ذ",
+              "ك"
+            ],
+            "answer": "ذكي",
+            "category_ar": "الصفات",
+            "explanation_ar": "ذكي: وصف لمن يحسن الفهم وحل المشكلات.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "وصف لمن يحسن الفهم وحل المشكلات.",
+              "الكلمة المطلوبة هي: ذكي."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 96
+          },
+          "id": "7f3b8c86-e6f5-5932-97cd-b4e025d253d2"
+        },
+        {
+          "level_number": 97,
+          "title_ar": "مفردات اللغة 97",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وصف لمن يتعامل برفق وحسن خلق.",
+            "emoji": "🌼",
+            "letters": [
+              "ط",
+              "ف",
+              "ل",
+              "ي"
+            ],
+            "answer": "لطيف",
+            "category_ar": "الصفات",
+            "explanation_ar": "لطيف: وصف لمن يتعامل برفق وحسن خلق.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "وصف لمن يتعامل برفق وحسن خلق.",
+              "الكلمة المطلوبة هي: لطيف."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 97
+          },
+          "id": "cdb70dc8-6e9e-5d0b-b785-dad6196c5248"
+        },
+        {
+          "level_number": 98,
+          "title_ar": "مفردات اللغة 98",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "صفة لمن يعطي بسخاء.",
+            "emoji": "🎁",
+            "letters": [
+              "م",
+              "ر",
+              "ي",
+              "ك"
+            ],
+            "answer": "كريم",
+            "category_ar": "الصفات",
+            "explanation_ar": "كريم: صفة لمن يعطي بسخاء.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "صفة لمن يعطي بسخاء.",
+              "الكلمة المطلوبة هي: كريم."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 98
+          },
+          "id": "bdf2c89d-53dd-55cd-8283-fb4ab3b0a198"
+        },
+        {
+          "level_number": 99,
+          "title_ar": "مفردات اللغة 99",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وصف لمن يقول الحقيقة ولا يكذب.",
+            "emoji": "✅",
+            "letters": [
+              "ص",
+              "ا",
+              "ق",
+              "د"
+            ],
+            "answer": "صادق",
+            "category_ar": "الصفات",
+            "explanation_ar": "صادق: وصف لمن يقول الحقيقة ولا يكذب.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "وصف لمن يقول الحقيقة ولا يكذب.",
+              "الكلمة المطلوبة هي: صادق."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 99
+          },
+          "id": "7ce9bf65-b647-55e2-ab13-b936fd8e5446"
+        },
+        {
+          "level_number": 100,
+          "title_ar": "مفردات اللغة 100",
+          "difficulty": "expert",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "word",
+            "instruction_ar": "اقرأ الوصف، ثم اضغط الحروف بالترتيب لتكوين الكلمة الصحيحة.",
+            "clue_ar": "وصف لمن يحب الحركة والعمل والحيوية.",
+            "emoji": "🏃",
+            "letters": [
+              "ن",
+              "ي",
+              "ش",
+              "ط"
+            ],
+            "answer": "نشيط",
+            "category_ar": "الصفات",
+            "explanation_ar": "نشيط: وصف لمن يحب الحركة والعمل والحيوية.",
+            "hints": [
+              "حدد أولاً المجال الذي تنتمي إليه الكلمة: الصفات.",
+              "وصف لمن يحب الحركة والعمل والحيوية.",
+              "الكلمة المطلوبة هي: نشيط."
+            ],
+            "world_slug": "vocabulary",
+            "level_number": 100
+          },
+          "id": "23c98f15-4407-5233-ae68-cec62d467e85"
+        }
+      ],
+      "sort_order": 7,
+      "id": "64310a8f-ea60-5c9c-85cc-1fa6a38b0e14",
+      "mode_id": "99c1b958-88ab-51e7-8210-7562a512aa43"
     }
   ]
 }

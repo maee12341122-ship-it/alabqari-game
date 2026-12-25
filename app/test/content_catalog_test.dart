@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has six worlds and 410 playable levels', () {
-    expect(catalog.worlds.length, 6);
-    expect(catalog.worlds.map((world) => world.slug).toSet().length, 6);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 410);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40, 100, 100]);
+  test('release catalog has seven worlds and 510 playable levels', () {
+    expect(catalog.worlds.length, 7);
+    expect(catalog.worlds.map((world) => world.slug).toSet().length, 7);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 510);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40, 100, 100, 100]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -332,6 +332,36 @@ test('pattern-discovery stages have one valid missing cell and a unique derived 
     }
     expect(categoryCounts.length, 10);
     expect(categoryCounts.values.every((count) => count == 10), isTrue);
+  });
+
+
+  test('vocabulary world has 100 unique, valid scrambled-word stages', () {
+    final vocabulary = catalog.worlds.singleWhere((world) => world.slug == 'vocabulary');
+    expect(vocabulary.modeKey, 'vocabulary');
+    expect(vocabulary.levels.length, 100);
+    final answers = <String>{};
+    final categories = <String, int>{};
+    for (final level in vocabulary.levels) {
+      final content = level.content;
+      expect(content['kind'], 'word', reason: 'level ${level.number}');
+      final answer = content['answer'] as String;
+      expect(answer.runes.length, inInclusiveRange(3, 8), reason: 'level ${level.number}');
+      expect(answers.add(answer), isTrue, reason: 'duplicate answer at ${level.number}');
+      final letters = List<String>.from(content['letters'] as List);
+      expect(letters.length, answer.runes.length, reason: 'level ${level.number}');
+      expect(letters.every((letter) => letter.runes.length == 1), isTrue, reason: 'level ${level.number}');
+      final sortedLetters = [...letters]..sort();
+      final sortedAnswer = answer.split('')..sort();
+      expect(sortedLetters, sortedAnswer, reason: 'level ${level.number}');
+      expect((content['clue_ar'] as String).trim(), isNotEmpty);
+      expect((content['emoji'] as String).trim(), isNotEmpty);
+      expect((content['hints'] as List).length, 3);
+      expect(content['world_slug'], 'vocabulary');
+      final category = content['category_ar'] as String;
+      categories.update(category, (count) => count + 1, ifAbsent: () => 1);
+    }
+    expect(categories.length, 10);
+    expect(categories.values.every((count) => count == 10), isTrue);
   });
 
 });
