@@ -51,8 +51,12 @@ class ApiClient {
     final result = await _post('/api/v1/attempts/start', {
       'playerId': playerId,
       'levelId': levelId,
-      if (friendChallengeId != null) 'friendChallengeId': friendChallengeId,
-      if (dailyChallengeId != null) 'dailyChallengeId': dailyChallengeId,
+      ...?(friendChallengeId == null
+          ? null
+          : {'friendChallengeId': friendChallengeId}),
+      ...?(dailyChallengeId == null
+          ? null
+          : {'dailyChallengeId': dailyChallengeId}),
     }, accessToken);
     return result['attemptId'] as String?;
   }

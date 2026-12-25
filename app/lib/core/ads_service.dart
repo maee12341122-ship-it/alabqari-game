@@ -31,7 +31,9 @@ class AdsService {
 
   Future<void> initialize() async {
     if (!enabled || defaultTargetPlatform != TargetPlatform.android ||
-        kIsWeb || _initialized || _initializing) return;
+        kIsWeb || _initialized || _initializing) {
+      return;
+    }
     // Lock before awaiting the profile lookup so Home and Account cannot
     // launch duplicate UMP flows at the same time.
     _initializing = true;
@@ -41,7 +43,7 @@ class AdsService {
           .timeout(const Duration(seconds: 10), onTimeout: () => false);
       if (!canRequest) return;
       await MobileAds.instance.updateRequestConfiguration(
-        const RequestConfiguration(
+        RequestConfiguration(
           maxAdContentRating: MaxAdContentRating.g,
         ),
       );
@@ -62,10 +64,9 @@ class AdsService {
     ConsentInformation.instance.requestConsentInfoUpdate(
       ConsentRequestParameters(),
       () async {
-        ConsentForm.loadAndShowConsentFormIfRequired((_) async {
-          final allowed = await ConsentInformation.instance.canRequestAds();
-          if (!result.isCompleted) result.complete(allowed);
-        });
+        await ConsentForm.loadAndShowConsentFormIfRequired((_) async {});
+        final allowed = await ConsentInformation.instance.canRequestAds();
+        if (!result.isCompleted) result.complete(allowed);
       },
       (_) async {
         final allowed = await ConsentInformation.instance.canRequestAds();
@@ -84,7 +85,9 @@ class AdsService {
 
   Future<bool> get privacyOptionsRequired async {
     if (!enabled || defaultTargetPlatform != TargetPlatform.android ||
-        kIsWeb || !_initialized || !(await _activePlayerIsAdult())) return false;
+        kIsWeb || !_initialized || !(await _activePlayerIsAdult())) {
+      return false;
+    }
     try {
       return await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() ==
           PrivacyOptionsRequirementStatus.required;
@@ -95,15 +98,21 @@ class AdsService {
 
   Future<bool> showPrivacyOptions() async {
     if (!enabled || defaultTargetPlatform != TargetPlatform.android ||
-        kIsWeb || !_initialized || !(await _activePlayerIsAdult())) return false;
+        kIsWeb || !_initialized || !(await _activePlayerIsAdult())) {
+      return false;
+    }
     final result = Completer<bool>();
-    ConsentForm.showPrivacyOptionsForm((error) {
-      if (!result.isCompleted) result.complete(error == null);
-    });
-    return result.future.timeout(
-      const Duration(minutes: 2),
-      onTimeout: () => false,
-    );
+    try {
+      await ConsentForm.showPrivacyOptionsForm((error) {
+        if (!result.isCompleted) result.complete(error == null);
+      });
+      return await result.future.timeout(
+        const Duration(minutes: 2),
+        onTimeout: () => false,
+      );
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<bool> _activePlayerIsAdult() async {
@@ -131,33 +140,35 @@ class AdsService {
     if (_completedLevelsSinceInterstitial < 5) return false;
     _completedLevelsSinceInterstitial = 0;
     const testUnit = 'ca-app-pub-3940256099942544/1033173712';
-    final unit = String.fromEnvironment('ADMOB_INTERSTITIAL_AD_UNIT_ID');
+    const unit = String.fromEnvironment('ADMOB_INTERSTITIAL_AD_UNIT_ID');
     final adUnitId = kDebugMode ? testUnit : (unit.isNotEmpty ? unit : null);
     if (adUnitId == null) return false;
 
     final result = Completer<bool>();
-    InterstitialAd.load(
+    unawaited(InterstitialAd.load(
       adUnitId: adUnitId,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) {
           ad.fullScreenContentCallback = FullScreenContentCallback(
             onAdDismissedFullScreenContent: (shownAd) {
-              shownAd.dispose();
+              unawaited(shownAd.dispose());
               if (!result.isCompleted) result.complete(true);
             },
             onAdFailedToShowFullScreenContent: (shownAd, _) {
-              shownAd.dispose();
+              unawaited(shownAd.dispose());
               if (!result.isCompleted) result.complete(false);
             },
           );
-          ad.show();
+          unawaited(ad.show());
         },
         onAdFailedToLoad: (_) {
           if (!result.isCompleted) result.complete(false);
         },
       ),
-    );
+    ).catchError((Object _) {
+      if (!result.isCompleted) result.complete(false);
+    }));
     return result.future.timeout(
       const Duration(minutes: 2),
       onTimeout: () => false,
@@ -170,7 +181,7 @@ class AdsService {
     if (unit == null) return false;
 
     final result = Completer<bool>();
-    RewardedAd.load(
+    unawaited(RewardedAd.load(
       adUnitId: unit,
       request: const AdRequest(),
       rewardedAdLoadCallback: RewardedAdLoadCallback(
@@ -178,11 +189,11 @@ class AdsService {
           var earned = false;
           ad.fullScreenContentCallback = FullScreenContentCallback(
             onAdDismissedFullScreenContent: (shownAd) {
-              shownAd.dispose();
+              unawaited(shownAd.dispose());
               if (!result.isCompleted) result.complete(earned);
             },
             onAdFailedToShowFullScreenContent: (shownAd, _) {
-              shownAd.dispose();
+              unawaited(shownAd.dispose());
               if (!result.isCompleted) result.complete(false);
             },
           );
@@ -193,9 +204,9 @@ class AdsService {
                   ServerSideVerificationOptions(customData: ssvCustomData),
                 );
               }
-              await ad.show(onUserEarnedReward: (_, __) => earned = true);
+              await ad.show(onUserEarnedReward: (_, _) => earned = true);
             } catch (_) {
-              ad.dispose();
+              unawaited(ad.dispose());
               if (!result.isCompleted) result.complete(false);
             }
           }
@@ -205,7 +216,9 @@ class AdsService {
           if (!result.isCompleted) result.complete(false);
         },
       ),
-    );
+    ).catchError((Object _) {
+      if (!result.isCompleted) result.complete(false);
+    }));
     return result.future.timeout(
       const Duration(minutes: 2),
       onTimeout: () => false,
