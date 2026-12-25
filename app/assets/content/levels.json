@@ -3378,6 +3378,691 @@
             "level_number": 70
           },
           "id": "29b642a8-8271-5430-831a-bcf5de7d33aa"
+        },
+        {
+          "level_number": 71,
+          "title_ar": "التفكير المكاني 71",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 3,
+            "source_cells": [
+              0,
+              1,
+              3,
+              7
+            ],
+            "rotation_steps": 1,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  1,
+                  5,
+                  7,
+                  8
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  0,
+                  1,
+                  3,
+                  7
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  3,
+                  5,
+                  6,
+                  7
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  1,
+                  2,
+                  3,
+                  5
+                ]
+              }
+            ],
+            "answer": "د",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 1 مرة؛ المواضع الناتجة تطابق الخيار د.",
+            "world_slug": "logic",
+            "level_number": 71
+          },
+          "id": "a250b840-12f8-5011-8dfb-0260a23ef306"
+        },
+        {
+          "level_number": 72,
+          "title_ar": "التفكير المكاني 72",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 3,
+            "source_cells": [
+              0,
+              1,
+              4,
+              6,
+              7
+            ],
+            "rotation_steps": 2,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  0,
+                  1,
+                  4,
+                  6,
+                  7
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  3,
+                  4,
+                  5,
+                  6,
+                  8
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  0,
+                  2,
+                  3,
+                  4,
+                  5
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  1,
+                  2,
+                  4,
+                  7,
+                  8
+                ]
+              }
+            ],
+            "answer": "د",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 2 مرة؛ المواضع الناتجة تطابق الخيار د.",
+            "world_slug": "logic",
+            "level_number": 72
+          },
+          "id": "fd1da756-26d1-5d2a-b216-bcee1fe0558f"
+        },
+        {
+          "level_number": 73,
+          "title_ar": "التفكير المكاني 73",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 3,
+            "source_cells": [
+              0,
+              2,
+              3,
+              4,
+              7
+            ],
+            "rotation_steps": 3,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  8
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  8
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  0,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  0,
+                  2,
+                  3,
+                  4,
+                  7
+                ]
+              }
+            ],
+            "answer": "ج",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 3 مرة؛ المواضع الناتجة تطابق الخيار ج.",
+            "world_slug": "logic",
+            "level_number": 73
+          },
+          "id": "c22f8bd9-e0bd-543e-8d57-d0369e89ea93"
+        },
+        {
+          "level_number": 74,
+          "title_ar": "التفكير المكاني 74",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 3,
+            "source_cells": [
+              1,
+              2,
+              3,
+              4,
+              6
+            ],
+            "rotation_steps": 1,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  0,
+                  3,
+                  4,
+                  7,
+                  8
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  0,
+                  1,
+                  4,
+                  5,
+                  8
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  6
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  2,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              }
+            ],
+            "answer": "ب",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 1 مرة؛ المواضع الناتجة تطابق الخيار ب.",
+            "world_slug": "logic",
+            "level_number": 74
+          },
+          "id": "9be0e005-6a70-53b8-a2d1-5b52e670833a"
+        },
+        {
+          "level_number": 75,
+          "title_ar": "التفكير المكاني 75",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 3,
+            "source_cells": [
+              0,
+              3,
+              4,
+              5,
+              7
+            ],
+            "rotation_steps": 2,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  1,
+                  3,
+                  4,
+                  5,
+                  8
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  1,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  0,
+                  3,
+                  4,
+                  5,
+                  7
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  1,
+                  2,
+                  3,
+                  4,
+                  7
+                ]
+              }
+            ],
+            "answer": "أ",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 2 مرة؛ المواضع الناتجة تطابق الخيار أ.",
+            "world_slug": "logic",
+            "level_number": 75
+          },
+          "id": "63ba63e0-5fd6-55e0-b981-ede67eae4152"
+        },
+        {
+          "level_number": 76,
+          "title_ar": "التفكير المكاني 76",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 4,
+            "source_cells": [
+              0,
+              1,
+              5,
+              9,
+              13
+            ],
+            "rotation_steps": 3,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  0,
+                  1,
+                  5,
+                  9,
+                  13
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  2,
+                  6,
+                  10,
+                  14,
+                  15
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  3,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  8,
+                  9,
+                  10,
+                  11,
+                  12
+                ]
+              }
+            ],
+            "answer": "د",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 3 مرة؛ المواضع الناتجة تطابق الخيار د.",
+            "world_slug": "logic",
+            "level_number": 76
+          },
+          "id": "e63ff0dc-94d2-570f-960c-fc2f17c3f6e4"
+        },
+        {
+          "level_number": 77,
+          "title_ar": "التفكير المكاني 77",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 4,
+            "source_cells": [
+              2,
+              3,
+              6,
+              10,
+              14
+            ],
+            "rotation_steps": 1,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  8,
+                  9,
+                  10,
+                  11,
+                  15
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  0,
+                  4,
+                  5,
+                  6,
+                  7
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  2,
+                  3,
+                  6,
+                  10,
+                  14
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  1,
+                  5,
+                  9,
+                  12,
+                  13
+                ]
+              }
+            ],
+            "answer": "أ",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 1 مرة؛ المواضع الناتجة تطابق الخيار أ.",
+            "world_slug": "logic",
+            "level_number": 77
+          },
+          "id": "8afe9747-3022-5365-9aa5-c383457376b8"
+        },
+        {
+          "level_number": 78,
+          "title_ar": "التفكير المكاني 78",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 4,
+            "source_cells": [
+              0,
+              4,
+              5,
+              6,
+              10,
+              15
+            ],
+            "rotation_steps": 2,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  0,
+                  5,
+                  9,
+                  10,
+                  11,
+                  15
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  0,
+                  4,
+                  5,
+                  6,
+                  10,
+                  15
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  3,
+                  5,
+                  6,
+                  9,
+                  12,
+                  13
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  2,
+                  3,
+                  6,
+                  9,
+                  10,
+                  12
+                ]
+              }
+            ],
+            "answer": "أ",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 2 مرة؛ المواضع الناتجة تطابق الخيار أ.",
+            "world_slug": "logic",
+            "level_number": 78
+          },
+          "id": "3ff0223b-6f70-591d-acab-132aa609f521"
+        },
+        {
+          "level_number": 79,
+          "title_ar": "التفكير المكاني 79",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 4,
+            "source_cells": [
+              1,
+              5,
+              6,
+              10,
+              11,
+              14
+            ],
+            "rotation_steps": 3,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  2,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  1,
+                  4,
+                  5,
+                  9,
+                  10,
+                  14
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  13
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  1,
+                  5,
+                  6,
+                  10,
+                  11,
+                  14
+                ]
+              }
+            ],
+            "answer": "أ",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 3 مرة؛ المواضع الناتجة تطابق الخيار أ.",
+            "world_slug": "logic",
+            "level_number": 79
+          },
+          "id": "30b98cc9-8843-58ea-b678-3cc3369a8314"
+        },
+        {
+          "level_number": 80,
+          "title_ar": "التفكير المكاني 80",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "spatial",
+            "instruction_ar": "دوّر الشكل باتجاه عقارب الساعة، ثم اختر الشبكة التي تطابق مواضعه الجديدة.",
+            "grid_size": 4,
+            "source_cells": [
+              0,
+              1,
+              5,
+              6,
+              10,
+              14,
+              15
+            ],
+            "rotation_steps": 1,
+            "options": [
+              {
+                "key": "أ",
+                "cells": [
+                  0,
+                  1,
+                  5,
+                  6,
+                  10,
+                  14,
+                  15
+                ]
+              },
+              {
+                "key": "ب",
+                "cells": [
+                  3,
+                  6,
+                  7,
+                  8,
+                  9,
+                  10,
+                  12
+                ]
+              },
+              {
+                "key": "ج",
+                "cells": [
+                  3,
+                  5,
+                  6,
+                  7,
+                  8,
+                  9,
+                  12
+                ]
+              },
+              {
+                "key": "د",
+                "cells": [
+                  0,
+                  1,
+                  5,
+                  9,
+                  10,
+                  14,
+                  15
+                ]
+              }
+            ],
+            "answer": "ب",
+            "explanation_ar": "حرّك كل خلية ربع دورة باتجاه عقارب الساعة 1 مرة؛ المواضع الناتجة تطابق الخيار ب.",
+            "world_slug": "logic",
+            "level_number": 80
+          },
+          "id": "5f8110fc-395a-54ae-841d-2418031c5799"
         }
       ],
       "sort_order": 3,

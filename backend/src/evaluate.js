@@ -92,6 +92,24 @@ function normalizeNumericAnswer(value) {
   return Number.isFinite(number) && Math.abs(number) <= 1_000_000_000 ? number : null;
 }
 
+
+export function rotateSpatialCells(cells, gridSize, rotationSteps) {
+  let rotated = [...cells];
+  for (let turn = 0; turn < rotationSteps; turn++) {
+    rotated = rotated.map((cell) => {
+      const row = Math.floor(cell / gridSize);
+      const column = cell % gridSize;
+      return column * gridSize + (gridSize - 1 - row);
+    });
+  }
+  return rotated.sort((a, b) => a - b);
+}
+
+function sameSpatialCells(left, right) {
+  return left.length === right.length &&
+    [...left].sort((a, b) => a - b).every((cell, index) => cell === [...right].sort((a, b) => a - b)[index]);
+}
+
 export function evaluateLevel(content, submission, elapsedSeconds) {
   if (!content || typeof content !== 'object' || !submission || typeof submission !== 'object') {
     return { accepted: false, reason: 'invalid_payload' };
@@ -182,6 +200,38 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
     }
     const expected = new Map(content.pairs.map((pair) => [pair.left, pair.right]));
     correct = submission.matches.every((pair) => expected.get(pair.left) === pair.right);
+  } else if (kind === 'spatial') {
+    const gridSize = Number(content.grid_size);
+    const validGrid = Number.isInteger(gridSize) && gridSize >= 3 && gridSize <= 4;
+    const sourceCells = content.source_cells;
+    const validSource = validGrid && Array.isArray(sourceCells) &&
+      sourceCells.length >= 3 && sourceCells.length <= 8 &&
+      sourceCells.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < gridSize * gridSize) &&
+      new Set(sourceCells).size === sourceCells.length;
+    const steps = Number(content.rotation_steps);
+    const validSteps = Number.isInteger(steps) && steps >= 1 && steps <= 3;
+    const options = content.options;
+    const validOptions = Array.isArray(options) && options.length === 4 &&
+      options.every((option) => option && typeof option === 'object' &&
+        typeof option.key === 'string' && option.key.trim().length === 1 &&
+        Array.isArray(option.cells) && option.cells.length === sourceCells?.length &&
+        option.cells.every((cell) => Number.isInteger(cell) && cell >= 0 && cell < gridSize * gridSize) &&
+        new Set(option.cells).size === option.cells.length);
+    const keys = validOptions ? options.map((option) => option.key) : [];
+    const signatures = validOptions ? options.map((option) => [...option.cells].sort((a, b) => a - b).join(',')) : [];
+    if (!validSource || !validSteps || !validOptions || new Set(keys).size !== 4 ||
+        new Set(signatures).size !== 4) {
+      return { accepted: false, reason: 'invalid_spatial_content' };
+    }
+    const expectedCells = rotateSpatialCells(sourceCells, gridSize, steps);
+    const correctOptions = options.filter((option) => sameSpatialCells(option.cells, expectedCells));
+    if (correctOptions.length !== 1 || content.answer !== correctOptions[0].key) {
+      return { accepted: false, reason: 'invalid_spatial_content' };
+    }
+    if (typeof submission.answer !== 'string' || !keys.includes(submission.answer)) {
+      return { accepted: false, reason: 'invalid_spatial_result' };
+    }
+    correct = submission.answer === correctOptions[0].key;
   } else if (kind === 'memory') {
     const expectedPairs = Array.isArray(content.pairs) ? content.pairs.length : 0;
     const matchedPairs = Number(submission.matchedPairs);

@@ -109,6 +109,16 @@ class _HintAssistantState extends State<HintAssistant> {
         answer.isEmpty ? 'راجع العناصر التي رتبتها وابحث عن موضع البداية الصحيح.' : 'الترتيب الصحيح: $answer',
       ];
     }
+    if (kind == 'spatial') {
+      final steps = (widget.content['rotation_steps'] as num?)?.toInt() ?? 1;
+      final degrees = steps * 90;
+      return [
+        'تخيّل الشبكة كأنها مربعات ثابتة؛ حرّك كل مربع مشغول إلى موضعه الجديد دون تغيير عدد المربعات.',
+        widget.content['explanation_ar']?.toString() ??
+            'في كل ربع دورة باتجاه عقارب الساعة يتحول الصف إلى عمود، وتتغير جهة انتقال الخلايا.',
+        'المطلوب تدوير الشكل $degrees درجة باتجاه عقارب الساعة. قارن مواقع الزوايا قبل اختيار الشكل.',
+      ];
+    }
     if (kind == 'matching') {
       final pairs = (widget.content['pairs'] as List? ?? [])
           .whereType<Map>()

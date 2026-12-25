@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluateLevel, normalizeAnswer } from '../src/evaluate.js';
+import { readFileSync } from 'node:fs';
+import { evaluateLevel, normalizeAnswer, rotateSpatialCells } from '../src/evaluate.js';
 
 test('normalizes Arabic and Western digits consistently', () => {
   assert.equal(normalizeAnswer(' ١٢٣ '), '123');
@@ -169,4 +170,64 @@ test('arithmetic engine rejects incorrect answers and unsafe expressions', () =>
     accepted: false,
     reason: 'invalid_arithmetic_answer',
   });
+});
+
+
+test('spatial engine rotates grid cells clockwise and accepts the matching option', () => {
+  const source = [0, 1, 3, 7];
+  const content = {
+    kind: 'spatial',
+    grid_size: 3,
+    source_cells: source,
+    rotation_steps: 1,
+    options: [
+      { key: 'أ', cells: [0, 1, 3, 7] },
+      { key: 'ب', cells: [1, 5, 7, 8] },
+      { key: 'ج', cells: [1, 2, 3, 5] },
+      { key: 'د', cells: [3, 5, 6, 7] },
+    ],
+    answer: 'ج',
+  };
+  assert.deepEqual(rotateSpatialCells(source, 3, 1), [1, 2, 3, 5]);
+  const result = evaluateLevel(content, { answer: 'ج' }, 12);
+  assert.equal(result.accepted, true);
+  assert.equal(result.stars, 3);
+  assert.equal(result.score, 940);
+  assert.equal(result.coinReward, 11);
+});
+
+test('spatial engine rejects wrong choices, duplicate cells and false declared rotations', () => {
+  const content = {
+    kind: 'spatial', grid_size: 3, source_cells: [0, 1, 3, 7], rotation_steps: 1,
+    options: [
+      { key: 'أ', cells: [0, 1, 3, 7] },
+      { key: 'ب', cells: [1, 5, 7, 8] },
+      { key: 'ج', cells: [1, 2, 3, 5] },
+      { key: 'د', cells: [3, 5, 6, 7] },
+    ], answer: 'ج',
+  };
+  assert.deepEqual(evaluateLevel(content, { answer: 'أ' }, 10), {
+    accepted: false, reason: 'incorrect_answer',
+  });
+  assert.deepEqual(evaluateLevel({ ...content, source_cells: [0, 0, 3, 7] }, { answer: 'ج' }, 10), {
+    accepted: false, reason: 'invalid_spatial_content',
+  });
+  assert.deepEqual(evaluateLevel({ ...content, answer: 'ب' }, { answer: 'ب' }, 10), {
+    accepted: false, reason: 'invalid_spatial_content',
+  });
+  assert.deepEqual(evaluateLevel(content, { answer: 'غير موجود' }, 10), {
+    accepted: false, reason: 'invalid_spatial_result',
+  });
+});
+
+
+test('all ten published spatial stages pass the same server-side rotation evaluator', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+  const logic = catalog.worlds.find((world) => world.slug === 'logic');
+  const stages = logic.levels.filter((level) => level.content.kind === 'spatial');
+  assert.equal(stages.length, 10);
+  for (const stage of stages) {
+    const result = evaluateLevel(stage.content, { answer: stage.content.answer }, 30);
+    assert.equal(result.accepted, true, `logic level ${stage.level_number}`);
+  }
 });

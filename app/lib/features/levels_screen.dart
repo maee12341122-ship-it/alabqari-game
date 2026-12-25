@@ -376,6 +376,19 @@ class _GameScreenState extends State<GameScreen> {
                   );
                 },
               )
+            else if (kind == 'spatial')
+              SpatialGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (answer) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  return _finish(
+                    score: 1000 - min(700, seconds * 5),
+                    stars: _starsByDuration(seconds),
+                    answers: {'answer': answer},
+                  );
+                },
+              )
             else
               ChoiceGamePanel(
                 key: ValueKey(widget.level.id),
@@ -386,6 +399,169 @@ class _GameScreenState extends State<GameScreen> {
                 },
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class SpatialGamePanel extends StatefulWidget {
+  const SpatialGamePanel({super.key, required this.content, required this.onComplete});
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(String answer) onComplete;
+
+  @override
+  State<SpatialGamePanel> createState() => _SpatialGamePanelState();
+}
+
+class _SpatialGamePanelState extends State<SpatialGamePanel> {
+  bool _checking = false;
+  bool _wrong = false;
+  String? _message;
+
+  Future<void> _select(String key) async {
+    if (_checking) return;
+    if (key != widget.content['answer']) {
+      setState(() {
+        _wrong = true;
+        _message = 'هذا الشكل لا يطابق التدوير المطلوب. تتبّع انتقال كل خلية وحاول مرة أخرى.';
+      });
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _wrong = false;
+      _message = 'اختيار صحيح! لقد تخيلت الدوران بدقة.';
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (mounted) await widget.onComplete(key);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final gridSize = (widget.content['grid_size'] as num).toInt();
+    final sourceCells = List<int>.from(widget.content['source_cells'] as List);
+    final steps = (widget.content['rotation_steps'] as num).toInt();
+    final degrees = steps * 90;
+    final options = (widget.content['options'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
+    final optionWidth = (MediaQuery.sizeOf(context).width - 58) / 2;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: Column(
+            children: [
+              const Text('الشكل الأصلي', style: TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              _SpatialCellGrid(gridSize: gridSize, cells: sourceCells, dimension: 172),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.rotate_right_rounded, color: AbqariColors.purple, size: 24),
+                  const SizedBox(width: 7),
+                  Text('دوّر باتجاه عقارب الساعة $degrees°',
+                      style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('اختر الشكل بعد التدوير', textAlign: TextAlign.center,
+            style: TextStyle(color: AbqariColors.navy, fontSize: 16, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final option in options)
+              SizedBox(
+                width: optionWidth,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(17),
+                  child: InkWell(
+                    onTap: _checking ? null : () => _select(option['key'].toString()),
+                    borderRadius: BorderRadius.circular(17),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(17),
+                        border: Border.all(color: AbqariColors.border, width: 1.3),
+                      ),
+                      child: Column(
+                        children: [
+                          CircleAvatar(
+                            radius: 13,
+                            backgroundColor: const Color(0xFFECE6FF),
+                            child: Text(option['key'].toString(),
+                                style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 12)),
+                          ),
+                          const SizedBox(height: 7),
+                          _SpatialCellGrid(
+                            gridSize: gridSize,
+                            cells: List<int>.from(option['cells'] as List),
+                            dimension: optionWidth - 18,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text(_message!, textAlign: TextAlign.center,
+                style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green, fontWeight: FontWeight.w800, height: 1.5)),
+          ),
+      ],
+    );
+  }
+}
+
+class _SpatialCellGrid extends StatelessWidget {
+  const _SpatialCellGrid({required this.gridSize, required this.cells, required this.dimension});
+
+  final int gridSize;
+  final List<int> cells;
+  final double dimension;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = cells.toSet();
+    return SizedBox.square(
+      dimension: dimension,
+      child: GridView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(2),
+        itemCount: gridSize * gridSize,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: gridSize,
+          crossAxisSpacing: 4,
+          mainAxisSpacing: 4,
+        ),
+        itemBuilder: (context, index) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: active.contains(index) ? const Color(0xFF7655C9) : const Color(0xFFF0F2F7),
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: active.contains(index) ? const Color(0xFF7655C9) : const Color(0xFFDDE2EC)),
+          ),
         ),
       ),
     );

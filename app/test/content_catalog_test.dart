@@ -33,7 +33,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial'], contains(level.content['kind']));
       }
     }
   });
@@ -133,5 +133,48 @@ test('arithmetic stages contain bounded expressions and numeric answers', () {
     expect(expression.length, inInclusiveRange(1, 100));
     expect(RegExp(r'^[0-9\s()+\-*/.]+$').hasMatch(expression), isTrue, reason: 'level ${level.number}');
     expect(double.tryParse(answer), isNotNull, reason: 'level ${level.number}');
+  }
+});
+
+
+test('spatial stages contain valid grids and four unique rotation options', () {
+  final logicWorld = catalog.worlds.firstWhere((world) => world.slug == 'logic');
+  final spatialLevels = logicWorld.levels.where((level) => level.content['kind'] == 'spatial').toList();
+  expect(spatialLevels.length, 10);
+  expect(spatialLevels.map((level) => level.number), List<int>.generate(10, (index) => index + 71));
+
+  List<int> rotate(List<int> cells, int size, int steps) {
+    var current = List<int>.from(cells);
+    for (var turn = 0; turn < steps; turn++) {
+      current = current.map((cell) {
+        final row = cell ~/ size;
+        final column = cell % size;
+        return column * size + (size - 1 - row);
+      }).toList();
+    }
+    return current..sort();
+  }
+
+  for (final level in spatialLevels) {
+    final content = level.content;
+    final size = (content['grid_size'] as num).toInt();
+    final source = List<int>.from(content['source_cells'] as List);
+    final steps = (content['rotation_steps'] as num).toInt();
+    final options = (content['options'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+    expect(size, inInclusiveRange(3, 4), reason: 'level ${level.number}');
+    expect(source.length, inInclusiveRange(3, 8), reason: 'level ${level.number}');
+    expect(source.toSet().length, source.length, reason: 'level ${level.number}');
+    expect(source.every((cell) => cell >= 0 && cell < size * size), isTrue);
+    expect(steps, inInclusiveRange(1, 3));
+    expect(options.length, 4);
+    expect(options.map((option) => option['key']).toSet().length, 4);
+    final expected = rotate(source, size, steps);
+    final correct = options.where((option) {
+      final cells = List<int>.from(option['cells'] as List)..sort();
+      return cells.toString() == expected.toString();
+    }).toList();
+    expect(correct.length, 1, reason: 'level ${level.number}');
+    expect(correct.single['key'], content['answer'], reason: 'level ${level.number}');
   }
 });

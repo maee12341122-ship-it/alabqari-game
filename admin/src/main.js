@@ -78,6 +78,44 @@ function evaluateArithmeticExpression(expression) {
   }
 }
 
+
+function rotateSpatialCells(cells, gridSize, rotationSteps) {
+  let result = [...cells];
+  for (let turn = 0; turn < rotationSteps; turn++) {
+    result = result.map((cell) => {
+      const row = Math.floor(cell / gridSize);
+      const column = cell % gridSize;
+      return column * gridSize + (gridSize - 1 - row);
+    });
+  }
+  return result.sort((a, b) => a - b);
+}
+
+function isValidSpatialContent(content) {
+  const size = content.grid_size;
+  const source = content.source_cells;
+  const steps = content.rotation_steps;
+  if (!Number.isInteger(size) || size < 3 || size > 4 ||
+      !Array.isArray(source) || source.length < 3 || source.length > 8 ||
+      source.some((cell) => !Number.isInteger(cell) || cell < 0 || cell >= size * size) ||
+      new Set(source).size !== source.length ||
+      !Number.isInteger(steps) || steps < 1 || steps > 3 ||
+      !Array.isArray(content.options) || content.options.length !== 4) return false;
+  const keys = content.options.map((option) => option?.key);
+  const signatures = content.options.map((option) => Array.isArray(option?.cells)
+    ? [...option.cells].sort((a, b) => a - b).join(',') : '');
+  if (keys.some((key) => typeof key !== 'string' || key.trim().length !== 1) ||
+      new Set(keys).size !== 4 || new Set(signatures).size !== 4 ||
+      content.options.some((option) => !Array.isArray(option?.cells) ||
+        option.cells.length !== source.length ||
+        option.cells.some((cell) => !Number.isInteger(cell) || cell < 0 || cell >= size * size) ||
+        new Set(option.cells).size !== option.cells.length)) return false;
+  const expected = rotateSpatialCells(source, size, steps);
+  const matching = content.options.filter((option) =>
+    [...option.cells].sort((a, b) => a - b).every((cell, index) => cell === expected[index]));
+  return matching.length === 1 && matching[0].key === content.answer;
+}
+
 function renderLogin(message = '') {
   root.innerHTML = `
     <main class="login-wrap">
@@ -273,7 +311,7 @@ async function renderLevels(target) {
     <div class="table-card"><table><thead><tr><th>المرحلة</th><th>العالم / النمط</th><th>الصعوبة</th><th>الإصدار</th><th>الحالة</th><th></th></tr></thead><tbody>
       ${(levels ?? []).map((level) => `<tr><td><strong>${escapeHtml(level.title_ar ?? `مرحلة ${level.level_number}`)}</strong><small>#${level.level_number}</small></td><td>${escapeHtml(level.game_modes?.game_worlds?.title_ar ?? '')} / ${escapeHtml(level.game_modes?.title_ar ?? '')}</td><td>${escapeHtml(level.difficulty)}</td><td>${level.content_version}</td><td>${statusBadge(level.status)}</td><td><button class="small-action" data-edit-level="${level.id}">تحرير</button></td></tr>`).join('')}
     </tbody></table></div>
-    <dialog id="level-dialog" class="dialog"><form id="level-form" method="dialog"><div class="dialog-head"><h3 id="level-dialog-title">تحرير مرحلة</h3><button type="button" class="icon-action" id="close-dialog">✕</button></div><input type="hidden" name="id"/><label>نمط اللعب<select name="mode_id" required>${cachedModes.map((mode) => `<option value="${mode.id}">${escapeHtml(mode.title_ar)} · ${escapeHtml(mode.mode_key)}</option>`).join('')}</select></label><div class="two-col"><label>رقم المرحلة<input name="level_number" type="number" min="1" required /></label><label>الصعوبة<select name="difficulty"><option value="easy">سهل</option><option value="medium">متوسط</option><option value="hard">صعب</option><option value="expert">خبير</option></select></label></div><label>العنوان العربي<input name="title_ar" maxlength="120" /></label><label>محتوى المرحلة JSON<textarea name="content" rows="12" spellcheck="false" required></textarea></label><p class="fine-print">أنواع المحتوى المدعومة: memory (pairs)، choice (question/options/answer)، word (letters/answer/clue_ar/emoji)، sequence (sequence/options/answer)، ordering (items/answer arrays)، matching (pairs of left/right objects)، arithmetic (expression/answer). يجب أن يطابق المحتوى محرك Flutter.</p><div class="dialog-actions"><button type="submit" class="primary">حفظ كمسودة</button><button type="button" class="secondary" id="publish-level">نشر المرحلة</button></div></form></dialog>`;
+    <dialog id="level-dialog" class="dialog"><form id="level-form" method="dialog"><div class="dialog-head"><h3 id="level-dialog-title">تحرير مرحلة</h3><button type="button" class="icon-action" id="close-dialog">✕</button></div><input type="hidden" name="id"/><label>نمط اللعب<select name="mode_id" required>${cachedModes.map((mode) => `<option value="${mode.id}">${escapeHtml(mode.title_ar)} · ${escapeHtml(mode.mode_key)}</option>`).join('')}</select></label><div class="two-col"><label>رقم المرحلة<input name="level_number" type="number" min="1" required /></label><label>الصعوبة<select name="difficulty"><option value="easy">سهل</option><option value="medium">متوسط</option><option value="hard">صعب</option><option value="expert">خبير</option></select></label></div><label>العنوان العربي<input name="title_ar" maxlength="120" /></label><label>محتوى المرحلة JSON<textarea name="content" rows="12" spellcheck="false" required></textarea></label><p class="fine-print">أنواع المحتوى المدعومة: memory (pairs)، choice (question/options/answer)، word (letters/answer/clue_ar/emoji)، sequence (sequence/options/answer)، ordering (items/answer arrays)، matching (pairs of left/right objects)، arithmetic (expression/answer)، spatial (grid_size/source_cells/rotation_steps/options/answer). يجب أن يطابق المحتوى محرك Flutter.</p><div class="dialog-actions"><button type="submit" class="primary">حفظ كمسودة</button><button type="button" class="secondary" id="publish-level">نشر المرحلة</button></div></form></dialog>`;
   const dialog = document.querySelector('#level-dialog');
   const form = document.querySelector('#level-form');
   document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
@@ -306,12 +344,13 @@ async function renderLevels(target) {
     const data = Object.fromEntries(new FormData(currentForm));
     let content;
     try { content = JSON.parse(data.content); } catch { return notify('محتوى JSON غير صالح.', true); }
-    if (!content || typeof content !== 'object' || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
+    if (!content || typeof content !== 'object' || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
     if (content.kind === 'choice' && (typeof content.question !== 'string' || typeof content.answer !== 'string' || !Array.isArray(content.options) || content.options.length < 3 || !content.options.includes(content.answer))) return notify('مرحلة الاختيار تحتاج سؤالاً وثلاثة خيارات على الأقل وإجابة موجودة ضمن الخيارات.', true);
     if (content.kind === 'word' && (typeof content.answer !== 'string' || !Array.isArray(content.letters) || content.letters.join('').normalize('NFC') !== content.answer.normalize('NFC') && [...content.letters].sort().join('') !== [...content.answer].sort().join(''))) return notify('حروف مرحلة الكلمات لا تطابق الكلمة المستهدفة.', true);
     if (content.kind === 'memory' && (!Array.isArray(content.pairs) || content.pairs.length < 3 || new Set(content.pairs).size !== content.pairs.length)) return notify('مرحلة الذاكرة تحتاج ثلاثة أزواج مختلفة على الأقل.', true);
     if (content.kind === 'sequence' && (!Array.isArray(content.sequence) || content.sequence.length < 3 || content.sequence.length > 7 || content.sequence.some((item) => typeof item !== 'string' || !item.trim()) || !Array.isArray(content.options) || content.options.length < 3 || content.options.length > 6 || content.options.some((item) => typeof item !== 'string' || !item.trim()) || new Set(content.options).size !== content.options.length || typeof content.answer !== 'string' || !content.options.includes(content.answer))) return notify('مرحلة المتتاليات تحتاج ٣ إلى ٧ عناصر، و٣ إلى ٦ خيارات مختلفة، وإجابة ضمن الخيارات.', true);
     if (content.kind === 'arithmetic') { const expected = evaluateArithmeticExpression(content.expression); const answerText = content.answer; const declared = typeof answerText === 'string' && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(answerText) ? Number(answerText) : NaN; if (expected === null || !Number.isFinite(declared) || Math.abs(expected - declared) > 1e-9) return notify('التعبير الحسابي غير صالح أو أن الإجابة لا تطابق ناتجه. راجع الأقواس وأولوية العمليات.', true); }
+    if (content.kind === 'spatial' && !isValidSpatialContent(content)) return notify('مرحلة التفكير المكاني تحتاج شبكة ٣×٣ أو ٤×٤، وخلايا فريدة، وأربعة خيارات؛ يجب أن يطابق خيار واحد نتيجة التدوير المحددة.', true);
     if (content.kind === 'matching') {
       const pairs = content.pairs;
       const validPairs = Array.isArray(pairs) && pairs.length >= 3 && pairs.length <= 6 &&
