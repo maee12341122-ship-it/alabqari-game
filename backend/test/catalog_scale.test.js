@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { evaluateLevel } from '../src/evaluate.js';
+
+const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+const levels = catalog.worlds.flatMap((world) => world.levels.map((level) => ({ ...level, worldSlug: world.slug })));
+
+function correctSubmission(content) {
+  switch (content.kind) {
+    case 'memory':
+      return { matchedPairs: content.pairs.length, mistakes: 0 };
+    case 'matching':
+      return { matches: content.pairs.map((pair) => ({ left: pair.left, right: pair.right })), mistakes: 0 };
+    case 'ordering':
+      return { order: [...content.answer] };
+    default:
+      return { answer: Array.isArray(content.answer) ? content.answer.join('') : content.answer };
+  }
+}
+
+test('the final release has ten unique worlds and exactly 100 stages in each', () => {
+  assert.equal(catalog.worlds.length, 10);
+  assert.equal(new Set(catalog.worlds.map((world) => world.slug)).size, 10);
+  assert.equal(levels.length, 1000);
+  for (const world of catalog.worlds) {
+    assert.equal(world.levels.length, 100, `${world.slug} stage count`);
+    assert.deepEqual(
+      world.levels.map((level) => level.level_number).sort((a, b) => a - b),
+      Array.from({ length: 100 }, (_, index) => index + 1),
+      `${world.slug} numbering`,
+    );
+    assert.equal(new Set(world.levels.map((level) => level.id)).size, 100, `${world.slug} IDs`);
+  }
+});
+
+test('each world has 100 distinct content payloads with matching world and level metadata', () => {
+  for (const world of catalog.worlds) {
+    const signatures = new Set();
+    for (const level of world.levels) {
+      signatures.add(JSON.stringify(level.content));
+      assert.equal(level.content.world_slug, world.slug, `${world.slug}/${level.level_number} world metadata`);
+      assert.equal(level.content.level_number, level.level_number, `${world.slug}/${level.level_number} level metadata`);
+    }
+    assert.equal(signatures.size, 100, `${world.slug} must not repeat puzzle payloads`);
+  }
+});
+
+test('all 1,000 bundled stages are accepted by the same server evaluator used online', () => {
+  const failures = [];
+  for (const level of levels) {
+    const result = evaluateLevel(level.content, correctSubmission(level.content), 15);
+    if (result.accepted !== true) failures.push(`${level.worldSlug}/${level.level_number}:${level.content.kind}:${result.reason}`);
+  }
+  assert.deepEqual(failures, []);
+});
+
+test('the final three worlds use existing, tested engines without unsupported content types', () => {
+  const expected = { shapes: 'spatial', classification: 'matching', adventure: 'ordering' };
+  for (const [slug, kind] of Object.entries(expected)) {
+    const world = catalog.worlds.find((item) => item.slug === slug);
+    assert.ok(world, `${slug} world exists`);
+    assert.equal(world.mode_key, kind);
+    assert.ok(world.levels.every((level) => level.content.kind === kind), `${slug} content kind`);
+  }
+});
+
+test('all additions in the completed catalog carry their own three-stage local hint set', () => {
+  const added = levels.filter((level) =>
+    (level.worldSlug === 'memory' && level.level_number > 30) ||
+    (level.worldSlug === 'math' && level.level_number > 40) ||
+    (level.worldSlug === 'words' && level.level_number > 40) ||
+    ['shapes', 'classification', 'adventure'].includes(level.worldSlug));
+  assert.equal(added.length, 490);
+  for (const level of added) {
+    const hints = level.content.hints;
+    assert.ok(Array.isArray(hints) && hints.length === 3, `${level.worldSlug}/${level.level_number} hints`);
+    assert.ok(hints.every((hint) => typeof hint === 'string' && hint.trim()), `${level.worldSlug}/${level.level_number} hint text`);
+  }
+});

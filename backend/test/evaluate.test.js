@@ -323,7 +323,7 @@ test('all 100 focus-world memory stages pass the shared server evaluator', () =>
   const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
   const focus = catalog.worlds.find((world) => world.slug === 'focus');
   assert.ok(focus);
-  assert.equal(focus.mode_key, 'memory');
+  assert.equal(focus.mode_key, 'focus');
   assert.equal(focus.levels.length, 100);
   assert.deepEqual(focus.levels.map((level) => level.level_number), Array.from({ length: 100 }, (_, index) => index + 1));
   for (const level of focus.levels) {
