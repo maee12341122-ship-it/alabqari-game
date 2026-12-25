@@ -40,90 +40,95 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final bundled = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     if (!AppConfig.supabaseConfigured) return bundled;
 
-    // Prefer the published database catalog so administrator content changes
-    // reach the app. The bundled catalog remains the offline-safe fallback.
+    // Remote content is optional; the bundled catalog is the offline fallback.
+    // Bound the whole remote operation so a slow database cannot hold the home
+    // screen on its loading indicator indefinitely.
     try {
-      final client = Supabase.instance.client;
-      final worldRows = await client
-          .from('game_worlds')
-          .select('id,slug,title_ar,description_ar,sort_order')
-          .eq('status', 'published')
-          .order('sort_order');
-      if (worldRows.isEmpty) return bundled;
-      final worlds = worldRows.map((row) => Map<String, dynamic>.from(row)).toList();
-      final worldIds = worlds.map((row) => row['id'] as String).toList();
-
-      final modeRows = await client
-          .from('game_modes')
-          .select('id,world_id,mode_key,title_ar,sort_order')
-          .inFilter('world_id', worldIds)
-          .eq('status', 'published')
-          .order('sort_order');
-      if (modeRows.isEmpty) return bundled;
-      final modes = modeRows.map((row) => Map<String, dynamic>.from(row)).toList();
-      final modeIds = modes.map((row) => row['id'] as String).toList();
-
-      const pageSize = 250;
-      final levels = <Map<String, dynamic>>[];
-      for (var offset = 0; offset < 10000; offset += pageSize) {
-        final page = await client
-            .from('game_levels')
-            .select('id,mode_id,level_number,title_ar,difficulty,status,content_version')
-            .inFilter('mode_id', modeIds)
-            .eq('status', 'published')
-            .order('level_number')
-            .range(offset, offset + pageSize - 1);
-        final rows = page.map((row) => Map<String, dynamic>.from(row)).toList();
-        levels.addAll(rows);
-        if (rows.length < pageSize) break;
-      }
-      if (levels.isEmpty) return bundled;
-      final levelIds = levels.map((row) => row['id'] as String).toList();
-
-      final contentByLevel = <String, Map<String, dynamic>>{};
-      for (var offset = 0; offset < levelIds.length; offset += 200) {
-        final batchIds = levelIds.skip(offset).take(200).toList();
-        final contentRows = await client
-            .from('level_content')
-            .select('level_id,content')
-            .inFilter('level_id', batchIds);
-        for (final row in contentRows) {
-          contentByLevel[row['level_id'] as String] =
-              Map<String, dynamic>.from(row['content'] as Map);
-        }
-      }
-      if (contentByLevel.length != levels.length) return bundled;
-
-      final resultWorlds = <GameWorld>[];
-      for (final world in worlds) {
-        final worldModes = modes.where((mode) => mode['world_id'] == world['id']).toList();
-        final worldModeIds = worldModes.map((mode) => mode['id'] as String).toSet();
-        final worldLevels = levels.where((level) => worldModeIds.contains(level['mode_id'])).map((level) {
-          final id = level['id'] as String;
-          return GameLevel(
-            id: id,
-            number: (level['level_number'] as num).toInt(),
-            title: level['title_ar'] as String? ?? 'مرحلة ${level['level_number']}',
-            difficulty: level['difficulty'] as String? ?? 'easy',
-            content: contentByLevel[id]!,
-            contentVersion: (level['content_version'] as num?)?.toInt() ?? 1,
-          );
-        }).toList(growable: false);
-        if (worldLevels.isEmpty || worldModes.isEmpty) continue;
-        resultWorlds.add(GameWorld(
-          id: world['id'] as String,
-          slug: world['slug'] as String,
-          title: world['title_ar'] as String,
-          description: world['description_ar'] as String? ?? '',
-          modeKey: worldModes.first['mode_key'] as String,
-          levels: worldLevels,
-        ));
-      }
-      return resultWorlds.isEmpty ? bundled : GameCatalog(resultWorlds);
+      return await _loadPublishedCatalog(bundled)
+          .timeout(const Duration(seconds: 12));
     } catch (_) {
-      // Database/network failures must never block the offline game catalog.
       return bundled;
     }
+  }
+
+  Future<GameCatalog> _loadPublishedCatalog(GameCatalog bundled) async {
+    final client = Supabase.instance.client;
+    final worldRows = await client
+        .from('game_worlds')
+        .select('id,slug,title_ar,description_ar,sort_order')
+        .eq('status', 'published')
+        .order('sort_order');
+    if (worldRows.isEmpty) return bundled;
+    final worlds = worldRows.map((row) => Map<String, dynamic>.from(row)).toList();
+    final worldIds = worlds.map((row) => row['id'] as String).toList();
+
+    final modeRows = await client
+        .from('game_modes')
+        .select('id,world_id,mode_key,title_ar,sort_order')
+        .inFilter('world_id', worldIds)
+        .eq('status', 'published')
+        .order('sort_order');
+    if (modeRows.isEmpty) return bundled;
+    final modes = modeRows.map((row) => Map<String, dynamic>.from(row)).toList();
+    final modeIds = modes.map((row) => row['id'] as String).toList();
+
+    const pageSize = 250;
+    final levels = <Map<String, dynamic>>[];
+    for (var offset = 0; offset < 10000; offset += pageSize) {
+      final page = await client
+          .from('game_levels')
+          .select('id,mode_id,level_number,title_ar,difficulty,status,content_version')
+          .inFilter('mode_id', modeIds)
+          .eq('status', 'published')
+          .order('level_number')
+          .range(offset, offset + pageSize - 1);
+      final rows = page.map((row) => Map<String, dynamic>.from(row)).toList();
+      levels.addAll(rows);
+      if (rows.length < pageSize) break;
+    }
+    if (levels.isEmpty) return bundled;
+    final levelIds = levels.map((row) => row['id'] as String).toList();
+
+    final contentByLevel = <String, Map<String, dynamic>>{};
+    for (var offset = 0; offset < levelIds.length; offset += 200) {
+      final batchIds = levelIds.skip(offset).take(200).toList();
+      final contentRows = await client
+          .from('level_content')
+          .select('level_id,content')
+          .inFilter('level_id', batchIds);
+      for (final row in contentRows) {
+        contentByLevel[row['level_id'] as String] =
+            Map<String, dynamic>.from(row['content'] as Map);
+      }
+    }
+    if (contentByLevel.length != levels.length) return bundled;
+
+    final resultWorlds = <GameWorld>[];
+    for (final world in worlds) {
+      final worldModes = modes.where((mode) => mode['world_id'] == world['id']).toList();
+      final worldModeIds = worldModes.map((mode) => mode['id'] as String).toSet();
+      final worldLevels = levels.where((level) => worldModeIds.contains(level['mode_id'])).map((level) {
+        final id = level['id'] as String;
+        return GameLevel(
+          id: id,
+          number: (level['level_number'] as num).toInt(),
+          title: level['title_ar'] as String? ?? 'مرحلة ${level['level_number']}',
+          difficulty: level['difficulty'] as String? ?? 'easy',
+          content: contentByLevel[id]!,
+          contentVersion: (level['content_version'] as num?)?.toInt() ?? 1,
+        );
+      }).toList(growable: false);
+      if (worldLevels.isEmpty || worldModes.isEmpty) continue;
+      resultWorlds.add(GameWorld(
+        id: world['id'] as String,
+        slug: world['slug'] as String,
+        title: world['title_ar'] as String,
+        description: world['description_ar'] as String? ?? '',
+        modeKey: worldModes.first['mode_key'] as String,
+        levels: worldLevels,
+      ));
+    }
+    return resultWorlds.isEmpty ? bundled : GameCatalog(resultWorlds);
   }
 
   Future<void> _refreshStats() async {
