@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
+import '../core/auth_validation.dart';
+import '../core/auth_recovery.dart';
 import '../core/app_config.dart';
 import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/theme.dart';
+import 'settings_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -19,12 +22,17 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   final _displayName = TextEditingController();
   final _playerName = TextEditingController();
   final _store = LocalProgressStore();
   final _api = ApiClient();
+  StreamSubscription<AuthState>? _authSubscription;
   bool _register = false;
   bool _busy = false;
+  bool _passwordObscured = true;
+  bool _verificationPending = false;
+  bool _passwordRecovery = false;
   String _playerKind = 'child';
   String _ageBand = 'early_school';
   List<Map<String, dynamic>> _players = [];
@@ -42,13 +50,28 @@ class _AccountScreenState extends State<AccountScreen> {
         _ => null,
       };
 
-  SupabaseClient? get _supabase => AppConfig.supabaseConfigured
-      ? Supabase.instance.client
-      : null;
+  SupabaseClient? get _supabase {
+    if (!AppConfig.supabaseConfigured) return null;
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _passwordRecovery = AuthRecoveryStatus.pending.value;
+    AuthRecoveryStatus.pending.addListener(_onPasswordRecoveryChanged);
+    final client = _supabase;
+    if (client != null) {
+      _authSubscription = client.auth.onAuthStateChange.listen((state) {
+        if (state.event == AuthChangeEvent.signedIn && mounted) {
+          unawaited(_loadPlayers());
+        }
+      });
+    }
     unawaited(_loadPlayers());
   }
 
@@ -56,10 +79,19 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
+    AuthRecoveryStatus.pending.removeListener(_onPasswordRecoveryChanged);
+    unawaited(_authSubscription?.cancel());
     _displayName.dispose();
     _playerName.dispose();
     _api.close();
     super.dispose();
+  }
+
+  void _onPasswordRecoveryChanged() {
+    if (!mounted || !AuthRecoveryStatus.pending.value) return;
+    setState(() => _passwordRecovery = true);
+    _show('أدخل كلمة مرور جديدة لحسابك.');
   }
 
   Future<void> _loadPlayers() async {
@@ -105,31 +137,152 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _authenticate() async {
     final client = _supabase;
     if (client == null) return;
-    if (_email.text.trim().isEmpty || _password.text.length < 8) {
-      _show('أدخل البريد وكلمة مرور لا تقل عن ٨ أحرف.', isError: true);
+    final emailError = AuthValidation.email(_email.text);
+    final passwordError = AuthValidation.password(_password.text);
+    if (emailError != null || passwordError != null) {
+      _show(emailError ?? passwordError!, isError: true);
       return;
     }
+    if (_register) {
+      final nameError = AuthValidation.displayName(_displayName.text);
+      final confirmError = AuthValidation.confirmPassword(
+        _password.text,
+        _confirmPassword.text,
+      );
+      if (nameError != null || confirmError != null) {
+        _show(nameError ?? confirmError!, isError: true);
+        return;
+      }
+    }
+
     setState(() => _busy = true);
     try {
       if (_register) {
-        await client.auth.signUp(
-          email: _email.text.trim(),
+        final response = await client.auth.signUp(
+          email: _email.text.trim().toLowerCase(),
           password: _password.text,
+          emailRedirectTo: AppConfig.authRedirectUrl,
           data: {'display_name': _displayName.text.trim()},
         );
-        _show('تم إرسال طلب إنشاء الحساب. تحقق من بريدك إذا كان تأكيد البريد مفعّلاً.');
+        if (response.session == null) {
+          if (mounted) setState(() => _verificationPending = true);
+          _show('أرسلنا رابط التحقق إلى بريدك. افتح الرسالة لتفعيل الحساب، ثم سجّل الدخول.');
+        } else {
+          _show('تم إنشاء الحساب وتسجيل الدخول. يمكنك الآن إنشاء ملف اللاعب.');
+        }
       } else {
         await client.auth.signInWithPassword(
-          email: _email.text.trim(),
+          email: _email.text.trim().toLowerCase(),
           password: _password.text,
         );
+        if (mounted) setState(() => _verificationPending = false);
         _show('تم تسجيل الدخول بنجاح.');
-        await _loadPlayers();
       }
     } on AuthException catch (error) {
       _show(error.message, isError: true);
     } catch (error) {
       _show('تعذر إكمال العملية: $error', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _signInWithGoogle() async {
+    final client = _supabase;
+    if (client == null) return;
+    setState(() => _busy = true);
+    try {
+      final launched = await client.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: AppConfig.authRedirectUrl,
+      );
+      if (!launched) {
+        _show('تعذر فتح صفحة تسجيل الدخول باستخدام Google.', isError: true);
+        return;
+      }
+      _show('أكمل تسجيل الدخول في صفحة Google، وسيعود التطبيق تلقائياً بعد الموافقة.');
+    } on AuthException catch (error) {
+      _show(error.message, isError: true);
+    } catch (_) {
+      _show('تعذر بدء تسجيل الدخول باستخدام Google. تحقق من إعداد المزود والاتصال.', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _sendPasswordReset() async {
+    final client = _supabase;
+    if (client == null) return;
+    final emailError = AuthValidation.email(_email.text);
+    if (emailError != null) {
+      _show(emailError, isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await client.auth.resetPasswordForEmail(
+        _email.text.trim().toLowerCase(),
+        redirectTo: AppConfig.authRedirectUrl,
+      );
+      _show('إذا كان البريد مسجلاً، فستصلك رسالة لاستعادة كلمة المرور. تحقق من صندوق الوارد والرسائل غير المرغوبة.');
+    } on AuthException catch (error) {
+      _show(error.message, isError: true);
+    } catch (_) {
+      _show('تعذر إرسال رابط الاستعادة. تحقق من الاتصال وحاول مجدداً.', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resendVerification() async {
+    final client = _supabase;
+    if (client == null) return;
+    final emailError = AuthValidation.email(_email.text);
+    if (emailError != null) {
+      _show(emailError, isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await client.auth.resend(
+        type: OtpType.signup,
+        email: _email.text.trim().toLowerCase(),
+        emailRedirectTo: AppConfig.authRedirectUrl,
+      );
+      _show('تم طلب إرسال رسالة تحقق جديدة.');
+    } on AuthException catch (error) {
+      _show(error.message, isError: true);
+    } catch (_) {
+      _show('تعذر إعادة إرسال رسالة التحقق. حاول لاحقاً.', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _saveRecoveredPassword() async {
+    final client = _supabase;
+    if (client == null) return;
+    final passwordError = AuthValidation.password(_password.text);
+    final confirmError = AuthValidation.confirmPassword(
+      _password.text,
+      _confirmPassword.text,
+    );
+    if (passwordError != null || confirmError != null) {
+      _show(passwordError ?? confirmError!, isError: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await client.auth.updateUser(UserAttributes(password: _password.text));
+      _password.clear();
+      _confirmPassword.clear();
+      AuthRecoveryStatus.clear();
+      if (mounted) setState(() => _passwordRecovery = false);
+      _show('تم تحديث كلمة المرور بنجاح.');
+    } on AuthException catch (error) {
+      _show(error.message, isError: true);
+    } catch (_) {
+      _show('تعذر تحديث كلمة المرور. افتح رابط استعادة صالحاً وحاول مجدداً.', isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -344,7 +497,18 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _supabase;
     final user = client?.auth.currentUser;
     return Scaffold(
-      appBar: AppBar(title: const Text('الحساب وملفات اللاعبين')),
+      appBar: AppBar(
+        title: const Text('الحساب وملفات اللاعبين'),
+        actions: [
+          IconButton(
+            tooltip: 'الإعدادات',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            ),
+            icon: const Icon(Icons.settings_rounded),
+          ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -356,23 +520,174 @@ class _AccountScreenState extends State<AccountScreen> {
           if (!AppConfig.supabaseConfigured)
             const _Notice(
               title: 'وضع الضيف متاح',
-              body: 'لم تُضبط إعدادات Supabase بعد. اللعبة تعمل دون حساب، لكن تسجيل ولي الأمر ومزامنة السحابة غير متاحين حتى إعداد SUPABASE_URL وSUPABASE_PUBLISHABLE_KEY.',
+              body: 'اللعب دون حساب متاح. لتسجيل ولي الأمر وربط التقدم، أعد إعداد SUPABASE_URL وSUPABASE_PUBLISHABLE_KEY في Codemagic.',
             )
-          else if (user == null) ...[
-            Text(_register ? 'إنشاء حساب ولي الأمر' : 'تسجيل دخول ولي الأمر', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
-            const SizedBox(height: 8),
-            const Text('حساب ولي الأمر يدير ملفات اللاعبين ويحفظ تقدمهم بين الأجهزة.', style: TextStyle(color: AbqariColors.muted, height: 1.5)),
-            const SizedBox(height: 20),
-            if (_register) ...[
-              TextField(controller: _displayName, decoration: const InputDecoration(labelText: 'اسم ولي الأمر', border: OutlineInputBorder())),
-              const SizedBox(height: 12),
-            ],
-            TextField(controller: _email, keyboardType: TextInputType.emailAddress, decoration: const InputDecoration(labelText: 'البريد الإلكتروني', border: OutlineInputBorder())),
-            const SizedBox(height: 12),
-            TextField(controller: _password, obscureText: true, decoration: const InputDecoration(labelText: 'كلمة المرور (٨ أحرف على الأقل)', border: OutlineInputBorder())),
+          else if (client == null)
+            const _Notice(
+              title: 'الخدمة السحابية غير متاحة مؤقتاً',
+              body: 'يمكنك متابعة اللعب كضيف. تعذر تهيئة اتصال الحساب الآن؛ تحقق من الإنترنت وإعدادات Supabase ثم أعد فتح التطبيق.',
+            )
+          else if (_passwordRecovery) ...[
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [AbqariColors.navy, AbqariColors.purple]),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.lock_reset_rounded, color: AbqariColors.gold, size: 38),
+                SizedBox(height: 10),
+                Text('تعيين كلمة مرور جديدة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
+                SizedBox(height: 5),
+                Text('اختر كلمة مرور جديدة لحماية حساب ولي الأمر.', style: TextStyle(color: Colors.white70, height: 1.5)),
+              ]),
+            ),
             const SizedBox(height: 16),
-            FilledButton(onPressed: _busy ? null : _authenticate, child: Text(_busy ? 'جارٍ التنفيذ…' : (_register ? 'إنشاء الحساب' : 'تسجيل الدخول'))),
-            TextButton(onPressed: _busy ? null : () => setState(() => _register = !_register), child: Text(_register ? 'لدي حساب بالفعل' : 'إنشاء حساب جديد')),
+            TextField(
+              controller: _password,
+              obscureText: _passwordObscured,
+              decoration: InputDecoration(
+                labelText: 'كلمة المرور الجديدة',
+                prefixIcon: const Icon(Icons.lock_outline_rounded),
+                suffixIcon: IconButton(
+                  onPressed: () => setState(() => _passwordObscured = !_passwordObscured),
+                  icon: Icon(_passwordObscured ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _confirmPassword,
+              obscureText: true,
+              decoration: const InputDecoration(labelText: 'تأكيد كلمة المرور', prefixIcon: Icon(Icons.lock_reset_rounded)),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: _busy ? null : _saveRecoveredPassword,
+              icon: const Icon(Icons.check_circle_outline_rounded),
+              label: Text(_busy ? 'جارٍ الحفظ…' : 'حفظ كلمة المرور الجديدة'),
+            ),
+          ] else if (user == null) ...[
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [AbqariColors.navy, AbqariColors.purple]),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.verified_user_rounded, color: AbqariColors.gold, size: 38),
+                const SizedBox(height: 10),
+                Text(_register ? 'أنشئ حساب ولي الأمر' : 'مرحباً بعودتك', style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                const Text('احفظ تقدم العائلة وانتقل بين أجهزتك بأمان.', style: TextStyle(color: Colors.white70, height: 1.5)),
+              ]),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    if (_register) ...[
+                      TextField(
+                        controller: _displayName,
+                        textInputAction: TextInputAction.next,
+                        decoration: const InputDecoration(labelText: 'اسم ولي الأمر', prefixIcon: Icon(Icons.person_outline_rounded)),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    TextField(
+                      controller: _email,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined)),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _password,
+                      obscureText: _passwordObscured,
+                      autofillHints: _register ? const [AutofillHints.newPassword] : const [AutofillHints.password],
+                      textInputAction: _register ? TextInputAction.next : TextInputAction.done,
+                      onSubmitted: (_) { if (!_register && !_busy) unawaited(_authenticate()); },
+                      decoration: InputDecoration(
+                        labelText: 'كلمة المرور (8 أحرف على الأقل)',
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
+                        suffixIcon: IconButton(
+                          tooltip: _passwordObscured ? 'إظهار كلمة المرور' : 'إخفاء كلمة المرور',
+                          onPressed: () => setState(() => _passwordObscured = !_passwordObscured),
+                          icon: Icon(_passwordObscured ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                        ),
+                      ),
+                    ),
+                    if (_register) ...[
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _confirmPassword,
+                        obscureText: true,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(labelText: 'تأكيد كلمة المرور', prefixIcon: Icon(Icons.lock_reset_rounded)),
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: _busy ? null : _authenticate,
+                        icon: Icon(_register ? Icons.person_add_alt_1_rounded : Icons.login_rounded),
+                        label: Text(_busy ? 'جارٍ التنفيذ…' : (_register ? 'إنشاء حساب ولي الأمر' : 'تسجيل الدخول')),
+                      ),
+                    ),
+                    if (!_register) ...[
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _signInWithGoogle,
+                          icon: const Icon(Icons.account_circle_outlined),
+                          label: const Text('المتابعة باستخدام Google'),
+                        ),
+                      ),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton.icon(
+                          onPressed: _busy ? null : _sendPasswordReset,
+                          icon: const Icon(Icons.lock_reset_rounded, size: 18),
+                          label: const Text('نسيت كلمة المرور؟'),
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: _busy ? null : _resendVerification,
+                        icon: const Icon(Icons.mark_email_unread_outlined, size: 18),
+                        label: const Text('إعادة إرسال رسالة التحقق'),
+                      ),
+                    ],
+                    if (_verificationPending) ...[
+                      const Divider(height: 20),
+                      TextButton.icon(
+                        onPressed: _busy ? null : _resendVerification,
+                        icon: const Icon(Icons.mark_email_unread_outlined),
+                        label: const Text('إعادة إرسال رسالة التحقق'),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            Center(
+              child: TextButton(
+                onPressed: _busy ? null : () => setState(() {
+                  _register = !_register;
+                  _verificationPending = false;
+                  _message = null;
+                  _password.clear();
+                  _confirmPassword.clear();
+                }),
+                child: Text(_register ? 'لدي حساب بالفعل — تسجيل الدخول' : 'ليس لديك حساب؟ إنشاء حساب جديد'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text('يمكنك متابعة اللعب كضيف دون تسجيل. ربط الحساب اختياري لحفظ التقدم بين الأجهزة.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.6)),
           ] else ...[
             _Notice(title: 'مرحباً بك', body: user.email ?? 'حساب ولي الأمر مسجل الدخول.'),
             const SizedBox(height: 18),

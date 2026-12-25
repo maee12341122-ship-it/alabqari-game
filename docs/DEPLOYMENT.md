@@ -43,7 +43,12 @@
 3. تحقق من وجود 10 عوالم و1,000 مرحلة و15 إنجازاً، مع بيانات المحتوى والتلميحات، ثم اختبر RLS بجلسات مختلفة.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. اضبط تأكيد البريد وروابط إعادة التعيين وسياسة كلمات المرور.
-6. لا تعطل RLS ولا تمنح العميل `service_role`.
+6. أضف روابط إعادة التوجيه المسموحة في Supabase Auth > URL Configuration:
+   - Android: `com.alabqari.alabqari://login-callback/`
+   - Web: أصل النطاق المنشور الفعلي، مثل `https://YOUR_WEB_DOMAIN` (لا تستخدم المثال حرفياً).
+   - أضف نطاق المعاينة المؤقت فقط عند الحاجة للاختبار، ثم أزله قبل الإنتاج.
+7. اختبر إنشاء الحساب، وصول رسالة التحقق، إعادة إرسال الرسالة، تسجيل الدخول، طلب استعادة كلمة المرور، وفتح رابط الاستعادة ثم حفظ كلمة المرور الجديدة على Android وWeb.
+8. لا تعطل RLS ولا تمنح العميل `service_role`.
 
 متغيرات العميل في Codemagic:
 
@@ -61,12 +66,12 @@
 
 انشر مجلد `backend` باستخدام Node.js 22 أو Dockerfile المرفق على خدمة تدعم HTTPS. أضف متغيرات الخادم في لوحة الاستضافة، ولا ترفع ملف `.env`. عيّن `CORS_ORIGINS` إلى نطاق اللعبة ولوحة الإدارة الفعليين، ثم اختبر `/api/v1/health`، تسجيل الدخول، إنشاء ملف لاعب، بدء مرحلة، إرسال إجابة صحيحة وخاطئة، وربط تقدم الضيف.
 
-بعد النشر، أنشئ في Codemagic مجموعة متغيرات باسم `ALABQARI_SUPABASE`، وأضف إليها: `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`API_BASE_URL` و`VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`. علّم القيم السرية Secret، ثم أضف المجموعة إلى قسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
+استخدم مجموعة Codemagic الحالية `ALABQARI_SUPABASE_PROD` (وأنشئها فقط إذا لم تكن موجودة)، وأضف إليها: `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`API_BASE_URL` و`VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`. علّم القيم السرية Secret، ثم أضف المجموعة إلى قسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
 
 ```yaml
 environment:
   groups:
-    - ALABQARI_SUPABASE
+    - ALABQARI_SUPABASE_PROD
   flutter: 3.50.4
   node: 22
   java: 17
@@ -135,3 +140,12 @@ node scripts/validate_release.mjs
 ## آخر ترحيلات المحتوى والبطولات
 
 إذا كانت قاعدة البيانات مطبقة حتى `0022_vocabulary_world_levels.sql`، نفّذ `0023_complete_1000_level_catalog.sql` ثم `0024_multi_round_tournaments.sql` ثم `0025_admin_player_controls.sql`. الأول يضيف 490 مستوى لإكمال 10 عوالم × 100 مرحلة ويرفع حد مزامنة الضيف إلى 1,000 سجل؛ الثاني ينشئ البطولات والجولات؛ والثالث يضيف إجراء تعطيل/إعادة تفعيل ملف اللاعب مع صلاحية مالك/مدير وسبب وسجل تدقيق. للمشروع الجديد نفّذ جميع migrations من 0001 إلى 0025 بالترتيب. لا تعِد تطبيق ترحيل سبق نجاحه.
+
+
+## إعداد Google Sign-In
+
+فعّل Google ضمن Supabase Authentication → Providers. أنشئ Web OAuth Client ID وAndroid OAuth Client ID في Google Cloud، وسجّل callback الخاص بمشروع Supabase في Google Console. أضف `com.alabqari.alabqari://login-callback/` وأصل Web المنشور إلى Supabase Auth Redirect URLs. زر التطبيق يستخدم Supabase `signInWithOAuth(OAuthProvider.google)` ويفتح المتصفح؛ اكتمال الدخول يُلتقط من `onAuthStateChange`. اختبر على Android وWeb في مشروع Staging بعد إدخال بيانات المزود، ولا تضع Client Secret في التطبيق أو GitHub.
+
+## تجربة الحساب والمصادقة في التطبيق
+
+يوفر التطبيق تنقلاً سفلياً ثابتاً للرئيسية والمنافسة والإنجازات والملف الشخصي. من صفحة الحساب يمكن فتح الإعدادات. يدعم نموذج ولي الأمر التحقق من البريد، وإعادة إرسال التفعيل، وطلب رابط استعادة كلمة المرور؛ يستقبل التطبيق حدث `passwordRecovery` عالمياً وينقلك إلى شاشة تعيين كلمة مرور جديدة. يحتاج Android إلى تسجيل scheme في Manifest وإضافة URI أعلاه إلى Supabase Redirect URLs. لا يُعد هذا اختباراً لخدمة البريد؛ اختبر رسائل SMTP/Email provider وروابط Redirect على مشروع Staging قبل الإنتاج.

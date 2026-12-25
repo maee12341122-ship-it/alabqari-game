@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
+import '../core/app_settings.dart';
 import '../core/app_config.dart';
 import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
@@ -251,6 +252,7 @@ class _GameScreenState extends State<GameScreen> {
       }
     }
     if (!mounted) return;
+    await AppFeedback.success();
     await showDialog<void>(
       context: context,
       barrierDismissible: false,
@@ -300,13 +302,14 @@ class _GameScreenState extends State<GameScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
           children: [
-            SizedBox(
-              height: 94,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(20),
-                child: GameWidget(game: AbqariAmbientGame(seed: widget.level.number)),
+            if (!AppSettingsController.instance.reduceMotion)
+              SizedBox(
+                height: 94,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: GameWidget(game: AbqariAmbientGame(seed: widget.level.number)),
+                ),
               ),
-            ),
             const SizedBox(height: 16),
             Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),

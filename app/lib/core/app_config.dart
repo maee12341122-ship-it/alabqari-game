@@ -6,6 +6,14 @@ class AppConfig {
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
+  /// Web redirects return to the current origin; Android uses the registered
+  /// application deep link configured in AndroidManifest.xml and Supabase Auth.
+  static String get authRedirectUrl {
+    final base = Uri.base;
+    if (base.scheme == 'https' || base.scheme == 'http') return base.origin;
+    return 'com.alabqari.alabqari://login-callback/';
+  }
+
   static bool get supabaseConfigured {
     final uri = Uri.tryParse(supabaseUrl);
     return uri != null &&

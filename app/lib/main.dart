@@ -5,20 +5,35 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_config.dart';
+import 'core/auth_recovery.dart';
+import 'core/app_settings.dart';
 import 'core/theme.dart';
-import 'features/home_screen.dart';
+import 'features/main_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppSettingsController.instance
+      .load()
+      .timeout(const Duration(seconds: 3), onTimeout: () {});
   if (AppConfig.supabaseConfigured) {
+    final initialization = Supabase.initialize(
+      url: AppConfig.supabaseUrl,
+      publishableKey: AppConfig.supabasePublishableKey,
+    );
     try {
-      // Startup must not depend on network or remote storage availability.
-      await Supabase.initialize(
-        url: AppConfig.supabaseUrl,
-        publishableKey: AppConfig.supabasePublishableKey,
-      ).timeout(const Duration(seconds: 8));
+      // Startup is bounded: local play must remain available during outages.
+      await initialization.timeout(const Duration(seconds: 8));
+      AuthRecoveryStatus.attach(Supabase.instance.client);
     } on TimeoutException {
       debugPrint('Supabase initialization timed out; starting in offline mode.');
+      // If initialization finishes later, attach recovery handling without
+      // blocking the offline-first application startup.
+      unawaited(initialization.then<void>(
+        (_) => AuthRecoveryStatus.attach(Supabase.instance.client),
+        onError: (Object error, StackTrace stackTrace) {
+          debugPrint('Delayed Supabase initialization failed: $error');
+        },
+      ));
     } catch (error) {
       debugPrint('Supabase initialization failed; starting in offline mode: $error');
     }
@@ -30,13 +45,28 @@ class AbqariApp extends StatelessWidget {
   const AbqariApp({super.key});
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) {
+    final settings = AppSettingsController.instance;
+    return AnimatedBuilder(
+      animation: settings,
+      builder: (context, _) => MaterialApp(
         title: 'العبقري | AL ABQARI',
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
-        theme: buildAbqariTheme(),
-        home: const HomeScreen(),
-      );
+        theme: buildAbqariTheme(highContrast: settings.highContrast),
+        darkTheme: buildAbqariDarkTheme(highContrast: settings.highContrast),
+        themeMode: settings.themeMode,
+        builder: (context, child) {
+          final media = MediaQuery.of(context);
+          return MediaQuery(
+            data: media.copyWith(textScaler: TextScaler.linear(settings.textScale)),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+        home: const MainShell(),
+      ),
+    );
+  }
 }

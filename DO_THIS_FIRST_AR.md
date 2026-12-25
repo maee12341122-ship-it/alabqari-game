@@ -23,6 +23,8 @@
 
 ## 3) Codemagic
 
+استخدم مجموعة البيئة الموجودة باسم `ALABQARI_SUPABASE_PROD`؛ ملف `codemagic.yaml` وفاحص الإصدار متوافقان معها. لا تنشئ مجموعة باسم مختلف. يجب أن تحتوي على `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY`. أضف `API_BASE_URL` بعد نشر Backend لتفعيل التحقق السحابي والمزامنة، ويمكن إضافة `VITE_API_BASE_URL` أو استخدام القيمة نفسها للوحة الإدارة.
+
 1. افتح Codemagic واختر المستودع وملف `codemagic.yaml`.
 2. شغّل Workflow `alabqari-complete-build`.
 3. راجع نتائج: validator، Backend checks/tests، Admin build، Flutter analyze/tests، Android APK، Flutter Web. سيُبنى AAB فقط عند وجود Keystore دائم.
@@ -49,3 +51,11 @@
 - Google Play Billing والاشتراكات والإعلانات الإنتاجية: **تبقى مغلقة** حتى إضافة حسابات المزود والتحقق الخادمي واختبارات Sandbox/SSV والامتثال.
 
 راجع `RELEASE_STATUS.md` و`docs/FINAL_COMPLETION_PLAN_AR.md` قبل النشر العام.
+
+## 7) تحسينات الواجهات والمصادقة في دفعة UX/Auth
+
+- يتضمن التطبيق شريط تنقل سفلياً لأقسام الرئيسية والمنافسة والإنجازات والملف الشخصي، وشاشة إعدادات محلية للمظهر وحجم النص والتباين والصوت والاهتزاز وتقليل الحركة.
+- تسجيل ولي الأمر يدعم البريد وكلمة المرور وتأكيد كلمة المرور والتحقق وإعادة إرسال التفعيل واستعادة كلمة المرور. أضيف زر Google OAuth، لكنه يحتاج تفعيل Google Provider وإعداد Web/Android OAuth Client IDs في Google Cloud وSupabase قبل استخدامه.
+- أضف إلى Supabase Auth Redirect URLs: `com.alabqari.alabqari://login-callback/` لنظام Android وأصل Web المنشور الفعلي.
+- بعد رفع الملفات، اختبر البريد وروابط الاستعادة وGoogle OAuth على Staging؛ لا تعتبرها خدمات مهيأة بمجرد وجود الزر.
+- OTP، حذف الحساب، تصدير البيانات، FCM، والدفع والإعلانات الإنتاجية ليست ضمن هذه الدفعة وتحتاج تكاملاً واختبارات منفصلة.

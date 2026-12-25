@@ -387,7 +387,7 @@ assert(androidGradle.includes('targetSdk = flutter.targetSdkVersion'), 'Android 
 assert(androidManifest.includes('android.permission.INTERNET') && androidManifest.includes('android:exported="true"'), 'Android manifest must declare Internet and exported launcher activity');
 assert(bootstrapScript.includes('EXPECTED_FLUTTER_VERSION="3.50.4"') && bootstrapScript.includes('gradle-wrapper.jar') && bootstrapScript.includes('flutter.sdk=%s'), 'Android bootstrap must pin Flutter, generate wrapper binaries, and write local.properties');
 assert(codemagic.includes('flutter: 3.50.4') && codemagic.includes('node: 22') && codemagic.includes('java: 17'), 'Codemagic toolchain must be pinned to Flutter 3.50.4 / Node 22 / Java 17');
-assert(codemagic.includes('        - ALABQARI_SUPABASE\n'), 'Codemagic must use the ALABQARI_SUPABASE environment group');
+assert(codemagic.includes('        - ALABQARI_SUPABASE_PROD\n'), 'Codemagic must use the ALABQARI_SUPABASE_PROD environment group');
 assert(codemagic.includes("value_end = source.index('\"', value_start)"), 'Codemagic AdMob manifest updater contains invalid Python quoting');
 assert(codemagic.includes('ADMOB_REWARDED_AD_UNIT_ID') && codemagic.includes('ENABLE_ADS=${ENABLE_ADS:-false}'), 'Codemagic must keep ads opt-in and pass AdMob unit IDs');
 assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --fatal-infos') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web');
