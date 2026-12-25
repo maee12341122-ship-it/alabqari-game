@@ -1,0 +1,559 @@
+import 'dart:convert';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/app_config.dart';
+import '../core/engagement_api.dart';
+import '../core/local_progress_store.dart';
+import '../core/models.dart';
+import '../core/theme.dart';
+import 'levels_screen.dart';
+
+class EngagementHubScreen extends StatefulWidget {
+  const EngagementHubScreen({super.key});
+
+  @override
+  State<EngagementHubScreen> createState() => _EngagementHubScreenState();
+}
+
+class _EngagementHubScreenState extends State<EngagementHubScreen>
+    with SingleTickerProviderStateMixin {
+  final _store = LocalProgressStore();
+  final _api = EngagementApi();
+  late final TabController _tabs = TabController(length: 5, vsync: this);
+  Map<String, dynamic>? _snapshot;
+  String? _error;
+  bool _loading = true;
+  String? _playerId;
+  String? _token;
+  List<GameLevel> _catalogLevels = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured) {
+        throw Exception('اربط حساب اللاعب واضبط API_BASE_URL لعرض المنافسة السحابية.');
+      }
+      _token = Supabase.instance.client.auth.currentSession?.accessToken;
+      _playerId = await _store.activePlayerId();
+      if (_token == null || _playerId == null) {
+        throw Exception('سجّل الدخول واختر ملف لاعب من صفحة الحساب أولاً.');
+      }
+      final rawCatalog = await rootBundle.loadString('assets/content/levels.json');
+      final catalog = GameCatalog.fromJson(
+        Map<String, dynamic>.from(jsonDecode(rawCatalog) as Map),
+      );
+      _catalogLevels = catalog.worlds.expand((world) => world.levels).toList(growable: false);
+      final data = await _api.snapshot(playerId: _playerId!, accessToken: _token!);
+      final remoteLevels = data['publishedLevels'];
+      if (remoteLevels is List && remoteLevels.isNotEmpty) {
+        _catalogLevels = remoteLevels.map((raw) {
+          final row = Map<String, dynamic>.from(raw as Map);
+          return GameLevel(
+            id: row['id'] as String,
+            number: (row['number'] as num).toInt(),
+            title: row['title']?.toString() ?? 'مرحلة',
+            difficulty: row['difficulty']?.toString() ?? 'medium',
+            content: Map<String, dynamic>.from(row['content'] as Map? ?? {}),
+            contentVersion: (row['contentVersion'] as num?)?.toInt() ?? 1,
+          );
+        }).toList(growable: false);
+      }
+      final friends = await _api.friendChallenges(playerId: _playerId!, accessToken: _token!);
+      data['friendChallenges'] = friends['challenges'] ?? [];
+      if (mounted) setState(() { _snapshot = data; _loading = false; });
+    } catch (error) {
+      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  Future<void> _claimTask(Map<String, dynamic> task) async {
+    final progressId = task['progressId']?.toString();
+    if (progressId == null || _playerId == null || _token == null) return;
+    try {
+      final response = await _api.claimTask(playerId: _playerId!, progressId: progressId, accessToken: _token!);
+      final wallet = await _store.wallet();
+      await _store.setCloudWallet(
+        coins: (response['coins_balance'] as num?)?.toInt() ?? wallet['coins'] ?? 0,
+        xp: (response['xp_balance'] as num?)?.toInt() ?? wallet['xp'] ?? 0,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم استلام مكافأة المهمة.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تعذر استلام المكافأة. حاول مجدداً.')));
+    }
+  }
+
+  Future<void> _buy(Map<String, dynamic> product) async {
+    final id = product['id']?.toString();
+    if (id == null || _playerId == null || _token == null) return;
+    final grants = Map<String, dynamic>.from(product['grants'] as Map? ?? {});
+    final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
+    final accepted = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(product['title_ar']?.toString() ?? 'شراء عنصر'),
+        content: Text('سيتم خصم $cost عملة من رصيدك. هل تريد المتابعة؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('شراء')),
+        ],
+      ),
+    );
+    if (accepted != true) return;
+    try {
+      final response = await _api.purchaseCosmetic(playerId: _playerId!, productId: id, accessToken: _token!);
+      final wallet = await _store.wallet();
+      await _store.setCloudWallet(
+        coins: (response['coins_balance'] as num?)?.toInt() ?? wallet['coins'] ?? 0,
+        xp: wallet['xp'] ?? 0,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم شراء العنصر بنجاح.')));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.toString().contains('insufficient_coins') ? 'رصيد العملات غير كافٍ.' : 'تعذر إتمام الشراء.')));
+    }
+  }
+
+  Future<void> _equip(Map<String, dynamic> product) async {
+    final id = product['id']?.toString();
+    if (id == null || _playerId == null || _token == null) return;
+    try {
+      await _api.equipCosmetic(
+        playerId: _playerId!,
+        productId: id,
+        accessToken: _token!,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم تفعيل المظهر على ملف اللاعب.')),
+      );
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تفعيل المظهر. تأكد أنك تملكه.')),
+      );
+    }
+  }
+
+  GameLevel? _dailyLevel() {
+    final raw = _snapshot?['challenge'];
+    if (raw is! Map) return null;
+    final level = raw['level'];
+    if (level is! Map) return null;
+    return GameLevel(
+      id: level['id'] as String,
+      number: (level['number'] as num).toInt(),
+      title: level['title'] as String? ?? 'تحدي اليوم',
+      difficulty: level['difficulty'] as String? ?? 'medium',
+      content: Map<String, dynamic>.from(level['content'] as Map),
+      contentVersion: (level['contentVersion'] as num?)?.toInt() ?? 1,
+    );
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    _api.close();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('مركز التحديات'),
+      bottom: TabBar(
+        controller: _tabs,
+        isScrollable: true,
+        tabs: const [
+          Tab(text: 'اليومي'),
+          Tab(text: 'المهام'),
+          Tab(text: 'المتصدرون'),
+          Tab(text: 'المتجر'),
+          Tab(text: 'الأصدقاء'),
+        ],
+      ),
+      actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
+    ),
+    body: _loading
+      ? const Center(child: CircularProgressIndicator())
+      : _error != null
+        ? Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off_rounded, size: 42, color: AbqariColors.muted),
+              const SizedBox(height: 12),
+              Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted)),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: _load, child: const Text('إعادة المحاولة')),
+            ]),
+          ))
+        : TabBarView(
+            controller: _tabs,
+            children: [
+              _dailyTab(),
+              _tasksTab(),
+              _leaderboardTab(),
+              _storeTab(),
+              _friendsTab(),
+            ],
+          ),
+  );
+
+  Widget _dailyTab() {
+    final challenge = _snapshot?['challenge'];
+    final level = _dailyLevel();
+    if (challenge is! Map || level == null) {
+      return const Center(child: Text('لا يوجد تحدٍ منشور لهذا اليوم.'));
+    }
+    return ListView(padding: const EdgeInsets.all(18), children: [
+      Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [AbqariColors.navy, AbqariColors.purple]),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('تحدي العبقري اليومي', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+          SizedBox(height: 8),
+          Text('نفس اللغز لجميع اللاعبين. أكمله لتحصل على المكافأة وتدخل نتيجتك في المنافسة.', style: TextStyle(color: Colors.white70, height: 1.5)),
+        ]),
+      ),
+      const SizedBox(height: 16),
+      Card(child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(level.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+          const SizedBox(height: 6),
+          Text('مكافأة الإكمال: ${(challenge['reward_coins'] as num?)?.toInt() ?? 25} عملة', style: const TextStyle(color: AbqariColors.muted)),
+          const SizedBox(height: 14),
+          if (challenge['completed'] == true) ...[
+            const SizedBox(height: 8),
+            const Row(children: [
+              Icon(Icons.check_circle_rounded, color: AbqariColors.green),
+              SizedBox(width: 8),
+              Expanded(child: Text('أكملت تحدي اليوم واستلمت مكافأتك.', style: TextStyle(color: AbqariColors.green, fontWeight: FontWeight.w800))),
+            ]),
+            if (challenge['score'] != null)
+              Text('نتيجتك: ${challenge['score']} نقطة', style: const TextStyle(color: AbqariColors.muted)),
+          ] else
+            FilledButton.icon(
+              onPressed: () async {
+                await Navigator.of(context).push(MaterialPageRoute(
+                  builder: (_) => GameScreen(
+                    level: level,
+                    dailyChallengeId: challenge['id']?.toString(),
+                  ),
+                ));
+                await _load();
+              },
+              icon: const Icon(Icons.bolt_rounded),
+              label: const Text('ابدأ تحدي اليوم'),
+            ),
+        ]),
+      )),
+    ]);
+  }
+
+  Widget _tasksTab() {
+    final tasks = List<Map<String, dynamic>>.from(
+      (_snapshot?['tasks'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    if (tasks.isEmpty) return const Center(child: Text('لا توجد مهام منشورة حالياً.'));
+    return ListView(padding: const EdgeInsets.all(16), children: tasks.map((task) {
+      final progress = (task['progressCount'] as num?)?.toInt() ?? 0;
+      final target = (task['target_count'] as num?)?.toInt() ?? 1;
+      final completed = task['completed'] == true;
+      final claimed = task['claimed'] == true;
+      final ratio = (progress / target).clamp(0.0, 1.0);
+      return Card(
+        margin: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Expanded(child: Text(task['title_ar']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy))),
+              Text(task['period'] == 'daily' ? 'يومية' : 'أسبوعية', style: const TextStyle(color: AbqariColors.purple, fontSize: 12, fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 5),
+            Text(task['description_ar']?.toString() ?? '', style: const TextStyle(color: AbqariColors.muted)),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(value: ratio, minHeight: 8, borderRadius: BorderRadius.circular(8)),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: Text('$progress / $target  ·  +${task['reward_coins']} عملة  ·  +${task['reward_xp']} XP', style: const TextStyle(fontSize: 11, color: AbqariColors.muted))),
+              if (completed && !claimed)
+                FilledButton.tonal(onPressed: () => _claimTask(task), child: const Text('استلام')),
+              if (claimed) const Icon(Icons.check_circle, color: AbqariColors.green),
+            ]),
+          ]),
+        ),
+      );
+    }).toList());
+  }
+
+  Widget _leaderboardTab() {
+    final rows = List<Map<String, dynamic>>.from(
+      (_snapshot?['leaderboard'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    final season = _snapshot?['season'];
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Card(child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(season is Map ? season['title_ar']?.toString() ?? 'الموسم الحالي' : 'الموسم الحالي', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+          Text('ترتيبك: ${_snapshot?['playerRank'] ?? 'لم تدخل القائمة بعد'}', style: const TextStyle(color: AbqariColors.muted)),
+        ]),
+      )),
+      const SizedBox(height: 10),
+      if (rows.isEmpty) const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('ابدأ اللعب لتدخل لوحة المتصدرين.'))),
+      ...rows.map((row) => Card(
+        color: row['isCurrentPlayer'] == true ? const Color(0xFFECE6FF) : Colors.white,
+        child: ListTile(
+          leading: CircleAvatar(
+            backgroundColor: row['rank'] == 1 ? AbqariColors.gold : const Color(0xFFE9ECF3),
+            child: Text('${row['rank']}', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+          ),
+          title: Text(row['displayName']?.toString() ?? 'لاعب', style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('${row['completedLevels']} مرحلة مكتملة'),
+          trailing: Text('${row['score']} نقطة', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.purple)),
+        ),
+      )),
+    ]);
+  }
+
+  Future<void> _createFriendChallenge() async {
+    if (_playerId == null || _token == null || _catalogLevels.isEmpty) return;
+    String selectedLevel = _catalogLevels.first.id;
+    final levelId = await showDialog<String>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('إنشاء تحدي لصديق'),
+          content: DropdownButtonFormField<String>(
+            initialValue: selectedLevel,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'اختر اللغز'),
+            items: _catalogLevels.map((level) => DropdownMenuItem(
+              value: level.id,
+              child: Text('${level.title} · ${level.difficulty}', overflow: TextOverflow.ellipsis),
+            )).toList(),
+            onChanged: (value) {
+              if (value != null) setDialogState(() => selectedLevel = value);
+            },
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(context, selectedLevel), child: const Text('إنشاء رمز')),
+          ],
+        ),
+      ),
+    );
+    if (levelId == null) return;
+    try {
+      final response = await _api.createFriendChallenge(
+        playerId: _playerId!, levelId: levelId, accessToken: _token!,
+      );
+      final challenge = Map<String, dynamic>.from(response['challenge'] as Map);
+      final code = challenge['invite_code']?.toString() ?? '';
+      if (code.isNotEmpty) await Clipboard.setData(ClipboardData(text: code));
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('تم إنشاء التحدي'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('أرسل هذا الرمز إلى صديقك. صلاحية الرمز 48 ساعة.'),
+            const SizedBox(height: 14),
+            SelectableText(code, style: const TextStyle(fontSize: 26, letterSpacing: 3, fontWeight: FontWeight.w900, color: AbqariColors.purple)),
+            const SizedBox(height: 6),
+            const Text('تم نسخ الرمز إلى الحافظة.', style: TextStyle(color: AbqariColors.muted, fontSize: 12)),
+          ]),
+          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('حسناً'))],
+        ),
+      );
+      await _load();
+    } catch (error) {
+      if (!mounted) return;
+      final socialDisabled = error.toString().contains('social_features_disabled_by_parent');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(socialDisabled
+          ? 'تحديات الأصدقاء معطلة في إعدادات ولي الأمر لهذا الملف.'
+          : 'تعذر إنشاء التحدي. تحقق من اتصالك ثم حاول مجدداً.'),
+      ));
+    }
+  }
+
+  Future<void> _joinFriendChallenge() async {
+    if (_playerId == null || _token == null) return;
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('الانضمام إلى تحدي'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 12,
+          decoration: const InputDecoration(labelText: 'رمز التحدي', hintText: 'مثال: 9F21A7BC'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim().toUpperCase()), child: const Text('انضمام')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || code.isEmpty) return;
+    try {
+      await _api.joinFriendChallenge(
+        playerId: _playerId!, inviteCode: code, accessToken: _token!,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('انضممت إلى التحدي. يمكنك اللعب الآن.')));
+    } catch (error) {
+      if (!mounted) return;
+      final socialDisabled = error.toString().contains('social_features_disabled_by_parent');
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(socialDisabled
+          ? 'تحديات الأصدقاء معطلة في إعدادات ولي الأمر لهذا الملف.'
+          : 'الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'),
+      ));
+    }
+  }
+
+  Widget _friendsTab() {
+    final rows = List<Map<String, dynamic>>.from(
+      (_snapshot?['friendChallenges'] as List? ?? [])
+        .map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const Card(child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text(
+              'تحدَّ صديقاً برمز خاص. يحل كل لاعب اللغز نفسه، وتُقارن أفضل نتيجة موثقة من الخادم. أسماء اللاعبين لا تظهر علناً.',
+              style: TextStyle(color: AbqariColors.muted, height: 1.6),
+            ),
+          )),
+          Row(children: [
+            Expanded(child: FilledButton.icon(
+              onPressed: _createFriendChallenge,
+              icon: const Icon(Icons.add_circle_outline),
+              label: const Text('إنشاء تحدٍ'),
+            )),
+            const SizedBox(width: 8),
+            Expanded(child: OutlinedButton.icon(
+              onPressed: _joinFriendChallenge,
+              icon: const Icon(Icons.vpn_key_outlined),
+              label: const Text('إدخال رمز'),
+            )),
+          ]),
+          const SizedBox(height: 14),
+          if (rows.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(24),
+              child: Text('لا توجد تحديات بعد. أنشئ تحدياً وأرسل رمزه لصديقك.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted)),
+            ),
+          ...rows.map((challenge) {
+            final status = challenge['status']?.toString() ?? '';
+            final levelId = challenge['levelId']?.toString();
+            GameLevel? level;
+            for (final candidate in _catalogLevels) {
+              if (candidate.id == levelId) { level = candidate; break; }
+            }
+            final creatorScore = challenge['creatorScore'] as num?;
+            final opponentScore = challenge['opponentScore'] as num?;
+            final isCreator = challenge['isCreator'] == true;
+            final invite = challenge['inviteCode']?.toString();
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(challenge['levelTitle']?.toString() ?? 'تحدي صديق', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+                  const SizedBox(height: 5),
+                  Text(
+                    status == 'completed'
+                      ? 'انتهى التحدي · نتيجتك ${isCreator ? creatorScore ?? 0 : opponentScore ?? 0} · نتيجة الصديق ${isCreator ? opponentScore ?? 0 : creatorScore ?? 0}'
+                      : status == 'waiting' ? 'بانتظار انضمام صديقك' : status == 'active' ? 'التحدي نشط · أكمل اللغز لاحتساب نتيجتك' : 'حالة التحدي: $status',
+                    style: const TextStyle(color: AbqariColors.muted, fontSize: 12),
+                  ),
+                  if (invite != null && status == 'waiting')
+                    Row(children: [
+                      SelectableText('الرمز: $invite', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.purple)),
+                      IconButton(
+                        onPressed: () => Clipboard.setData(ClipboardData(text: invite)),
+                        icon: const Icon(Icons.copy_rounded, size: 18),
+                        tooltip: 'نسخ الرمز',
+                      ),
+                    ]),
+                  if (status == 'active' && level != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () async {
+                          await Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => GameScreen(level: level, friendChallengeId: challenge['id']?.toString()),
+                          ));
+                          await _load();
+                        },
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: const Text('العب التحدي'),
+                      ),
+                    ),
+                ]),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _storeTab() {
+    final products = List<Map<String, dynamic>>.from(
+      (_snapshot?['products'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    final owned = Set<String>.from(_snapshot?['ownedProductIds'] as List? ?? []);
+    final activeCosmetic = _snapshot?['activeCosmeticKey']?.toString();
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('عناصر تجميلية تُشترى بالعملات المكتسبة من اللعب. لا توجد مدفوعات حقيقية في هذا المتجر.', style: TextStyle(color: AbqariColors.muted)),
+      const SizedBox(height: 10),
+      ...products.map((product) {
+        final id = product['id']?.toString() ?? '';
+        final grants = Map<String, dynamic>.from(product['grants'] as Map? ?? {});
+        final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
+        final isOwned = owned.contains(id);
+        final cosmeticKey = grants['cosmetic_key']?.toString();
+        final isEquipped = isOwned && cosmeticKey != null && cosmeticKey == activeCosmetic;
+        return Card(
+          child: ListTile(
+            leading: CircleAvatar(
+              backgroundColor: isEquipped ? const Color(0xFFFFF1CC) : null,
+              child: Icon(isEquipped ? Icons.check_circle_rounded : Icons.auto_awesome_rounded,
+                  color: isEquipped ? AbqariColors.gold : AbqariColors.purple),
+            ),
+            title: Text(product['title_ar']?.toString() ?? 'عنصر'),
+            subtitle: Text('${product['description_ar'] ?? ''}  ·  $cost عملة'),
+            trailing: isEquipped
+              ? const Text('مفعّل', style: TextStyle(color: AbqariColors.green, fontWeight: FontWeight.w900))
+              : isOwned
+                  ? FilledButton.tonal(onPressed: () => _equip(product), child: const Text('تفعيل'))
+                  : FilledButton.tonal(onPressed: () => _buy(product), child: const Text('شراء')),
+          ),
+        );
+      }),
+    ]);
+  }
+}

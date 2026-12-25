@@ -3,11 +3,14 @@ import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { evaluateLevel } from './evaluate.js';
+import { createEngagementRouter } from './engagement_routes.js';
 
 const startSchema = z.object({
   playerId: z.string().uuid(),
   levelId: z.string().uuid(),
-});
+  friendChallengeId: z.string().uuid().optional(),
+  dailyChallengeId: z.string().uuid().optional(),
+}).refine((value) => !(value.friendChallengeId && value.dailyChallengeId));
 
 const submitSchema = z.object({
   attemptId: z.string().uuid(),
@@ -73,7 +76,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
   async function ownedPlayer(userId, playerId) {
     const { data, error } = await supabase
       .from('player_profiles')
-      .select('id,parent_user_id,is_active')
+      .select('id,parent_user_id,is_active,player_kind')
       .eq('id', playerId)
       .eq('parent_user_id', userId)
       .eq('is_active', true)
@@ -88,8 +91,9 @@ export function createApp({ supabase, allowedOrigins = [] }) {
     try {
       const parsed = startSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
-      const { playerId, levelId } = parsed.data;
-      if (!(await ownedPlayer(req.user.id, playerId))) return res.status(403).json({ error: 'player_not_owned' });
+      const { playerId, levelId, friendChallengeId, dailyChallengeId } = parsed.data;
+      const player = await ownedPlayer(req.user.id, playerId);
+      if (!player) return res.status(403).json({ error: 'player_not_owned' });
 
       const { data: level, error: levelError } = await supabase
         .from('game_levels')
@@ -102,9 +106,56 @@ export function createApp({ supabase, allowedOrigins = [] }) {
       if (levelError) throw levelError;
       if (!level) return res.status(404).json({ error: 'published_level_not_found' });
 
+      if (friendChallengeId) {
+        const { data: challenge, error: challengeError } = await supabase
+          .from('friend_challenges')
+          .select('id,creator_player_id,opponent_player_id,level_id,content_version,status,expires_at')
+          .eq('id', friendChallengeId)
+          .maybeSingle();
+        if (challengeError) throw challengeError;
+        if (!challenge || challenge.status !== 'active' ||
+            new Date(challenge.expires_at).getTime() <= Date.now() ||
+            challenge.level_id !== levelId ||
+            challenge.content_version !== level.content_version ||
+            ![challenge.creator_player_id, challenge.opponent_player_id].includes(playerId)) {
+          return res.status(409).json({ error: 'friend_challenge_not_available' });
+        }
+        if (player.player_kind === 'child') {
+          const { data: parentalSettings, error: parentalError } = await supabase
+            .from('parental_settings')
+            .select('social_features_disabled')
+            .eq('player_id', playerId)
+            .maybeSingle();
+          if (parentalError) throw parentalError;
+          if (parentalSettings?.social_features_disabled !== false) {
+            return res.status(403).json({ error: 'social_features_disabled_by_parent' });
+          }
+        }
+      }
+
+      if (dailyChallengeId) {
+        const { data: challenge, error: challengeError } = await supabase
+          .from('daily_challenges')
+          .select('id,level_id,challenge_date,status')
+          .eq('id', dailyChallengeId)
+          .eq('level_id', levelId)
+          .eq('challenge_date', new Date().toISOString().slice(0, 10))
+          .eq('status', 'published')
+          .maybeSingle();
+        if (challengeError) throw challengeError;
+        if (!challenge) return res.status(409).json({ error: 'daily_challenge_not_available' });
+      }
+
       const { data: session, error: sessionError } = await supabase
         .from('attempt_sessions')
-        .insert({ parent_user_id: req.user.id, player_id: playerId, level_id: levelId, content_version: level.content_version })
+        .insert({
+          parent_user_id: req.user.id,
+          player_id: playerId,
+          level_id: levelId,
+          content_version: level.content_version,
+          ...(friendChallengeId ? { friend_challenge_id: friendChallengeId } : {}),
+          ...(dailyChallengeId ? { daily_challenge_id: dailyChallengeId } : {}),
+        })
         .select('id,expires_at')
         .single();
       if (sessionError) throw sessionError;
@@ -221,6 +272,8 @@ export function createApp({ supabase, allowedOrigins = [] }) {
       next(error);
     }
   });
+
+  app.use('/api/v1', createEngagementRouter({ supabase, requireUser, ownedPlayer }));
 
   app.use((error, _req, res, _next) => {
     // Log only a safe diagnostic; never return SQL/provider internals to clients.

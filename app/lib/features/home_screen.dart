@@ -15,6 +15,8 @@ import '../core/theme.dart';
 import 'account_screen.dart';
 import 'achievements_screen.dart';
 import 'levels_screen.dart';
+import 'engagement_hub_screen.dart';
+import '../core/ads_service.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -118,6 +120,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final wallet = await _store.wallet();
     final progress = await _store.allProgress();
     final streak = await _store.streakDays();
+    final activePlayerId = await _store.activePlayerId();
+    if (activePlayerId != null) unawaited(AdsService.instance.initialize());
     final catalog = await _catalogFuture;
     final currentLevels = catalog.worlds.expand((world) => world.levels);
     final completed = currentLevels.where((level) {
@@ -250,6 +254,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       sliver: SliverToBoxAdapter(
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            await Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const EngagementHubScreen()),
+                            );
+                            await _refreshStats();
+                          },
+                          icon: const Icon(Icons.emoji_events_rounded),
+                          label: const Text('التحديات والمهام والمنافسة والمتجر'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AbqariColors.navy,
+                            foregroundColor: Colors.white,
+                            minimumSize: const Size.fromHeight(52),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+                      sliver: SliverToBoxAdapter(
                         child: OutlinedButton.icon(
                           onPressed: () => Navigator.of(context).push(
                             MaterialPageRoute(builder: (_) => const AchievementsScreen()),
@@ -318,8 +343,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
-                    const SliverPadding(
-                      padding: EdgeInsets.fromLTRB(20, 0, 20, 30),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
                       sliver: SliverToBoxAdapter(
                         child: _InfoCard(
                           icon: Icons.cloud_off_rounded,
@@ -547,7 +572,7 @@ class _DailyChallengeCard extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('مرحلة اليوم', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+                const Text('مرحلة مقترحة', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 4),
                 Text(level.title, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
               ])),

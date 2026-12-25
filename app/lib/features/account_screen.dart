@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/theme.dart';
 
@@ -30,6 +31,8 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _activePlayer;
   String? _message;
   bool _error = false;
+  bool _socialEnabled = false;
+  String? _activeCosmeticKey;
 
   SupabaseClient? get _supabase => AppConfig.supabaseConfigured
       ? Supabase.instance.client
@@ -74,6 +77,7 @@ class _AccountScreenState extends State<AccountScreen> {
       });
       if (selected != null) {
         await _store.setActivePlayerId(selected);
+        await _loadParentalSettings(selected);
         await _syncLocalProgress(selected);
         await _loadCloudProgress(selected);
       }
@@ -158,6 +162,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _selectPlayer(String id) async {
     await _store.setActivePlayerId(id);
     if (mounted) setState(() => _activePlayer = id);
+    await _loadParentalSettings(id);
     await _syncLocalProgress(id);
     await _loadCloudProgress(id);
   }
@@ -204,6 +209,69 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     } catch (_) {
       // Keep the cached local progress available when offline.
+    }
+  }
+
+  Future<void> _loadParentalSettings(String playerId) async {
+    final client = _supabase;
+    if (client == null || client.auth.currentUser == null) {
+      if (mounted) setState(() => _socialEnabled = false);
+      return;
+    }
+    try {
+      final results = await Future.wait([
+        client.from('parental_settings')
+            .select('social_features_disabled')
+            .eq('player_id', playerId)
+            .maybeSingle(),
+        client.from('player_profiles')
+            .select('player_kind')
+            .eq('id', playerId)
+            .maybeSingle(),
+        client.from('player_settings')
+            .select('active_cosmetic_key')
+            .eq('player_id', playerId)
+            .maybeSingle(),
+      ]);
+      final settings = results[0];
+      final profile = results[1];
+      final cosmetics = results[2];
+      if (mounted) {
+        // Missing settings mean social features remain disabled by default.
+        setState(() {
+          _socialEnabled = settings?['social_features_disabled'] == false;
+          _activeCosmeticKey = cosmetics?['active_cosmetic_key'] as String?;
+        });
+      }
+      if (profile?['player_kind'] == 'adult') {
+        unawaited(AdsService.instance.initialize().whenComplete(() {
+          if (mounted) setState(() {});
+        }));
+      }
+    } catch (_) {
+      if (mounted) setState(() => _socialEnabled = false);
+    }
+  }
+
+  Future<void> _setSocialFeatures(bool enabled) async {
+    final client = _supabase;
+    final playerId = _activePlayer;
+    if (client == null || playerId == null || client.auth.currentUser == null) return;
+    setState(() => _busy = true);
+    try {
+      await client.from('parental_settings').upsert({
+        'player_id': playerId,
+        'social_features_disabled': !enabled,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      if (mounted) {
+        setState(() => _socialEnabled = enabled);
+        _show(enabled ? 'تم السماح بتحديات الأصدقاء لهذا الملف.' : 'تم إيقاف تحديات الأصدقاء.');
+      }
+    } catch (_) {
+      _show('تعذر تحديث إعدادات ولي الأمر.', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -285,47 +353,61 @@ class _AccountScreenState extends State<AccountScreen> {
             if (_players.isEmpty)
               const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('لا توجد ملفات بعد. أضف ملفاً للبدء.', style: TextStyle(color: AbqariColors.muted)))
             else
-              RadioGroup<String>(
-                groupValue: _activePlayer,
-                onChanged: (value) {
-                  if (value != null) {
-                    unawaited(_selectPlayer(value));
-                  }
-                },
-                child: Column(
-                  children: _players.map((player) {
-                    final id = player['id'] as String;
-                    return Card(
-                      child: RadioListTile<String>(
-                        value: id,
-                        selected: id == _activePlayer,
-                        title: Text(player['display_name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
-                        subtitle: Text(player['player_kind'] == 'child' ? 'ملف طفل' : 'ملف بالغ'),
-                        secondary: const CircleAvatar(child: Icon(Icons.face_rounded)),
-                      ),
-                    );
-                  }).toList(growable: false),
+              ..._players.map((player) {
+                final id = player['id'] as String;
+                return Card(
+                  child: RadioListTile<String>(
+                    value: id,
+                    groupValue: _activePlayer,
+                    onChanged: (value) { if (value != null) unawaited(_selectPlayer(value)); },
+                    title: Text(player['display_name'] as String, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    subtitle: Text(player['player_kind'] == 'child' ? 'ملف طفل' : 'ملف بالغ'),
+                                            secondary: CircleAvatar(
+                          backgroundColor: _activeCosmeticKey == 'gold_frame'
+                              ? const Color(0xFFFFE8A3)
+                              : _activeCosmeticKey == 'purple_theme'
+                                  ? const Color(0xFFE8D9FF)
+                                  : const Color(0xFFE8EDF4),
+                          child: Icon(
+                            _activeCosmeticKey == 'owl_avatar'
+                                ? Icons.emoji_nature_rounded
+                                : Icons.face_rounded,
+                            color: _activeCosmeticKey == 'gold_frame'
+                                ? const Color(0xFF9A6810)
+                                : _activeCosmeticKey == 'purple_theme'
+                                    ? const Color(0xFF7546C8)
+                                    : AbqariColors.navy,
+                          ),
+                        ),                  ),
+                );
+              }),
+            const SizedBox(height: 12),
+            if (_activePlayer != null && _players.any((player) =>
+                player['id'] == _activePlayer && player['player_kind'] == 'child'))
+              Card(
+                child: SwitchListTile(
+                  value: _socialEnabled,
+                  onChanged: _busy ? null : _setSocialFeatures,
+                  title: const Text('السماح بتحديات الأصدقاء'),
+                  subtitle: const Text('يظل هذا الخيار مغلقاً افتراضياً لملفات الأطفال حتى يسمح ولي الأمر به.'),
+                  secondary: const Icon(Icons.group_rounded),
                 ),
               ),
-            const SizedBox(height: 12),
             TextField(controller: _playerName, decoration: const InputDecoration(labelText: 'اسم اللاعب الجديد', border: OutlineInputBorder())),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              initialValue: _playerKind,
+              value: _playerKind,
               decoration: const InputDecoration(labelText: 'نوع الملف', border: OutlineInputBorder()),
               items: const [DropdownMenuItem(value: 'child', child: Text('طفل')), DropdownMenuItem(value: 'adult', child: Text('بالغ'))],
               onChanged: (value) => setState(() {
                 _playerKind = value ?? 'child';
-                if (_playerKind == 'adult') {
-                  _ageBand = 'adult';
-                } else if (_ageBand == 'adult') {
-                  _ageBand = 'early_school';
-                }
+                if (_playerKind == 'adult') _ageBand = 'adult';
+                else if (_ageBand == 'adult') _ageBand = 'early_school';
               }),
             ),
             const SizedBox(height: 10),
             DropdownButtonFormField<String>(
-              initialValue: _ageBand,
+              value: _ageBand,
               decoration: const InputDecoration(labelText: 'الفئة العمرية (اختيارية بحسب الملف)', border: OutlineInputBorder()),
               items: const [
                 DropdownMenuItem(value: 'preschool', child: Text('٣–٥ سنوات')),
@@ -352,6 +434,20 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
           ],
           const SizedBox(height: 20),
+          FutureBuilder<bool>(
+            future: AdsService.instance.privacyOptionsRequired,
+            builder: (context, snapshot) {
+              if (snapshot.data != true) return const SizedBox.shrink();
+              return ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined),
+                title: const Text('خيارات الخصوصية للإعلانات'),
+                onTap: () async {
+                  final ok = await AdsService.instance.showPrivacyOptions();
+                  if (mounted && !ok) _show('تعذر فتح خيارات الخصوصية. حاول مجدداً.', isError: true);
+                },
+              );
+            },
+          ),
           const Text('حماية الأطفال: لا نطلب تاريخ ميلاد دقيقاً أو بريداً إلكترونياً للطفل. ملفات اللاعبين تدار من حساب ولي الأمر.', style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5)),
         ],
       ),

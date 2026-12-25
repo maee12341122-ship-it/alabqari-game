@@ -99,6 +99,26 @@ class LocalProgressStore {
   Future<Map<String, int>> wallet() async =>
       _readWallet(_walletKey(await _scope()));
 
+  /// Unlock a third hint once per level for an offline guest.
+  /// Cloud-player balances must always be changed through the trusted API.
+  Future<bool> unlockGuestThirdHint(String levelId, int amount) async {
+    if (levelId.isEmpty || amount < 1 || amount > 500) return false;
+    final scope = await _scope();
+    if (scope != 'guest') return false;
+    final unlockKey = 'alabqari.guest_hint3.v1.$levelId';
+    if (await _prefs.getBool(unlockKey) == true) return true;
+
+    final key = _walletKey(scope);
+    final walletData = await _readWallet(key);
+    final balance = walletData['coins'] ?? 0;
+    if (balance < amount) return false;
+
+    walletData['coins'] = balance - amount;
+    await _prefs.setString(key, jsonEncode(walletData));
+    await _prefs.setBool(unlockKey, true);
+    return true;
+  }
+
   Future<void> setCloudWallet({required int coins, required int xp}) async {
     final scope = await _scope();
     final walletData = await _readWallet(_walletKey(scope));

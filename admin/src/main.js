@@ -83,6 +83,7 @@ function renderShell() {
           <button data-tab="achievements" class="nav-item">🏆 <span>الإنجازات</span></button>
           <button data-tab="products" class="nav-item">🛍 <span>المنتجات والمتجر</span></button>
           <button data-tab="audit" class="nav-item">◷ <span>سجل الإدارة</span></button>
+          <button data-tab="engagement" class="nav-item">🎯 <span>المهام والتحديات</span></button>
         </nav>
         <div class="sidebar-bottom"><span class="role-pill">${escapeHtml(role)}</span><button id="logout" class="logout">تسجيل الخروج</button></div>
       </aside>
@@ -113,7 +114,7 @@ async function countRows(table) {
 
 async function loadTab(tab) {
   currentTab = tab;
-  const titleMap = { overview: 'نظرة عامة', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة' };
+  const titleMap = { overview: 'نظرة عامة', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات' };
   document.querySelector('#page-title').textContent = titleMap[tab] ?? 'الإدارة';
   const target = document.querySelector('#content');
   target.innerHTML = '<div class="loading">جارٍ تحميل البيانات…</div>';
@@ -124,6 +125,7 @@ async function loadTab(tab) {
     if (tab === 'achievements') await renderAchievements(target);
     if (tab === 'products') await renderProducts(target);
     if (tab === 'audit') await renderAudit(target);
+    if (tab === 'engagement') await renderEngagement(target);
   } catch (error) {
     target.innerHTML = `<div class="warning">تعذر تحميل القسم: ${escapeHtml(error.message)}</div>`;
   }
@@ -286,15 +288,102 @@ async function renderLevels(target) {
 }
 
 async function renderAchievements(target) {
-  const { data, error } = await supabase.from('achievements').select('id,code,title_ar,description_ar,status').order('code');
+  const { data, error } = await supabase.from('achievements')
+    .select('id,code,title_ar,description_ar,status,criteria').order('code');
   if (error) throw error;
-  target.innerHTML = `<div class="section-heading"><div><h2>الإنجازات</h2><p class="muted">إنجازات تعريفية تُمنح للاعبين وفق قواعد الخادم.</p></div></div><div class="card-grid">${(data ?? []).map((item) => `<article class="section-card"><div class="card-top"><span class="trophy">🏆</span>${statusBadge(item.status)}</div><h3>${escapeHtml(item.title_ar)}</h3><p>${escapeHtml(item.description_ar ?? '')}</p><code>${escapeHtml(item.code)}</code></article>`).join('')}</div>`;
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>الإنجازات</h2><p class="muted">تحرير نصوص الإنجازات وحالة النشر. رموز الإنجازات وقواعد منحها يظلّان ثابتين حتى لا تتعارض مع منطق التحقق في الخادم.</p></div></div>
+    <div class="table-card"><table><thead><tr><th>الإنجاز</th><th>الرمز</th><th>القاعدة</th><th>الحالة</th><th></th></tr></thead><tbody>
+      ${(data ?? []).map((item) => `<tr><td><strong>${escapeHtml(item.title_ar)}</strong><small>${escapeHtml(item.description_ar ?? '')}</small></td><td><code>${escapeHtml(item.code)}</code></td><td><code>${escapeHtml(JSON.stringify(item.criteria ?? {}))}</code></td><td>${statusBadge(item.status)}</td><td><button class="small-action" data-edit-achievement="${item.id}">تحرير</button></td></tr>`).join('')}
+    </tbody></table></div>
+    <dialog id="achievement-dialog" class="dialog"><form id="achievement-form" method="dialog">
+      <div class="dialog-head"><h3>تحرير الإنجاز</h3><button type="button" class="icon-action" id="achievement-close">✕</button></div>
+      <input type="hidden" name="id"/>
+      <label>العنوان<input name="title_ar" maxlength="120" required/></label>
+      <label>الوصف<textarea name="description_ar" rows="3" maxlength="500"></textarea></label>
+      <label>الحالة<select name="status"><option value="published">منشور</option><option value="draft">مسودة</option><option value="archived">مؤرشف</option></select></label>
+      <div class="dialog-actions"><button class="primary" type="submit">حفظ</button></div>
+    </form></dialog>`;
+  const dialog = document.querySelector('#achievement-dialog');
+  const form = document.querySelector('#achievement-form');
+  document.querySelector('#achievement-close').addEventListener('click', () => dialog.close());
+  document.querySelectorAll('[data-edit-achievement]').forEach((button) => button.addEventListener('click', () => {
+    const item = (data ?? []).find((row) => row.id === button.dataset.editAchievement);
+    if (!item) return;
+    form.elements.id.value = item.id;
+    form.elements.title_ar.value = item.title_ar ?? '';
+    form.elements.description_ar.value = item.description_ar ?? '';
+    form.elements.status.value = item.status ?? 'draft';
+    dialog.showModal();
+  }));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const { error } = await supabase.from('achievements').update({
+      title_ar: values.get('title_ar'),
+      description_ar: values.get('description_ar'),
+      status: values.get('status'),
+    }).eq('id', values.get('id'));
+    if (error) return notify(error.message, true);
+    dialog.close();
+    notify('تم تحديث الإنجاز. تبقى قاعدة منحه على الخادم كما هي.');
+    await loadTab('achievements');
+  });
 }
 
 async function renderProducts(target) {
-  const { data, error } = await supabase.from('store_products').select('id,product_key,product_type,title_ar,is_active,grants').order('product_key');
+  const { data, error } = await supabase.from('store_products')
+    .select('id,product_key,product_type,title_ar,description_ar,is_active,grants')
+    .order('product_key');
   if (error) throw error;
-  target.innerHTML = `<div class="section-heading"><div><h2>المنتجات والمتجر</h2><p class="muted">تعريف المنتجات لا يعني تفعيل الدفع. يجب ربط التحقق الفعلي من Google Play أو مزود الويب على الخادم أولاً.</p></div></div><div class="warning">حماية المشتريات: لا تمنح العملات أو الاشتراكات من التطبيق مباشرة. تحقق من إيصال المتجر على الخادم قبل منح أي عنصر.</div><div class="table-card"><table><thead><tr><th>المنتج</th><th>النوع</th><th>المنح</th><th>الحالة</th></tr></thead><tbody>${(data ?? []).map((item) => `<tr><td><strong>${escapeHtml(item.title_ar)}</strong><small>${escapeHtml(item.product_key)}</small></td><td>${escapeHtml(item.product_type)}</td><td><code>${escapeHtml(JSON.stringify(item.grants ?? {}))}</code></td><td>${item.is_active ? '<span class="status published">نشط</span>' : '<span class="status draft">معطل</span>'}</td></tr>`).join('')}</tbody></table></div>`;
+  const cosmetics = (data ?? []).filter((item) => item.product_type === 'cosmetic');
+  const canManage = ['owner', 'admin'].includes(role);
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>المنتجات والمتجر</h2><p class="muted">إدارة العناصر التجميلية التي تُشترى بعملات اللعب. لا يتم تحصيل أي أموال حقيقية من هذا القسم.</p></div></div>
+    <div class="warning">مشتريات Google Play أو الدفع عبر الويب غير مفعّلة في هذه الحزمة. لا تُفعّل منتجات مالية قبل إضافة التحقق من إيصالات الدفع على الخادم.</div>
+    <div class="table-card"><table><thead><tr><th>المنتج</th><th>التكلفة</th><th>الحالة</th><th></th></tr></thead><tbody>
+      ${cosmetics.map((item) => `<tr><td><strong>${escapeHtml(item.title_ar)}</strong><small>${escapeHtml(item.product_key)} · ${escapeHtml(item.description_ar ?? '')}</small></td><td>${Number(item.grants?.coins_cost ?? 0)} عملة</td><td>${item.is_active ? '<span class="status published">نشط</span>' : '<span class="status draft">معطل</span>'}</td><td>${canManage ? `<button class="small-action" data-edit-product="${item.id}">تحرير</button>` : 'قراءة فقط'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <dialog id="product-dialog" class="dialog"><form id="product-form" method="dialog">
+      <div class="dialog-head"><h3>تحرير عنصر تجميلي</h3><button type="button" class="icon-action" id="product-close">✕</button></div>
+      <input type="hidden" name="id"/>
+      <label>العنوان<input name="title_ar" maxlength="120" required/></label>
+      <label>الوصف<textarea name="description_ar" rows="2" maxlength="350"></textarea></label>
+      <label>تكلفة العملات<input name="coins_cost" type="number" min="1" max="10000" required/></label>
+      <label>الحالة<select name="is_active"><option value="true">نشط</option><option value="false">معطل</option></select></label>
+      <div class="dialog-actions"><button class="primary" type="submit">حفظ</button></div>
+    </form></dialog>`;
+  if (!canManage) return;
+  const dialog = document.querySelector('#product-dialog');
+  const form = document.querySelector('#product-form');
+  document.querySelector('#product-close').addEventListener('click', () => dialog.close());
+  document.querySelectorAll('[data-edit-product]').forEach((button) => button.addEventListener('click', () => {
+    const item = cosmetics.find((row) => row.id === button.dataset.editProduct);
+    if (!item) return;
+    form.elements.id.value = item.id;
+    form.elements.title_ar.value = item.title_ar ?? '';
+    form.elements.description_ar.value = item.description_ar ?? '';
+    form.elements.coins_cost.value = Number(item.grants?.coins_cost ?? 0);
+    form.elements.is_active.value = String(item.is_active);
+    dialog.showModal();
+  }));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const item = cosmetics.find((row) => row.id === values.get('id'));
+    if (!item) return notify('المنتج غير موجود.', true);
+    const grants = { ...(item.grants ?? {}), coins_cost: Number(values.get('coins_cost')) };
+    const { error } = await supabase.from('store_products').update({
+      title_ar: values.get('title_ar'),
+      description_ar: values.get('description_ar'),
+      grants,
+      is_active: values.get('is_active') === 'true',
+    }).eq('id', item.id);
+    if (error) return notify(error.message, true);
+    dialog.close();
+    notify('تم تحديث العنصر التجميلي.');
+    await loadTab('products');
+  });
 }
 
 async function renderAudit(target) {
@@ -302,6 +391,140 @@ async function renderAudit(target) {
   if (error) throw error;
   target.innerHTML = `<div class="section-heading"><div><h2>سجل الإدارة</h2><p class="muted">آخر ١٠٠ إجراء إداري مسجل في النظام.</p></div></div><div class="table-card"><table><thead><tr><th>الوقت</th><th>الإجراء</th><th>الكيان</th><th>المعرّف</th><th>التفاصيل</th></tr></thead><tbody>${(data ?? []).map((item) => `<tr><td>${new Date(item.created_at).toLocaleString('ar')}</td><td>${escapeHtml(item.action)}</td><td>${escapeHtml(item.entity_type)}</td><td><code>${escapeHtml(item.entity_id ?? '')}</code></td><td><code>${escapeHtml(JSON.stringify(item.details ?? {}))}</code></td></tr>`).join('')}</tbody></table></div>`;
 }
+
+
+async function renderEngagement(target) {
+  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const sinceDate = since.slice(0, 10);
+  const [
+    { data: tasks, error: taskError },
+    { data: hints, error: hintError },
+    { data: levels, error: levelError },
+    { data: challenges, error: challengeError },
+    { count: activeDays, error: activeError },
+    { count: acceptedAttempts, error: attemptsError },
+    { count: completedChallenges, error: resultsError },
+    { count: rewardedAds, error: adsError },
+    { count: earnedTransactions, error: walletError },
+  ] = await Promise.all([
+    supabase.from('task_definitions').select('id,task_key,title_ar,description_ar,period,target_count,reward_coins,reward_xp,status').order('period').order('task_key'),
+    supabase.from('level_hints').select('level_id,hint_one,hint_two,hint_three').limit(250),
+    supabase.from('game_levels').select('id,level_number,title_ar,mode_id,game_modes(title_ar)').eq('status','published').order('level_number').limit(250),
+    supabase.from('daily_challenges').select('id,challenge_date,title_ar,reward_coins,level_id,status').order('challenge_date',{ascending:false}).limit(14),
+    supabase.from('player_daily_activity').select('player_id', { count: 'exact', head: true }).gte('activity_date', sinceDate),
+    supabase.from('level_attempts').select('id', { count: 'exact', head: true }).gte('played_at', since).eq('validation_status', 'accepted').eq('completed', true),
+    supabase.from('challenge_results').select('id', { count: 'exact', head: true }).gte('completed_at', since).eq('validation_status', 'accepted'),
+    supabase.from('ad_reward_sessions').select('id', { count: 'exact', head: true }).gte('created_at', since).eq('status', 'rewarded'),
+    supabase.from('wallet_transactions').select('id', { count: 'exact', head: true }).gte('created_at', since).eq('transaction_type', 'earn'),
+  ]);
+  for (const error of [taskError,hintError,levelError,challengeError,activeError,attemptsError,resultsError,adsError,walletError]) if (error) throw error;
+  const levelNames = new Map((levels ?? []).map((row) => [row.id, `${row.game_modes?.title_ar ?? ''} · ${row.title_ar ?? `مرحلة ${row.level_number}`}`]));
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>المهام والتلميحات والتحديات</h2><p class="muted">إدارة ما يظهر للاعبين ومراجعة نشاط آخر 7 أيام.</p></div></div>
+    <div class="card-grid">
+      <article class="section-card"><p class="muted">أيام نشاط اللاعبين</p><h2>${activeDays ?? 0}</h2></article>
+      <article class="section-card"><p class="muted">محاولات مراحل مكتملة</p><h2>${acceptedAttempts ?? 0}</h2></article>
+      <article class="section-card"><p class="muted">تحديات يومية مكتملة</p><h2>${completedChallenges ?? 0}</h2></article>
+      <article class="section-card"><p class="muted">إعلانات مكافأة مؤكدة</p><h2>${rewardedAds ?? 0}</h2></article>
+      <article class="section-card"><p class="muted">مكافآت مكتسبة بالمحفظة</p><h2>${earnedTransactions ?? 0}</h2></article>
+    </div>
+    <div class="section-card"><h3>إنشاء مهمة</h3>
+      <form id="engagement-task-form" class="form-grid">
+        <label>المعرّف<input name="task_key" required maxlength="60" placeholder="daily_4_levels"/></label>
+        <label>العنوان<input name="title_ar" required maxlength="120"/></label>
+        <label>الفترة<select name="period"><option value="daily">يومية</option><option value="weekly">أسبوعية</option></select></label>
+        <label>عدد المراحل المطلوبة<input name="target_count" type="number" min="1" max="100" value="4" required/></label>
+        <label>مكافأة العملات<input name="reward_coins" type="number" min="0" max="5000" value="20"/></label>
+        <label>مكافأة XP<input name="reward_xp" type="number" min="0" max="10000" value="35"/></label>
+        <label class="full">الوصف<input name="description_ar" maxlength="250"/></label>
+        <button class="primary" type="submit">حفظ المهمة</button>
+      </form>
+    </div>
+    <div class="section-card"><h3>نشر تحدٍ يومي</h3>
+      <form id="engagement-challenge-form" class="form-grid">
+        <label>التاريخ<input name="challenge_date" type="date" required/></label>
+        <label>المرحلة<select name="level_id" required>${(levels ?? []).map((row) => `<option value="${row.id}">${escapeHtml(levelNames.get(row.id))}</option>`).join('')}</select></label>
+        <label>العنوان<input name="title_ar" value="تحدي العبقري اليومي" maxlength="120"/></label>
+        <label>مكافأة العملات<input name="reward_coins" type="number" min="0" max="500" value="25"/></label>
+        <button class="primary" type="submit">نشر التحدي</button>
+      </form>
+    </div>
+    <div class="section-card"><h3>مهام منشورة (${(tasks ?? []).length})</h3>
+      <div class="table-card"><table><thead><tr><th>المهمة</th><th>الفترة</th><th>الهدف</th><th>المكافأة</th><th>الحالة</th></tr></thead><tbody>
+      ${(tasks ?? []).map((row) => `<tr><td><strong>${escapeHtml(row.title_ar)}</strong><small>${escapeHtml(row.task_key)}</small></td><td>${escapeHtml(row.period)}</td><td>${row.target_count}</td><td>${row.reward_coins} عملة · ${row.reward_xp} XP</td><td>${statusBadge(row.status)}</td></tr>`).join('')}
+      </tbody></table></div>
+    </div>
+    <div class="section-card"><h3>التلميحات المحفوظة (${(hints ?? []).length})</h3>
+      <p class="muted">يمكن تحرير مستويات التلميح الثلاثة لكل مرحلة. التلميح الثالث يخصم 40 عملة.</p>
+      <div class="table-card"><table><thead><tr><th>المرحلة</th><th>التلميح الأول</th><th>التلميح الثاني</th><th>التلميح الثالث</th><th></th></tr></thead><tbody>
+      ${(hints ?? []).map((row) => `<tr><td>${escapeHtml(levelNames.get(row.level_id) ?? row.level_id)}</td><td>${escapeHtml(row.hint_one)}</td><td>${escapeHtml(row.hint_two)}</td><td>${escapeHtml(row.hint_three)}</td><td><button class="small-action" data-edit-hint="${row.level_id}">تحرير</button></td></tr>`).join('')}
+      </tbody></table></div>
+    </div>
+    <div class="section-card"><h3>أحدث التحديات اليومية</h3><div class="table-card"><table><thead><tr><th>التاريخ</th><th>العنوان</th><th>المرحلة</th><th>العملات</th><th>الحالة</th></tr></thead><tbody>
+      ${(challenges ?? []).map((row) => `<tr><td>${row.challenge_date}</td><td>${escapeHtml(row.title_ar)}</td><td>${escapeHtml(levelNames.get(row.level_id) ?? '')}</td><td>${row.reward_coins}</td><td>${statusBadge(row.status)}</td></tr>`).join('')}
+    </tbody></table></div></div>
+    <dialog id="hint-edit-dialog" class="dialog"><form id="hint-edit-form" method="dialog">
+      <div class="dialog-head"><h3>تحرير التلميحات</h3><button type="button" class="icon-action" id="hint-edit-close">✕</button></div>
+      <input type="hidden" name="level_id"/>
+      <label>التلميح الأول<textarea name="hint_one" rows="2" required></textarea></label>
+      <label>التلميح الثاني<textarea name="hint_two" rows="2" required></textarea></label>
+      <label>التلميح الثالث<textarea name="hint_three" rows="2" required></textarea></label>
+      <div class="dialog-actions"><button class="primary" type="submit">حفظ التلميحات</button></div>
+    </form></dialog>`;
+  document.querySelector('#engagement-task-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const { error } = await supabase.from('task_definitions').insert({
+      task_key: data.get('task_key'), title_ar: data.get('title_ar'),
+      description_ar: data.get('description_ar'), period: data.get('period'),
+      target_count: Number(data.get('target_count')), reward_coins: Number(data.get('reward_coins')),
+      reward_xp: Number(data.get('reward_xp')), metric: 'complete_unique_levels', status: 'published',
+    });
+    if (error) return notify(error.message, true);
+    notify('تم حفظ المهمة.');
+    await loadTab('engagement');
+  });
+  document.querySelector('#engagement-challenge-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const selected = (levels ?? []).find((row) => row.id === data.get('level_id'));
+    if (!selected) return notify('اختر مرحلة منشورة.', true);
+    const { error } = await supabase.from('daily_challenges').upsert({
+      challenge_date: data.get('challenge_date'), mode_id: selected.mode_id,
+      level_id: selected.id, title_ar: data.get('title_ar'),
+      reward_coins: Number(data.get('reward_coins')), rules: { rule: 'complete_level' }, status: 'published',
+    }, { onConflict: 'challenge_date,mode_id' });
+    if (error) return notify(error.message, true);
+    notify('تم نشر التحدي اليومي.');
+    await loadTab('engagement');
+  });
+  const hintDialog = document.querySelector('#hint-edit-dialog');
+  const hintForm = document.querySelector('#hint-edit-form');
+  document.querySelector('#hint-edit-close').addEventListener('click', () => hintDialog.close());
+  document.querySelectorAll('[data-edit-hint]').forEach((button) => button.addEventListener('click', () => {
+    const row = (hints ?? []).find((item) => item.level_id === button.dataset.editHint);
+    if (!row) return;
+    hintForm.elements.level_id.value = row.level_id;
+    hintForm.elements.hint_one.value = row.hint_one;
+    hintForm.elements.hint_two.value = row.hint_two;
+    hintForm.elements.hint_three.value = row.hint_three;
+    hintDialog.showModal();
+  }));
+  hintForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const { error } = await supabase.from('level_hints').upsert({
+      level_id: data.get('level_id'), hint_one: data.get('hint_one'),
+      hint_two: data.get('hint_two'), hint_three: data.get('hint_three'),
+      updated_at: new Date().toISOString(),
+    }, { onConflict: 'level_id' });
+    if (error) return notify(error.message, true);
+    hintDialog.close();
+    notify('تم تحديث التلميحات.');
+    await loadTab('engagement');
+  });
+}
+
 
 if (!ready) renderLogin();
 else {

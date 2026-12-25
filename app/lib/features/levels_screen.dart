@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flame/game.dart';
@@ -6,10 +7,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../game_engine/abqari_ambient_game.dart';
+import 'hint_assistant.dart';
 
 class WorldLevelsScreen extends StatefulWidget {
   const WorldLevelsScreen({super.key, required this.world});
@@ -138,8 +141,10 @@ class _LevelTile extends StatelessWidget {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.level});
+  const GameScreen({super.key, required this.level, this.friendChallengeId, this.dailyChallengeId});
   final GameLevel level;
+  final String? friendChallengeId;
+  final String? dailyChallengeId;
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
@@ -170,6 +175,8 @@ class _GameScreenState extends State<GameScreen> {
         accessToken: token,
         playerId: playerId,
         levelId: widget.level.id,
+        friendChallengeId: widget.friendChallengeId,
+        dailyChallengeId: widget.dailyChallengeId,
       );
       if (mounted) setState(() => _attemptId = attempt);
     } catch (_) {
@@ -270,6 +277,7 @@ class _GameScreenState extends State<GameScreen> {
       ),
     );
     if (mounted) Navigator.of(context).pop();
+    unawaited(AdsService.instance.showInterstitialAfterLevel());
   }
 
   int _starsByDuration(int seconds) => seconds <= 20 ? 3 : (seconds <= 45 ? 2 : 1);
@@ -299,6 +307,9 @@ class _GameScreenState extends State<GameScreen> {
             ),
             const SizedBox(height: 16),
             Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            HintAssistant(levelId: widget.level.id, content: content),
+            const SizedBox(height: 14),
             const SizedBox(height: 20),
             if (kind == 'memory')
               MemoryGamePanel(

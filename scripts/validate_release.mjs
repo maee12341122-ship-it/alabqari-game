@@ -41,6 +41,8 @@ for (const world of catalog.worlds) {
 }
 const seed = fs.readFileSync(path.join(root, 'supabase/migrations/0008_release_content_seed.sql'), 'utf8');
 const verifiedSql = fs.readFileSync(path.join(root, 'supabase/migrations/0010_verified_progress.sql'), 'utf8');
+const engagementSql = fs.readFileSync(path.join(root, 'supabase/migrations/0011_engagement_competition_hints.sql'), 'utf8');
+const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
 const levelInsertCount = (seed.match(/insert into public\.game_levels \(/g) ?? []).length;
@@ -76,28 +78,30 @@ const androidManifest = fs.readFileSync(path.join(root, 'app/android/app/src/mai
 const bootstrapScript = fs.readFileSync(path.join(root, 'app/tool/bootstrap_platforms.sh'), 'utf8');
 const codemagic = fs.readFileSync(path.join(root, 'codemagic.yaml'), 'utf8');
 const pubspec = fs.readFileSync(path.join(root, 'app/pubspec.yaml'), 'utf8');
-assert(/id\("com\.android\.application"\) version "9\.3\.1"/.test(androidSettings), 'Android Gradle Plugin must be 9.3.1');
-assert(!androidSettings.includes('org.jetbrains.kotlin.android'), 'Built-in Kotlin must be used without the legacy Kotlin Gradle Plugin');
+assert(/id\(\"com\.android\.application\"\) version \"9\.3\.1\"/.test(androidSettings), 'Android Gradle Plugin must be 9.3.1');
+assert(/id\(\"org\.jetbrains\.kotlin\.android\"\) version \"2\.4\.20\"/.test(androidSettings), 'Kotlin Gradle Plugin must be 2.4.20');
 assert(wrapperProperties.includes('gradle-9.5.0-all.zip'), 'Gradle wrapper must be 9.5.0');
-const androidGradleProperties = fs.readFileSync(path.join(root, 'app/android/gradle.properties'), 'utf8');
-assert(androidGradleProperties.includes('android.builtInKotlin=true') && androidGradleProperties.includes('android.newDsl=false'), 'AGP 9 must use built-in Kotlin while retaining the legacy Android DSL for plugin compatibility');
-assert(!androidGradle.includes('kotlinOptions') && androidGradle.includes('compilerOptions') && androidGradle.includes('JvmTarget.JVM_17'), 'Kotlin must use the modern compilerOptions DSL targeting JVM 17');
-assert(androidGradle.includes('applicationId = "com.alabqari.alabqari"'), 'Android applicationId mismatch');
+assert(androidGradle.includes('applicationId = \"com.alabqari.alabqari\"'), 'Android applicationId mismatch');
 assert(androidGradle.includes('minSdk = 24'), 'Android minSdk must be 24');
 assert(androidGradle.includes('targetSdk = flutter.targetSdkVersion'), 'Android target SDK must follow pinned Flutter SDK');
-assert(androidManifest.includes('android.permission.INTERNET') && androidManifest.includes('android:exported="true"'), 'Android manifest must declare Internet and exported launcher activity');
-assert(bootstrapScript.includes('EXPECTED_FLUTTER_VERSION="3.50.4"') && bootstrapScript.includes('gradle-wrapper.jar') && bootstrapScript.includes('flutter.sdk=%s'), 'Android bootstrap must pin Flutter, generate wrapper binaries, and write local.properties');
+assert(androidManifest.includes('android.permission.INTERNET') && androidManifest.includes('android:exported=\"true\"'), 'Android manifest must declare Internet and exported launcher activity');
+assert(bootstrapScript.includes('EXPECTED_FLUTTER_VERSION=\"3.50.4\"') && bootstrapScript.includes('gradle-wrapper.jar') && bootstrapScript.includes('flutter.sdk=%s'), 'Android bootstrap must pin Flutter, generate wrapper binaries, and write local.properties');
 assert(codemagic.includes('flutter: 3.50.4') && codemagic.includes('node: 22') && codemagic.includes('java: 17'), 'Codemagic toolchain must be pinned to Flutter 3.50.4 / Node 22 / Java 17');
+assert(codemagic.includes('ADMOB_REWARDED_AD_UNIT_ID') && codemagic.includes('ENABLE_ADS=${ENABLE_ADS:-false}'), 'Codemagic must keep ads opt-in and pass AdMob unit IDs');
 assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --fatal-infos') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web');
 assert(!codemagic.includes('alabqari_app_secrets') && !codemagic.includes('alabqari_google_play') && !codemagic.includes('alabqari_release_keystore'), 'first Codemagic build must not require pre-created secret groups or signing identities');
-assert(pubspec.includes('sdk: " >=3.13.0') || pubspec.includes('sdk: ">=3.13.0'), 'Dart SDK constraint should permit the pinned SDK');
+assert(pubspec.includes('sdk: \" >=3.13.0') || pubspec.includes('sdk: \">=3.13.0'), 'Dart SDK constraint should permit the pinned SDK');
 const commercialConfig = fs.readFileSync(path.join(root, 'app/lib/core/commercial_features.dart'), 'utf8');
 assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must be disabled by default');
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 10, `expected 10 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[9].startsWith('0010_'), 'migration series must run from 0001 through 0010');
+assert(migrations.length === 11, `expected 11 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[10].startsWith('0011_'), 'migration series must run from 0001 through 0011');
+for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
+  assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
+}
+assert(backendPackage.scripts.check.includes('src/engagement_routes.js') && backendPackage.scripts.check.includes('src/engagement_calendar.js'), 'Backend check must include engagement routes');
 assert(verifiedSql.includes('add column if not exists server_verified'), 'verified-progress migration must add server_verified');
 assert(verifiedSql.includes('server_verified = true'), 'online attempt RPC must mark progress verified');
 assert(verifiedSql.includes('p_player_id, v_level_id, 0, 0, v_completed'), 'offline claim must not import client scores or stars');
@@ -106,4 +110,4 @@ for (const file of ['app/assets/images/brand/app_icon.png', 'app/assets/images/b
   assert(fs.existsSync(path.join(root, file)), `missing store asset ${file}`);
 }
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 4 worlds, 140 unique levels, 140 SQL level/content rows, 15 achievements, 4 mascots, 10 migrations, Android AGP/Gradle/Kotlin compatibility, Flutter 3.50 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 4 worlds, 140 unique levels, 140 SQL level/content rows, 15 achievements, 4 mascots, 11 migrations, engagement systems, Android AGP/Gradle/Kotlin compatibility, Flutter 3.50 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');

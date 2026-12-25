@@ -1,38 +1,45 @@
-# Commercial integrations — AL ABQARI
+# Monetization and ad safety — AL ABQARI
 
-The first launch build does not initialize a payment, advertising, or subscription SDK. This is deliberate: no provider has been selected or configured, and an unverified client callback must never add coins, remove ads, or unlock a subscription.
+## Advertising now integrated (Android)
 
-## Prepared backend/data model
+Google Mobile Ads 9.3.0 is wired for:
+- Optional rewarded video for Hint 2.
+- A capped interstitial at natural level transitions (one after every five completed levels).
+- UMP consent update and privacy-options entry point.
+- Server-side verification (SSV) before the production Hint 2 unlock is accepted.
 
-The Supabase schema already includes:
+Ads remain disabled by default. To enable a production Android build, configure these Codemagic variables:
+- `ENABLE_ADS=true`
+- `ADMOB_APP_ID=ca-app-pub-...~...`
+- `ADMOB_REWARDED_AD_UNIT_ID=ca-app-pub-.../...`
+- `ADMOB_INTERSTITIAL_AD_UNIT_ID=ca-app-pub-.../...` (optional)
 
-- `store_products`: product catalog and provider product IDs.
-- `purchases`: unique provider transaction IDs, verification state, and refund/revocation states.
-- `subscriptions`: provider subscription ID, renewal period, grace period, cancellation and revocation states.
-- `wallet_transactions`: idempotent wallet ledger.
-- `player_wallets`: authoritative balances.
+Set `ADMOB_REWARDED_AD_UNIT_ID` to the same rewarded unit in the Backend environment. Configure the AdMob rewarded unit to return reward item `hint_two` and reward amount `1`. Configure its SSV postback URL as:
+`https://YOUR_API_DOMAIN/api/v1/ads/ssv`
 
-Client roles cannot write purchase, subscription, wallet, or wallet-ledger rows. The Node API uses the server-only Supabase service key. Never add that key to Flutter, Web, GitHub Actions artifacts, or the administration browser.
+The server validates the ECDSA signature using Google's rotating public keys and checks the session, unit ID, reward label, amount, timestamp and one-use transaction ID. In release builds, the client does not unlock Hint 2 from the local SDK callback; it waits for the verified Backend receipt. Debug builds always use Google's test rewarded/interstitial units.
 
-## Enablement sequence later
+Ads are initialized only after an authenticated adult player profile is active. Guest and child profiles do not initialize UMP or request ads. The ad service is Android-only in this release; Web keeps the gameplay available and never displays this mobile SDK.
 
-1. Choose the billing provider and identify Google Play product IDs and the web provider's product IDs.
-2. Create products in `store_products` with stable `product_key` values and provider-specific IDs in `platform_product_ids`.
-3. Add the provider's receipt verification and webhook secret to the Node hosting environment only.
-4. Implement the provider adapter in `backend/src/billing/` and verify purchase tokens against the provider API before any entitlement is granted.
-5. Make purchase processing idempotent using provider transaction IDs and wallet transaction idempotency keys. Handle restore, renewal, grace period, cancellation, refund and revoke events.
-6. Add the selected client SDK only after the backend verification path is deployed and tested in sandbox.
-7. For ads, select an SDK that supports the intended child/family audience, implement consent and age-appropriate ad controls, and keep personalized ads disabled for child profiles unless an approved lawful consent flow explicitly permits them.
-8. Enable `ENABLE_PAYMENTS`, `ENABLE_SUBSCRIPTIONS`, or `ENABLE_ADS` only after provider configuration, privacy disclosures, store review, and end-to-end sandbox tests pass.
+Before enabling production ads:
+1. Add the actual app and ad units to AdMob.
+2. Publish the required UMP privacy messages for the intended countries.
+3. Enable SSV for the rewarded unit and test the callback.
+4. Add your production IDs to Codemagic and Backend as described above.
+5. Review Google Play target audience, Families requirements, Data safety and privacy policy disclosures.
 
-## Build flags
+Test IDs must never be used to measure revenue. No ad SDK call should create coins or XP directly on the client.
 
-All flags default to `false`. They are passed as Dart compile-time defines only to control UI visibility. They are not security controls and do not grant products, currencies, or premium access.
+## In-game shop
 
-| Flag | Default | Purpose |
-|---|---:|---|
-| `ENABLE_PAYMENTS` | `false` | Show purchase entry points after a provider is integrated |
-| `ENABLE_SUBSCRIPTIONS` | `false` | Show subscription entry points after receipt/webhook verification is integrated |
-| `ENABLE_ADS` | `false` | Show ad placements only after consent and SDK integration are complete |
+Migration `0011_engagement_competition_hints.sql` adds coin-only cosmetic products. These consume earned virtual coins; they do not collect money and do not represent a Google Play purchase.
 
-No provider SDK is bundled in this release candidate, so the build remains free of unused billing/ads dependencies.
+## Real-money payments and subscriptions (not enabled)
+
+No real-money billing or subscription provider is connected. The existing purchase and subscription schema is only a data foundation. Do not enable `ENABLE_PAYMENTS` or `ENABLE_SUBSCRIPTIONS` until:
+- A payment provider and product IDs are selected.
+- The Backend verifies purchase receipts and provider webhooks.
+- Duplicate transactions, restores, renewals, refunds, grace periods and revocations are handled idempotently.
+- Store disclosures and parental approval requirements are implemented and tested.
+
+Never put a service-role key or purchase verification secret in Flutter, Web, or the Admin browser.
