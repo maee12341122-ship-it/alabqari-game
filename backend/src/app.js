@@ -4,13 +4,15 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { evaluateLevel } from './evaluate.js';
 import { createEngagementRouter } from './engagement_routes.js';
+import { isTournamentRoundPlayable } from './tournament_rules.js';
 
 const startSchema = z.object({
   playerId: z.string().uuid(),
   levelId: z.string().uuid(),
   friendChallengeId: z.string().uuid().optional(),
   dailyChallengeId: z.string().uuid().optional(),
-}).refine((value) => !(value.friendChallengeId && value.dailyChallengeId));
+  tournamentRoundId: z.string().uuid().optional(),
+}).refine((value) => [value.friendChallengeId, value.dailyChallengeId, value.tournamentRoundId].filter(Boolean).length <= 1);
 
 const submitSchema = z.object({
   attemptId: z.string().uuid(),
@@ -33,7 +35,7 @@ const claimSchema = z.object({
     best_stars: z.number().int().min(0).max(3),
     completed: z.boolean(),
     content_version: z.number().int().min(1),
-  }).strict()).max(500),
+  }).strict()).max(1000),
 }).strict();
 
 function bearerToken(req) {
@@ -59,7 +61,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
   });
-  app.use(express.json({ limit: '64kb', strict: true }));
+  app.use(express.json({ limit: '512kb', strict: true }));
 
   const generalLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false });
   const actionLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false });
@@ -96,7 +98,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
     try {
       const parsed = startSchema.safeParse(req.body);
       if (!parsed.success) return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
-      const { playerId, levelId, friendChallengeId, dailyChallengeId } = parsed.data;
+      const { playerId, levelId, friendChallengeId, dailyChallengeId, tournamentRoundId } = parsed.data;
       const player = await ownedPlayer(req.user.id, playerId);
       if (!player) return res.status(403).json({ error: 'player_not_owned' });
 
@@ -151,6 +153,38 @@ export function createApp({ supabase, allowedOrigins = [] }) {
         if (!challenge) return res.status(409).json({ error: 'daily_challenge_not_available' });
       }
 
+      if (tournamentRoundId) {
+        const { data: round, error: roundError } = await supabase
+          .from('tournament_rounds')
+          .select('id,tournament_id,level_id,status,opens_at,closes_at,tournaments!inner(status,starts_at,ends_at)')
+          .eq('id', tournamentRoundId)
+          .eq('level_id', levelId)
+          .maybeSingle();
+        if (roundError) throw roundError;
+        if (!round || !isTournamentRoundPlayable(round, round.tournaments)) {
+          return res.status(409).json({ error: 'tournament_round_not_open' });
+        }
+        const { data: participant, error: participantError } = await supabase
+          .from('tournament_participants')
+          .select('status')
+          .eq('tournament_id', round.tournament_id)
+          .eq('player_id', playerId)
+          .maybeSingle();
+        if (participantError) throw participantError;
+        if (participant?.status !== 'active') return res.status(403).json({ error: 'tournament_registration_required' });
+        if (player.player_kind === 'child') {
+          const { data: parentalSettings, error: parentalError } = await supabase
+            .from('parental_settings')
+            .select('social_features_disabled')
+            .eq('player_id', playerId)
+            .maybeSingle();
+          if (parentalError) throw parentalError;
+          if (parentalSettings?.social_features_disabled !== false) {
+            return res.status(403).json({ error: 'social_features_disabled_by_parent' });
+          }
+        }
+      }
+
       const { data: session, error: sessionError } = await supabase
         .from('attempt_sessions')
         .insert({
@@ -160,6 +194,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
           content_version: level.content_version,
           ...(friendChallengeId ? { friend_challenge_id: friendChallengeId } : {}),
           ...(dailyChallengeId ? { daily_challenge_id: dailyChallengeId } : {}),
+          ...(tournamentRoundId ? { tournament_round_id: tournamentRoundId } : {}),
         })
         .select('id,expires_at')
         .single();

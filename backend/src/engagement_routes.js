@@ -3,6 +3,7 @@ import { createVerify, randomBytes } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { mondayOfWeek, utcDate } from './engagement_calendar.js';
+import { isRegistrationOpen, isTournamentRoundPlayable, rankTournamentParticipants } from './tournament_rules.js';
 
 const claimTaskSchema = z.object({
   playerId: z.string().uuid(),
@@ -33,6 +34,12 @@ const friendCreateSchema = z.object({
 const friendJoinSchema = z.object({
   playerId: z.string().uuid(),
   inviteCode: z.string().trim().min(6).max(16).regex(/^[A-Z0-9]+$/i),
+}).strict();
+
+const adminPlayerStatusSchema = z.object({
+  playerId: z.string().uuid(),
+  isActive: z.boolean(),
+  reason: z.string().trim().min(3).max(250),
 }).strict();
 
 
@@ -568,6 +575,149 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
     // Missing parental settings are treated as disabled, fail-closed.
     return settings?.social_features_disabled === false;
   }
+
+  const tournamentJoinSchema = z.object({
+    playerId: z.string().uuid(),
+    tournamentId: z.string().uuid(),
+  }).strict();
+
+  router.post('/admin/players/status', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = adminPlayerStatusSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
+      const { playerId, isActive, reason } = parsed.data;
+      const { data, error } = await supabase.rpc('admin_set_player_active', {
+        p_actor_user_id: req.user.id,
+        p_player_id: playerId,
+        p_is_active: isActive,
+        p_reason: reason,
+      });
+      if (error) {
+        if (error.code === '42501') return res.status(403).json({ error: 'admin_permission_required' });
+        if (error.code === 'P0002') return res.status(404).json({ error: 'player_profile_not_found' });
+        throw error;
+      }
+      res.json({ ok: true, ...(data ?? {}) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.get('/tournaments/:playerId', requireUser, async (req, res, next) => {
+    try {
+      const playerId = z.string().uuid().safeParse(req.params.playerId);
+      if (!playerId.success) return res.status(400).json({ error: 'invalid_player_id' });
+      if (!(await ownedPlayer(req.user.id, playerId.data))) return res.status(403).json({ error: 'player_not_owned' });
+      const now = new Date();
+      const { data: tournaments, error: tournamentError } = await supabase
+        .from('tournaments')
+        .select('id,slug,title_ar,description_ar,status,registration_opens_at,registration_closes_at,starts_at,ends_at,max_participants')
+        .in('status', ['published', 'active'])
+        .gt('ends_at', now.toISOString())
+        .order('starts_at', { ascending: true })
+        .limit(30);
+      if (tournamentError) throw tournamentError;
+      const tournamentIds = (tournaments ?? []).map((row) => row.id);
+      if (tournamentIds.length === 0) return res.json({ ok: true, tournaments: [] });
+
+      const [roundResult, participantResult] = await Promise.all([
+        supabase.from('tournament_rounds')
+          .select('id,tournament_id,round_number,level_id,opens_at,closes_at,status,game_levels!inner(title_ar,level_number,difficulty)')
+          .in('tournament_id', tournamentIds)
+          .order('round_number', { ascending: true }),
+        supabase.from('tournament_participants')
+          .select('tournament_id,status,total_score,total_stars,rounds_completed,joined_at')
+          .in('tournament_id', tournamentIds)
+          .eq('player_id', playerId.data),
+      ]);
+      if (roundResult.error) throw roundResult.error;
+      if (participantResult.error) throw participantResult.error;
+      const rounds = roundResult.data ?? [];
+      const ownByTournament = new Map((participantResult.data ?? []).map((row) => [row.tournament_id, row]));
+      const result = [];
+      for (const tournament of tournaments ?? []) {
+        const tournamentRounds = rounds.filter((round) => round.tournament_id === tournament.id);
+        const participant = ownByTournament.get(tournament.id) ?? null;
+        const openRound = tournamentRounds.find((round) =>
+          isTournamentRoundPlayable(round, tournament, now));
+        const { data: rankingRows, error: rankingError } = await supabase
+          .from('tournament_participants')
+          .select('player_id,status,total_score,total_stars,rounds_completed,joined_at')
+          .eq('tournament_id', tournament.id)
+          .eq('status', 'active')
+          .order('total_score', { ascending: false })
+          .order('rounds_completed', { ascending: false })
+          .order('total_stars', { ascending: false })
+          .order('joined_at', { ascending: true })
+          .limit(10);
+        if (rankingError) throw rankingError;
+        const leaderboard = rankTournamentParticipants(rankingRows ?? []).map((row) => ({
+          rank: row.rank,
+          score: row.score,
+          roundsCompleted: row.roundsCompleted,
+          stars: row.stars,
+          isCurrentPlayer: row.playerId === playerId.data,
+        }));
+        result.push({
+          id: tournament.id,
+          slug: tournament.slug,
+          title: tournament.title_ar,
+          description: tournament.description_ar,
+          status: tournament.status,
+          startsAt: tournament.starts_at,
+          endsAt: tournament.ends_at,
+          registrationOpen: isRegistrationOpen(tournament, now),
+          joined: participant?.status === 'active',
+          participantStatus: participant?.status ?? null,
+          totalScore: Number(participant?.total_score ?? 0),
+          totalStars: Number(participant?.total_stars ?? 0),
+          roundsCompleted: Number(participant?.rounds_completed ?? 0),
+          rounds: tournamentRounds.map((round) => ({
+            id: round.id,
+            number: round.round_number,
+            levelId: round.level_id,
+            levelTitle: round.game_levels?.title_ar ?? 'جولة',
+            levelNumber: round.game_levels?.level_number ?? 0,
+            difficulty: round.game_levels?.difficulty ?? 'medium',
+            status: round.status,
+            opensAt: round.opens_at,
+            closesAt: round.closes_at,
+          })),
+          currentRound: openRound ? {
+            id: openRound.id,
+            levelId: openRound.level_id,
+            number: openRound.round_number,
+            title: openRound.game_levels?.title_ar ?? 'جولة البطولة',
+          } : null,
+          leaderboard,
+        });
+      }
+      res.json({ ok: true, tournaments: result });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  router.post('/tournaments/join', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = tournamentJoinSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
+      const { playerId, tournamentId } = parsed.data;
+      if (!(await ownedPlayer(req.user.id, playerId))) return res.status(403).json({ error: 'player_not_owned' });
+      if (!(await socialFeaturesAllowed(playerId))) {
+        return res.status(403).json({ error: 'social_features_disabled_by_parent' });
+      }
+      const { data, error } = await supabase.rpc('join_tournament', {
+        p_parent_user_id: req.user.id,
+        p_player_id: playerId,
+        p_tournament_id: tournamentId,
+      });
+      if (error) throw error;
+      res.json({ ok: true, ...(data ?? {}) });
+    } catch (error) {
+      next(error);
+    }
+  });
 
   router.post('/friend-challenges/create', actionLimiter, requireUser, async (req, res, next) => {
     try {
