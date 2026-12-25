@@ -31,3 +31,27 @@ test('memory result must report all published pairs and bounded mistakes', () =>
   assert.equal(evaluateLevel({ kind: 'memory', pairs: ['🐶', '🐱'] }, { matchedPairs: 1, mistakes: 0 }, 50).accepted, false);
   assert.equal(evaluateLevel({ kind: 'memory', pairs: ['🐶'] }, { matchedPairs: 1, mistakes: -1 }, 50).accepted, false);
 });
+
+
+test('evaluates sequence puzzles with Arabic digits and server-derived rewards', () => {
+  const content = {
+    kind: 'sequence',
+    sequence: ['٣', '٦', '٩', '١٢'],
+    options: ['١٤', '١٥', '١٦', '١٨'],
+    answer: '١٥',
+  };
+  const result = evaluateLevel(content, { answer: '15' }, 12);
+  assert.equal(result.accepted, true);
+  assert.equal(result.stars, 3);
+  assert.equal(result.score, 940);
+  assert.equal(result.coinReward, 11);
+});
+
+test('rejects incorrect and malformed sequence puzzle submissions', () => {
+  const content = { kind: 'sequence', sequence: ['1', '2', '3'], options: ['4', '5', '6'], answer: '4' };
+  assert.deepEqual(evaluateLevel(content, { answer: '5' }, 10), { accepted: false, reason: 'incorrect_answer' });
+  assert.deepEqual(evaluateLevel({ ...content, options: ['4', '4', '6'] }, { answer: '4' }, 10), {
+    accepted: false,
+    reason: 'invalid_sequence_content',
+  });
+});

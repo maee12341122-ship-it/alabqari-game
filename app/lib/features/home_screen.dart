@@ -231,7 +231,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     SliverPadding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       sliver: SliverToBoxAdapter(
-                        child: _HeroPanel(completed: _completed),
+                        child: _HeroPanel(
+                          completed: _completed,
+                          total: catalog.worlds.fold<int>(
+                            0,
+                            (sum, world) => sum + world.levels.length,
+                          ),
+                        ),
                       ),
                     ),
                     SliverPadding(
@@ -447,8 +453,9 @@ class _CurrencyPill extends StatelessWidget {
 }
 
 class _HeroPanel extends StatelessWidget {
-  const _HeroPanel({required this.completed});
+  const _HeroPanel({required this.completed, required this.total});
   final int completed;
+  final int total;
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(20),
@@ -476,7 +483,7 @@ class _HeroPanel extends StatelessWidget {
             Column(
               children: [
                 const Text('🏆', style: TextStyle(fontSize: 38)),
-                Text('$completed / 140', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                Text('$completed / $total', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                 const Text('مكتملة', style: TextStyle(color: Colors.white70, fontSize: 11)),
               ],
             ),

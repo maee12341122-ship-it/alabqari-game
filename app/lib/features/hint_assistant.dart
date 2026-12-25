@@ -78,6 +78,15 @@ class _HintAssistantState extends State<HintAssistant> {
         'ابحث عن الأزواج المتطابقة وأكملها بالتتابع.',
       ];
     }
+    if (kind == 'sequence') {
+      final answer = widget.content['answer']?.toString() ?? '';
+      return [
+        'قارن بين كل عدد والذي يليه، ولاحظ مقدار التغير أو النمط المتكرر.',
+        widget.content['explanation_ar']?.toString() ??
+            'ابحث عن قاعدة واحدة تفسر انتقال الأعداد من خطوة إلى التالية.',
+        answer.isEmpty ? 'راجع الخيارات وابحث عن العدد الذي يكمل القاعدة.' : 'الإجابة الصحيحة: $answer',
+      ];
+    }
     return [
       'حدد المطلوب أولاً، ثم استبعد الخيار الذي لا يطابق المعطيات.',
       widget.content['explanation_ar']?.toString() ??

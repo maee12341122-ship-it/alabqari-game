@@ -2318,6 +2318,290 @@
             "level_number": 40
           },
           "id": "2ce5d732-b227-5838-a904-f1576f2afb79"
+        },
+        {
+          "level_number": 41,
+          "title_ar": "تحدي المتتاليات 41",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٣",
+              "٦",
+              "٩",
+              "١٢"
+            ],
+            "options": [
+              "١٤",
+              "١٥",
+              "١٦",
+              "١٨"
+            ],
+            "answer": "١٥",
+            "explanation_ar": "نزيد ٣ في كل خطوة.",
+            "world_slug": "logic",
+            "level_number": 41
+          },
+          "id": "b8a1573a-7572-51a0-a41d-fd8788837358"
+        },
+        {
+          "level_number": 42,
+          "title_ar": "تحدي المتتاليات 42",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٢٠",
+              "١٨",
+              "١٦",
+              "١٤"
+            ],
+            "options": [
+              "١٠",
+              "١١",
+              "١٢",
+              "١٣"
+            ],
+            "answer": "١٢",
+            "explanation_ar": "ننقص ٢ في كل خطوة.",
+            "world_slug": "logic",
+            "level_number": 42
+          },
+          "id": "f6390022-a4d7-55e1-b6b2-f4a36c6ae17f"
+        },
+        {
+          "level_number": 43,
+          "title_ar": "تحدي المتتاليات 43",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٢",
+              "٤",
+              "٨",
+              "١٦"
+            ],
+            "options": [
+              "٢٤",
+              "٣٠",
+              "٣٢",
+              "٣٦"
+            ],
+            "answer": "٣٢",
+            "explanation_ar": "كل عدد يساوي ضعف العدد السابق.",
+            "world_slug": "logic",
+            "level_number": 43
+          },
+          "id": "6223b79b-dadc-5dda-87c9-d9df076cb07f"
+        },
+        {
+          "level_number": 44,
+          "title_ar": "تحدي المتتاليات 44",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٣",
+              "٥",
+              "٩",
+              "١١",
+              "١٥"
+            ],
+            "options": [
+              "١٦",
+              "١٧",
+              "١٨",
+              "١٩"
+            ],
+            "answer": "١٧",
+            "explanation_ar": "النمط يتناوب بين إضافة ٢ ثم إضافة ٤.",
+            "world_slug": "logic",
+            "level_number": 44
+          },
+          "id": "8620cb6e-4033-552b-9a87-948943c2fbcb"
+        },
+        {
+          "level_number": 45,
+          "title_ar": "تحدي المتتاليات 45",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "١",
+              "٤",
+              "٩",
+              "١٦"
+            ],
+            "options": [
+              "٢٠",
+              "٢٤",
+              "٢٥",
+              "٣٦"
+            ],
+            "answer": "٢٥",
+            "explanation_ar": "هذه مربعات الأعداد: ١²، ٢²، ٣²، ٤²، ثم ٥².",
+            "world_slug": "logic",
+            "level_number": 45
+          },
+          "id": "e354151b-095c-5456-9d91-3f1ad349121b"
+        },
+        {
+          "level_number": 46,
+          "title_ar": "تحدي المتتاليات 46",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٢",
+              "٣",
+              "٥",
+              "٨",
+              "١٣"
+            ],
+            "options": [
+              "١٨",
+              "٢٠",
+              "٢١",
+              "٢٣"
+            ],
+            "answer": "٢١",
+            "explanation_ar": "كل عدد يساوي مجموع العددين السابقين.",
+            "world_slug": "logic",
+            "level_number": 46
+          },
+          "id": "bb598506-d6fe-5359-850b-72c5c2a1bc40"
+        },
+        {
+          "level_number": 47,
+          "title_ar": "تحدي المتتاليات 47",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٢",
+              "٥",
+              "١٤",
+              "٤١"
+            ],
+            "options": [
+              "٨١",
+              "١٠٨",
+              "١٢٢",
+              "١٢٣"
+            ],
+            "answer": "١٢٢",
+            "explanation_ar": "نضرب في ٣ ثم نطرح ١ في كل خطوة.",
+            "world_slug": "logic",
+            "level_number": 47
+          },
+          "id": "114d1a5d-6029-5309-82f9-6353c7764b65"
+        },
+        {
+          "level_number": 48,
+          "title_ar": "تحدي المتتاليات 48",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٥",
+              "٩",
+              "١١",
+              "١٥",
+              "١٧"
+            ],
+            "options": [
+              "١٩",
+              "٢٠",
+              "٢١",
+              "٢٣"
+            ],
+            "answer": "٢١",
+            "explanation_ar": "النمط يتناوب بين إضافة ٤ ثم إضافة ٢.",
+            "world_slug": "logic",
+            "level_number": 48
+          },
+          "id": "c53deeb0-73a0-5bda-bbf8-ee791a7bf512"
+        },
+        {
+          "level_number": 49,
+          "title_ar": "تحدي المتتاليات 49",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "١",
+              "٢",
+              "٦",
+              "٢٤",
+              "١٢٠"
+            ],
+            "options": [
+              "٢٤٠",
+              "٣٦٠",
+              "٦٠٠",
+              "٧٢٠"
+            ],
+            "answer": "٧٢٠",
+            "explanation_ar": "نضرب في ٢ ثم ٣ ثم ٤ ثم ٥، وبعدها في ٦.",
+            "world_slug": "logic",
+            "level_number": 49
+          },
+          "id": "5601eec5-b2a7-5b0a-bdda-ce004fc62b87"
+        },
+        {
+          "level_number": 50,
+          "title_ar": "تحدي المتتاليات 50",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "sequence",
+            "instruction_ar": "راقب ترتيب الأعداد، واكتشف القاعدة ثم اختر العدد التالي.",
+            "sequence": [
+              "٨١",
+              "٢٧",
+              "٩",
+              "٣"
+            ],
+            "options": [
+              "٠",
+              "١",
+              "٢",
+              "٦"
+            ],
+            "answer": "١",
+            "explanation_ar": "نقسم على ٣ في كل خطوة.",
+            "world_slug": "logic",
+            "level_number": 50
+          },
+          "id": "7de0aa59-6f99-5ce9-b019-a30685038870"
         }
       ],
       "sort_order": 3,

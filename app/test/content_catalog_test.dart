@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has four worlds and 140 playable levels', () {
+  test('release catalog has four worlds and 150 playable levels', () {
     expect(catalog.worlds.length, 4);
     expect(catalog.worlds.map((world) => world.slug).toSet().length, 4);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 140);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 30, 40, 40]);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 150);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 30, 50, 40]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -33,7 +33,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence'], contains(level.content['kind']));
       }
     }
   });
@@ -57,6 +57,21 @@ void main() {
           final letters = List<String>.from(level.content['letters'] as List)..sort();
           final answer = (level.content['answer'] as String).split('')..sort();
           expect(letters, answer, reason: '${world.slug} level ${level.number}');
+        }
+      }
+    }
+  });
+
+  test('sequence stages have a valid answer and distinct options', () {
+    for (final world in catalog.worlds) {
+      for (final level in world.levels) {
+        if (level.content['kind'] == 'sequence') {
+          final sequence = List<String>.from(level.content['sequence'] as List);
+          final options = List<String>.from(level.content['options'] as List);
+          expect(sequence.length, inInclusiveRange(3, 7), reason: '${world.slug} level ${level.number}');
+          expect(options.length, inInclusiveRange(3, 6), reason: '${world.slug} level ${level.number}');
+          expect(options.toSet().length, options.length, reason: '${world.slug} level ${level.number}');
+          expect(options, contains(level.content['answer']), reason: '${world.slug} level ${level.number}');
         }
       }
     }

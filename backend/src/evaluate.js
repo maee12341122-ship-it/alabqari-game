@@ -30,6 +30,22 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
       return { accepted: false, reason: 'answer_required' };
     }
     correct = normalizeAnswer(submission.answer) === normalizeAnswer(content.answer);
+  } else if (kind === 'sequence') {
+    const validSequence = Array.isArray(content.sequence) &&
+      content.sequence.length >= 3 && content.sequence.length <= 7 &&
+      content.sequence.every((item) => typeof item === 'string' && item.trim().length > 0);
+    const validOptions = Array.isArray(content.options) &&
+      content.options.length >= 3 && content.options.length <= 6 &&
+      content.options.every((item) => typeof item === 'string' && item.trim().length > 0) &&
+      new Set(content.options).size === content.options.length;
+    if (!validSequence || !validOptions || typeof content.answer !== 'string' ||
+        !content.options.includes(content.answer)) {
+      return { accepted: false, reason: 'invalid_sequence_content' };
+    }
+    if (typeof submission.answer !== 'string') {
+      return { accepted: false, reason: 'answer_required' };
+    }
+    correct = normalizeAnswer(submission.answer) === normalizeAnswer(content.answer);
   } else if (kind === 'memory') {
     const expectedPairs = Array.isArray(content.pairs) ? content.pairs.length : 0;
     const matchedPairs = Number(submission.matchedPairs);

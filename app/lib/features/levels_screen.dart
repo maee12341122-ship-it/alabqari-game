@@ -330,6 +330,15 @@ class _GameScreenState extends State<GameScreen> {
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'answer': answer});
                 },
               )
+            else if (kind == 'sequence')
+              SequenceGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (answer) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'answer': answer});
+                },
+              )
             else
               ChoiceGamePanel(
                 key: ValueKey(widget.level.id),
@@ -342,6 +351,123 @@ class _GameScreenState extends State<GameScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class SequenceGamePanel extends StatefulWidget {
+  const SequenceGamePanel({super.key, required this.content, required this.onComplete});
+  final Map<String, dynamic> content;
+  final Future<void> Function(String answer) onComplete;
+
+  @override
+  State<SequenceGamePanel> createState() => _SequenceGamePanelState();
+}
+
+class _SequenceGamePanelState extends State<SequenceGamePanel> {
+  bool _checking = false;
+  bool _wrong = false;
+  String? _message;
+
+  Future<void> _select(String option) async {
+    if (_checking) return;
+    if (option == widget.content['answer']) {
+      setState(() {
+        _checking = true;
+        _wrong = false;
+        _message = 'إجابة صحيحة! أحسنت.';
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (mounted) await widget.onComplete(option);
+      return;
+    }
+    setState(() {
+      _wrong = true;
+      _message = 'هذا الاختيار لا يكمّل النمط. حاول مرة أخرى.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sequence = List<String>.from(widget.content['sequence'] as List);
+    final options = List<String>.from(widget.content['options'] as List);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: Column(
+            children: [
+              const Text('اكتشف النمط', style: TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 14),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 10,
+                children: [
+                  for (final value in sequence)
+                    Container(
+                      constraints: const BoxConstraints(minWidth: 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECE6FF),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: const Color(0xFFD9CCFF)),
+                      ),
+                      child: Text(value, textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.navy, fontSize: 20, fontWeight: FontWeight.w900)),
+                    ),
+                  Container(
+                    constraints: const BoxConstraints(minWidth: 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF3D8),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: AbqariColors.gold, width: 1.5),
+                    ),
+                    child: const Text('؟', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.navy, fontSize: 22, fontWeight: FontWeight.w900)),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        const Text('ما العدد الذي يكمل المتتالية؟', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+        const SizedBox(height: 13),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final option in options)
+              SizedBox(
+                width: (MediaQuery.sizeOf(context).width - 56) / 2,
+                child: OutlinedButton(
+                  onPressed: _checking ? null : () => _select(option),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: AbqariColors.border, width: 1.4),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
+                    padding: const EdgeInsets.symmetric(vertical: 17),
+                  ),
+                  child: Text(option, style: const TextStyle(color: AbqariColors.navy, fontSize: 21, fontWeight: FontWeight.w900)),
+                ),
+              ),
+          ],
+        ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: Text(_message!, textAlign: TextAlign.center, style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green, fontWeight: FontWeight.w800)),
+          ),
+      ],
     );
   }
 }

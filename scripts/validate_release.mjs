@@ -10,8 +10,8 @@ const fail = (message) => { console.error(`FAIL: ${message}`); process.exitCode 
 const assert = (condition, message) => { if (!condition) fail(message); };
 
 assert(catalog.worlds.length === 4, 'expected four worlds');
-assert(allLevels.length === 140, `expected 140 levels, found ${allLevels.length}`);
-const expectedCounts = { memory: 30, math: 30, logic: 40, words: 40 };
+assert(allLevels.length === 150, `expected 150 levels, found ${allLevels.length}`);
+const expectedCounts = { memory: 30, math: 30, logic: 50, words: 40 };
 for (const [slug, expected] of Object.entries(expectedCounts)) {
   const world = catalog.worlds.find((item) => item.slug === slug);
   assert(Boolean(world), `missing world ${slug}`);
@@ -25,7 +25,7 @@ for (const world of catalog.worlds) {
     assert(Number.isInteger(level.level_number) && level.level_number > 0, `${world.slug}: invalid level number`);
     assert(typeof level.title_ar === 'string' && level.title_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing title`);
     const content = level.content;
-    assert(['memory', 'choice', 'word'].includes(content.kind), `unsupported content kind ${content.kind}`);
+    assert(['memory', 'choice', 'word', 'sequence'].includes(content.kind), `unsupported content kind ${content.kind}`);
     assert(typeof content.instruction_ar === 'string' && content.instruction_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing instruction`);
     if (content.kind === 'choice') {
       assert(Array.isArray(content.options) && content.options.length >= 3, `${world.slug}/${level.level_number}: expected at least three choices`);
@@ -37,19 +37,27 @@ for (const world of catalog.worlds) {
       const count = (chars) => [...chars].sort().join('');
       assert(count(content.letters.join('')) === count(content.answer), `${world.slug}/${level.level_number}: word tiles mismatch`);
     }
+    if (content.kind === 'sequence') {
+      assert(Array.isArray(content.sequence) && content.sequence.length >= 3 && content.sequence.length <= 7, `${world.slug}/${level.level_number}: invalid sequence items`);
+      assert(Array.isArray(content.options) && content.options.length >= 3 && content.options.length <= 6, `${world.slug}/${level.level_number}: invalid sequence options`);
+      assert(new Set(content.options).size === content.options.length && content.options.includes(content.answer), `${world.slug}/${level.level_number}: invalid sequence answer/options`);
+    }
   }
 }
 const seed = fs.readFileSync(path.join(root, 'supabase/migrations/0008_release_content_seed.sql'), 'utf8');
 const verifiedSql = fs.readFileSync(path.join(root, 'supabase/migrations/0010_verified_progress.sql'), 'utf8');
 const engagementSql = fs.readFileSync(path.join(root, 'supabase/migrations/0011_engagement_competition_hints.sql'), 'utf8');
 const characterSql = fs.readFileSync(path.join(root, 'supabase/migrations/0012_character_collection_scale.sql'), 'utf8');
+const sequenceSql = fs.readFileSync(path.join(root, 'supabase/migrations/0013_sequence_engine_levels.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
 const levelInsertCount = (seed.match(/insert into public\.game_levels \(/g) ?? []).length;
 const contentInsertCount = (seed.match(/insert into public\.level_content \(/g) ?? []).length;
-assert(levelInsertCount === 140, `SQL seed has ${levelInsertCount} level rows`);
-assert(contentInsertCount === 140, `SQL seed has ${contentInsertCount} content rows`);
+assert(levelInsertCount === 140, `base SQL seed has ${levelInsertCount} level rows`);
+assert(contentInsertCount === 140, `base SQL seed has ${contentInsertCount} content rows`);
+assert((sequenceSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'sequence migration must add ten level rows');
+assert((sequenceSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'sequence migration must add ten content rows');
 assert((seed.match(/insert into public\.game_worlds \(/g) ?? []).length === 4, 'SQL seed must contain four worlds');
 assert((seed.match(/insert into public\.game_modes \(/g) ?? []).length === 4, 'SQL seed must contain four game modes');
 assert((seed.match(/insert into public\.achievements \(/g) ?? []).length === 15, 'SQL seed must contain 15 achievements');
@@ -59,7 +67,10 @@ for (const mascot of ['owl.png', 'robot.png', 'fox.png', 'bird.png']) {
 }
 for (const world of catalog.worlds) {
   assert(seed.includes(world.id), `SQL seed missing world id ${world.id}`);
-  for (const level of world.levels) assert(seed.includes(level.id), `SQL seed missing level id ${level.id}`);
+  for (const level of world.levels) {
+    const source = level.level_number > 40 && world.slug === 'logic' ? sequenceSql : seed;
+    assert(source.includes(level.id), `SQL content migrations missing level id ${level.id}`);
+  }
 }
 const appSource = fs.readdirSync(path.join(root, 'app/lib'), { recursive: true })
   .filter((name) => typeof name === 'string' && name.endsWith('.dart'))
@@ -101,15 +112,21 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 12, `expected 12 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[11].startsWith('0012_'), 'migration series must run from 0001 through 0012');
+assert(migrations.length === 13, `expected 13 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[12].startsWith('0013_'), 'migration series must run from 0001 through 0013');
 for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
   assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
 }
 for (const productKey of ['cosmetic_robot_avatar', 'cosmetic_fox_avatar', 'cosmetic_bird_avatar']) assert(characterSql.includes(productKey), `character migration missing ${productKey}`);
 assert(characterSql.includes('on conflict (product_key) do nothing'), 'character migration must be safe to re-run');
+assert(sequenceSql.includes('on conflict (mode_id,level_number) do nothing') && sequenceSql.includes('on conflict (level_id) do nothing'), 'sequence migration must be safe to re-run');
+assert(sequenceSql.includes("'kind\":'sequence'") || sequenceSql.includes('\"kind\":\"sequence\"'), 'sequence migration must seed sequence content');
 assert(fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes(".order('level_number').limit(1000)"), 'admin level catalogue must support 1,000 levels');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes(".order('level_number').order('id').limit(1000)"), 'engagement catalogue must support 1,000 levels');
+assert(adminSource.includes("'memory', 'choice', 'word', 'sequence'"), 'Admin must accept the sequence engine');
+assert(adminSource.includes("content.kind === 'sequence'"), 'Admin must validate sequence content');
+const homeSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
+assert(homeSource.includes('total: catalog.worlds.fold<int>') && !homeSource.includes('$completed / 140'), 'home progress total must be derived from the loaded catalogue');
 for (const mascot of ['owl_avatar', 'robot_avatar', 'fox_avatar', 'bird_avatar']) {
   assert(appSource.includes(mascot), `Flutter UI missing mascot mapping ${mascot}`);
 }
@@ -122,4 +139,4 @@ for (const file of ['app/assets/images/brand/app_icon.png', 'app/assets/images/b
   assert(fs.existsSync(path.join(root, file)), `missing store asset ${file}`);
 }
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 4 worlds, 140 unique levels, 140 SQL level/content rows, 15 achievements, 4 mascots, 12 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 4 worlds, 150 unique levels (140 base + 10 sequence), 150 SQL level/content rows, 15 achievements, 4 mascots, 13 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
