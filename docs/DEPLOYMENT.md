@@ -39,8 +39,8 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0018_deduction_reasoning_levels.sql` بالترتيب.
-3. تأكد من إضافة العوالم الأربعة والمراحل الـ٢٠٠ والإنجازات الـ١٥، بما فيها المراحل الإضافية التي تضيفها الترحيلات 0013–0018.
+2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0025_admin_player_controls.sql` بالترتيب على مشروع جديد. إذا كانت قاعدة البيانات وصلت إلى `0022_vocabulary_world_levels.sql`، نفّذ `0023_complete_1000_level_catalog.sql` ثم `0024_multi_round_tournaments.sql` ثم `0025_admin_player_controls.sql` بالترتيب. إذا كانت وصلت إلى `0024`، نفّذ `0025` فقط.
+3. تحقق من وجود 10 عوالم و1,000 مرحلة و15 إنجازاً، مع بيانات المحتوى والتلميحات، ثم اختبر RLS بجلسات مختلفة.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. اضبط تأكيد البريد وروابط إعادة التعيين وسياسة كلمات المرور.
 6. لا تعطل RLS ولا تمنح العميل `service_role`.
@@ -61,12 +61,12 @@
 
 انشر مجلد `backend` باستخدام Node.js 22 أو Dockerfile المرفق على خدمة تدعم HTTPS. أضف متغيرات الخادم في لوحة الاستضافة، ولا ترفع ملف `.env`. عيّن `CORS_ORIGINS` إلى نطاق اللعبة ولوحة الإدارة الفعليين، ثم اختبر `/api/v1/health`، تسجيل الدخول، إنشاء ملف لاعب، بدء مرحلة، إرسال إجابة صحيحة وخاطئة، وربط تقدم الضيف.
 
-بعد النشر، أنشئ في Codemagic مجموعة متغيرات باسم `ALABQARI_CLIENT_PROD`، وأضف إليها: `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`API_BASE_URL` و`VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`. علّم القيم السرية Secret، ثم أضف المجموعة إلى قسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
+بعد النشر، أنشئ في Codemagic مجموعة متغيرات باسم `ALABQARI_SUPABASE`، وأضف إليها: `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`API_BASE_URL` و`VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`. علّم القيم السرية Secret، ثم أضف المجموعة إلى قسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
 
 ```yaml
 environment:
   groups:
-    - ALABQARI_CLIENT_PROD
+    - ALABQARI_SUPABASE
   flutter: 3.50.4
   node: 22
   java: 17
@@ -78,12 +78,13 @@ environment:
 
 ## 6. لوحة الإدارة
 
-في هذه الحزمة تستطيع إدارة العوالم ونشرها، وإنشاء المراحل وتحرير محتواها ونشرها. صفحات الإنجازات والمنتجات وسجل الإدارة تعرض البيانات فقط حالياً؛ تعديل تعريفات الإنجازات والمنتجات وإدارة التحديات اليومية ليست واجهات CRUD مكتملة بعد.
+تدعم اللوحة إنشاء العوالم وتحديث نشرها، إنشاء المراحل وتحريرها ونشرها، إدارة التلميحات والمهام والتحديات اليومية، صفحات المنتجات والإنجازات حسب عناصر التحكم المتاحة، وسير عمل إنشاء البطولات والجولات وتحديث حالاتها. لا تعتبر حماية الواجهة بديلاً عن RLS؛ اختبر أدوار المالك والمدير والقراءة فقط على Staging.
 
 تحتاج لوحة الإدارة مشروع Supabase منشوراً ومتغيرين عامين فقط:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_API_BASE_URL` (رابط Backend المنشور عبر HTTPS؛ بدونه تكون أزرار تعطيل/تفعيل ملفات اللاعبين غير فعالة)
 
 من مجلد `admin` نفّذ `npm install --no-audit --no-fund` ثم `npm run build`، وانشر `admin/dist` على HTTPS. صلاحيات جداول الإدارة تقررها RLS والدور المسجل في قاعدة البيانات؛ لا تعتمد على إخفاء الأزرار كوسيلة حماية.
 
@@ -131,6 +132,6 @@ node scripts/validate_release.mjs
 - اعتماد التوقيع الدائم ورفع AAB إلى مسار اختبار داخلي.
 
 
-## Latest content migration
+## آخر ترحيلات المحتوى والبطولات
 
-إذا كانت قاعدة البيانات مطبقة حتى `0017_spatial_reasoning_levels.sql`، نفّذ `0018_deduction_reasoning_levels.sql` لإضافة مراحل الاستنتاج المنطقي ٨١–٩٠ إلى عالم الذكاء. للمشروع الجديد طبّق migrations من 0001 إلى 0018 بالترتيب؛ لا تعِد تطبيق ملف migration يدوياً على قاعدة سبق تحديثها.
+إذا كانت قاعدة البيانات مطبقة حتى `0022_vocabulary_world_levels.sql`، نفّذ `0023_complete_1000_level_catalog.sql` ثم `0024_multi_round_tournaments.sql` ثم `0025_admin_player_controls.sql`. الأول يضيف 490 مستوى لإكمال 10 عوالم × 100 مرحلة ويرفع حد مزامنة الضيف إلى 1,000 سجل؛ الثاني ينشئ البطولات والجولات؛ والثالث يضيف إجراء تعطيل/إعادة تفعيل ملف اللاعب مع صلاحية مالك/مدير وسبب وسجل تدقيق. للمشروع الجديد نفّذ جميع migrations من 0001 إلى 0025 بالترتيب. لا تعِد تطبيق ترحيل سبق نجاحه.
