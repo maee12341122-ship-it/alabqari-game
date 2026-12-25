@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has seven worlds and 510 playable levels', () {
-    expect(catalog.worlds.length, 7);
-    expect(catalog.worlds.map((world) => world.slug).toSet().length, 7);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 510);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40, 100, 100, 100]);
+  test('release catalog has ten worlds and 1,000 playable levels', () {
+    expect(catalog.worlds.length, 10);
+    expect(catalog.worlds.map((world) => world.slug).toSet().length, 10);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 1000);
+    expect(catalog.worlds.map((world) => world.levels.length), List<int>.filled(10, 100));
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -125,8 +125,8 @@ test('matching stages contain unique left and right values in complete pairs', (
 test('arithmetic stages contain bounded expressions and numeric answers', () {
   final mathWorld = catalog.worlds.firstWhere((world) => world.slug == 'math');
   final arithmeticLevels = mathWorld.levels.where((level) => level.content['kind'] == 'arithmetic').toList();
-  expect(arithmeticLevels.length, 10);
-  expect(arithmeticLevels.map((level) => level.number), List<int>.generate(10, (index) => index + 31));
+  expect(arithmeticLevels.length, 70);
+  expect(arithmeticLevels.map((level) => level.number), List<int>.generate(70, (index) => index + 31));
   for (final level in arithmeticLevels) {
     final expression = level.content['expression'] as String;
     final answer = level.content['answer'] as String;
@@ -142,6 +142,10 @@ test('spatial stages contain valid grids and four unique rotation options', () {
   final spatialLevels = logicWorld.levels.where((level) => level.content['kind'] == 'spatial').toList();
   expect(spatialLevels.length, 10);
   expect(spatialLevels.map((level) => level.number), List<int>.generate(10, (index) => index + 71));
+  final shapesWorld = catalog.worlds.firstWhere((world) => world.slug == 'shapes');
+  final worldSpatialLevels = shapesWorld.levels.where((level) => level.content['kind'] == 'spatial').toList();
+  expect(worldSpatialLevels.length, 100);
+  expect(shapesWorld.modeKey, 'spatial');
 
   List<int> rotate(List<int> cells, int size, int steps) {
     var current = List<int>.from(cells);
@@ -364,4 +368,30 @@ test('pattern-discovery stages have one valid missing cell and a unique derived 
     expect(categories.values.every((count) => count == 10), isTrue);
   });
 
+});
+
+
+test('three new worlds use supported engines and contain one hundred levels each', () {
+  final shapes = catalog.worlds.firstWhere((world) => world.slug == 'shapes');
+  final classification = catalog.worlds.firstWhere((world) => world.slug == 'classification');
+  final adventure = catalog.worlds.firstWhere((world) => world.slug == 'adventure');
+  expect(shapes.levels.length, 100);
+  expect(shapes.levels.every((level) => level.content['kind'] == 'spatial'), isTrue);
+  expect(classification.levels.length, 100);
+  expect(classification.levels.every((level) => level.content['kind'] == 'matching'), isTrue);
+  expect(adventure.levels.length, 100);
+  expect(adventure.levels.every((level) => level.content['kind'] == 'ordering'), isTrue);
+  expect(classification.levels.every((level) => (level.content['pairs'] as List).length >= 3), isTrue);
+  expect(adventure.levels.every((level) => (level.content['answer'] as List).length == (level.content['items'] as List).length), isTrue);
+});
+
+test('every world has exactly one hundred stages and world identity keys are unique', () {
+  final slugs = catalog.worlds.map((world) => world.slug).toSet();
+  final modeKeys = catalog.worlds.map((world) => world.modeKey).toSet();
+  expect(slugs.length, 10);
+  expect(modeKeys.length, 10);
+  for (final world in catalog.worlds) {
+    expect(world.levels.length, 100, reason: world.slug);
+    expect(world.levels.map((level) => level.id).toSet().length, 100, reason: world.slug);
+  }
 });
