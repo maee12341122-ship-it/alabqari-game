@@ -7,8 +7,9 @@ workflows:
     environment:
       flutter: 3.50.4
       node: 22
+      java: 17
       groups:
-        - ALABQARI_SUPABASE_PROD
+        - ALABQARI_SUPABASE
       vars:
         APP_BUILD_NAME: 1.0.0
     scripts:
@@ -41,6 +42,9 @@ workflows:
           set -euo pipefail
           cd admin
           npm install --no-audit --no-fund
+          VITE_SUPABASE_URL="${VITE_SUPABASE_URL:-${SUPABASE_URL:-}}" \
+          VITE_SUPABASE_PUBLISHABLE_KEY="${VITE_SUPABASE_PUBLISHABLE_KEY:-${SUPABASE_PUBLISHABLE_KEY:-}}" \
+          VITE_API_BASE_URL="${VITE_API_BASE_URL:-${API_BASE_URL:-}}" \
           npm run build
           test -s dist/index.html
       - name: Resolve Flutter dependencies and run quality gates
@@ -70,7 +74,7 @@ workflows:
           start = source.index(marker)
           value_marker = 'android:value="'
           value_start = source.index(value_marker, start) + len(value_marker)
-          value_end = source.index(""", value_start)
+          value_end = source.index('"', value_start)
           manifest.write_text(source[:value_start] + app_id + source[value_end:], encoding="utf-8")
           PY_ADS
           fi
