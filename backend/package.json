@@ -4,12 +4,14 @@
   "private": true,
   "type": "module",
   "description": "Trusted API for AL ABQARI progress, player sessions and guest synchronization.",
-  "engines": { "node": ">=22.0.0" },
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "test": "node --test",
-    "check": "node --check src/app.js && node --check src/evaluate.js && node --check src/engagement_calendar.js && node --check src/engagement_routes.js && node --check src/server.js"
+    "check": "node --check src/app.js && node --check src/evaluate.js && node --check src/engagement_calendar.js && node --check src/engagement_routes.js && node --check src/server.js && node --check src/tournament_rules.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
