@@ -181,18 +181,38 @@ class _AccountScreenState extends State<AccountScreen> {
     if (client == null || token == null || !AppConfig.apiConfigured) return null;
     if (!force && !(await _store.hasPendingSync())) return null;
     try {
+      // Capture the snapshot revision before exporting. If the player records
+      // more progress while the request is in flight, the store keeps the
+      // outbox dirty and rotates its idempotency key for the next snapshot.
+      final syncedRevision = await _store.pendingSyncRevision();
       final rows = await _store.exportSyncProgress();
       if (rows.isEmpty) {
-        await _store.markPendingSyncCompleted();
+        await _store.markPendingSyncCompleted(syncedRevision: syncedRevision);
         return {'importedLevels': 0};
       }
       final result = await _api.claimGuestProgress(
         accessToken: token,
         playerId: playerId,
-        claimId: _store.createOperationId(),
+        claimId: await _store.pendingSyncOperationId(playerId: playerId),
         progress: rows,
       );
-      await _store.markPendingSyncCompleted();
+
+      // Do not close the local outbox merely because the claim request returned.
+      // First refresh server-verified progress and wallet; if this fails, retry
+      // the same claim id safely on the next connection.
+      final cloud = await _api.getProgress(accessToken: token, playerId: playerId);
+      final cloudProgress = cloud['progress'];
+      if (cloudProgress is List) {
+        await _store.importCloudProgress(cloudProgress);
+      }
+      final wallet = cloud['wallet'];
+      if (wallet is Map) {
+        await _store.setCloudWallet(
+          coins: (wallet['coins_balance'] as num?)?.toInt() ?? 0,
+          xp: (wallet['xp_balance'] as num?)?.toInt() ?? 0,
+        );
+      }
+      await _store.markPendingSyncCompleted(syncedRevision: syncedRevision);
       return result;
     } catch (_) {
       // Keep the local queue pending and retry after the next successful connection.
@@ -401,7 +421,7 @@ class _AccountScreenState extends State<AccountScreen> {
                                   child: Image.asset(
                                     _mascotAssetForCosmetic(_activeCosmeticKey)!,
                                     fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.face_rounded),
+                                    errorBuilder: (_, _, _) => const Icon(Icons.face_rounded),
                                   ),
                                 ),
                         ),

@@ -735,7 +735,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                       child: Image.asset(
                         _mascotAssetForCosmetic(cosmeticKey)!,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome_rounded),
+                        errorBuilder: (_, _, _) => const Icon(Icons.auto_awesome_rounded),
                       ),
                     ),
             ),
