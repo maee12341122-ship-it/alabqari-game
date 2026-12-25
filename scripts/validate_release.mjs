@@ -11,16 +11,16 @@ const allLevels = catalog.worlds.flatMap((world) => world.levels.map((level) => 
 const fail = (message) => { console.error(`FAIL: ${message}`); process.exitCode = 1; };
 const assert = (condition, message) => { if (!condition) fail(message); };
 
-assert(catalog.worlds.length === 7, 'expected seven worlds');
-assert(allLevels.length === 510, `expected 510 levels, found ${allLevels.length}`);
-const expectedCounts = { memory: 30, math: 40, logic: 100, words: 40, focus: 100, knowledge: 100, vocabulary: 100 };
+assert(catalog.worlds.length === 10, `expected ten worlds, found ${catalog.worlds.length}`);
+assert(allLevels.length === 1000, `expected 1,000 levels, found ${allLevels.length}`);
+const expectedCounts = { memory: 100, math: 100, logic: 100, words: 100, focus: 100, knowledge: 100, vocabulary: 100, shapes: 100, classification: 100, adventure: 100 };
 for (const [slug, expected] of Object.entries(expectedCounts)) {
   const world = catalog.worlds.find((item) => item.slug === slug);
   assert(Boolean(world), `missing world ${slug}`);
   assert(world?.levels.length === expected, `${slug}: expected ${expected}, got ${world?.levels.length}`);
 }
 const focusWorld = catalog.worlds.find((world) => world.slug === 'focus');
-assert(focusWorld?.mode_key === 'memory', 'focus world must reuse the memory engine');
+assert(focusWorld?.mode_key === 'focus', 'focus world must have its own progress/achievement mode key while using memory content');
 const focusSignatures = (focusWorld?.levels ?? []).map((level) => [...level.content.pairs].sort().join('|'));
 assert(new Set(focusSignatures).size === 100, 'focus world must contain 100 distinct pair sets');
 
@@ -63,6 +63,13 @@ for (const level of vocabularyWorld?.levels ?? []) {
   vocabularyCategories.set(content.category_ar, (vocabularyCategories.get(content.category_ar) ?? 0) + 1);
 }
 assert(vocabularyCategories.size === 10 && [...vocabularyCategories.values()].every((count) => count === 10), 'vocabulary world must have ten categories with ten words each');
+
+const shapesWorld = catalog.worlds.find((world) => world.slug === 'shapes');
+assert(shapesWorld?.mode_key === 'spatial', 'shapes world must reuse spatial engine');
+const classificationWorld = catalog.worlds.find((world) => world.slug === 'classification');
+assert(classificationWorld?.mode_key === 'matching', 'classification world must reuse matching engine');
+const adventureWorld = catalog.worlds.find((world) => world.slug === 'adventure');
+assert(adventureWorld?.mode_key === 'ordering', 'adventure world must reuse ordering engine');
 
 
 const ids = new Set();
@@ -158,6 +165,9 @@ const patternSql = fs.readFileSync(path.join(root, 'supabase/migrations/0019_pat
 const focusSql = fs.readFileSync(path.join(root, 'supabase/migrations/0020_focus_world_levels.sql'), 'utf8');
 const knowledgeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0021_knowledge_world_levels.sql'), 'utf8');
 const vocabularySql = fs.readFileSync(path.join(root, 'supabase/migrations/0022_vocabulary_world_levels.sql'), 'utf8');
+const completeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0023_complete_1000_level_catalog.sql'), 'utf8');
+const tournamentSql = fs.readFileSync(path.join(root, 'supabase/migrations/0024_multi_round_tournaments.sql'), 'utf8');
+const playerAdminSql = fs.readFileSync(path.join(root, 'supabase/migrations/0025_admin_player_controls.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -165,9 +175,15 @@ const levelInsertCount = (seed.match(/insert into public\.game_levels \(/g) ?? [
 const contentInsertCount = (seed.match(/insert into public\.level_content \(/g) ?? []).length;
 assert(levelInsertCount === 140, `base SQL seed has ${levelInsertCount} level rows`);
 assert(contentInsertCount === 140, `base SQL seed has ${contentInsertCount} content rows`);
-const totalSqlLevels = levelInsertCount + [sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql, deductionSql, patternSql].reduce((sum, source) => sum + (source.match(/insert into public\.game_levels \(/g) ?? []).length, 0) + (focusSql.match(/insert into public\.game_levels \(/g) ?? []).length + (knowledgeSql.match(/insert into public\.game_levels \(/g) ?? []).length + (vocabularySql.match(/insert into public\.game_levels \(/g) ?? []).length;
-const totalSqlContent = contentInsertCount + [sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql, deductionSql, patternSql].reduce((sum, source) => sum + (source.match(/insert into public\.level_content \(/g) ?? []).length, 0) + (focusSql.match(/insert into public\.level_content \(/g) ?? []).length + (knowledgeSql.match(/insert into public\.level_content \(/g) ?? []).length + (vocabularySql.match(/insert into public\.level_content \(/g) ?? []).length;
-assert(totalSqlLevels === 510 && totalSqlContent === 510, `all migrations must contain 510 level/content rows, found ${totalSqlLevels}/${totalSqlContent}`);
+const baseEngineSql = [sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql, deductionSql, patternSql];
+const countRows = (source, table) => (source.match(new RegExp(`insert into public\\.${table}\\s*\\(`, 'g')) ?? []).length;
+const totalSqlLevels = countRows(seed, 'game_levels') + baseEngineSql.reduce((sum, source) => sum + countRows(source, 'game_levels'), 0) + countRows(focusSql, 'game_levels') + countRows(knowledgeSql, 'game_levels') + countRows(vocabularySql, 'game_levels') + countRows(completeSql, 'game_levels');
+const totalSqlContent = countRows(seed, 'level_content') + baseEngineSql.reduce((sum, source) => sum + countRows(source, 'level_content'), 0) + countRows(focusSql, 'level_content') + countRows(knowledgeSql, 'level_content') + countRows(vocabularySql, 'level_content') + countRows(completeSql, 'level_content');
+assert(totalSqlLevels === 1000 && totalSqlContent === 1000, `all migrations must contain 1,000 level/content rows, found ${totalSqlLevels}/${totalSqlContent}`);
+assert(countRows(completeSql, 'game_levels') === 490 && countRows(completeSql, 'level_content') === 490, 'completion migration must add exactly 490 levels and content rows');
+assert(countRows(completeSql, 'game_worlds') === 3 && countRows(completeSql, 'game_modes') === 3, 'completion migration must add exactly three worlds and three modes');
+assert(completeSql.includes('jsonb_array_length(p_progress) > 1000'), 'guest progress sync must accept up to 1,000 level records');
+
 assert((sequenceSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'sequence migration must add ten level rows');
 assert((sequenceSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'sequence migration must add ten content rows');
 assert((orderingSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'ordering migration must add ten level rows');
@@ -257,14 +273,18 @@ for (const mascot of ['owl.png', 'robot.png', 'fox.png', 'bird.png']) {
   assert(fs.existsSync(path.join(root, 'app/assets/images/mascots', mascot)), `missing mascot asset ${mascot}`);
 }
 for (const world of catalog.worlds) {
-  const worldSql = world.slug === 'focus' ? focusSql : (world.slug === 'knowledge' ? knowledgeSql : (world.slug === 'vocabulary' ? vocabularySql : seed));
+  const worldSql = ['focus','knowledge','vocabulary'].includes(world.slug) ? ({focus:focusSql,knowledge:knowledgeSql,vocabulary:vocabularySql}[world.slug]) : (['shapes','classification','adventure'].includes(world.slug) ? completeSql : seed);
   assert(worldSql.includes(world.id), `SQL content migrations missing world id ${world.id}`);
   for (const level of world.levels) {
     let source = seed;
     if (world.slug === 'focus') source = focusSql;
     else if (world.slug === 'knowledge') source = knowledgeSql;
     else if (world.slug === 'vocabulary') source = vocabularySql;
+    else if (world.slug === 'memory' && level.level_number > 30) source = completeSql;
+    else if (['shapes','classification','adventure'].includes(world.slug)) source = completeSql;
+    else if (world.slug === 'math' && level.level_number > 40) source = completeSql;
     else if (world.slug === 'math' && level.level_number > 30) source = arithmeticSql;
+    else if (world.slug === 'words' && level.level_number > 40) source = completeSql;
     else if (world.slug === 'logic' && level.level_number > 90) source = patternSql;
     else if (world.slug === 'logic' && level.level_number > 80) source = deductionSql;
     else if (world.slug === 'logic' && level.level_number > 70) source = spatialSql;
@@ -312,6 +332,31 @@ for (const [, escapedJson, checksum, levelId] of vocabularySqlRows) {
 }
 
 
+const completeSqlRows = [...completeSql.matchAll(/select id,1,'(.*?)'::jsonb,'\[\]'::jsonb,'([0-9a-f]{64})'\s*from public\.game_levels where id='([0-9a-f-]{36})'::uuid/gs)];
+assert(completeSqlRows.length === 490, `completion migration must contain 490 checksum-backed content rows, found ${completeSqlRows.length}`);
+for (const [, escapedJson, checksum, levelId] of completeSqlRows) {
+  const rawJson = escapedJson.replace(/''/g, "'");
+  let sqlContent;
+  try { sqlContent = JSON.parse(rawJson); } catch { fail(`completion migration has invalid JSON for ${levelId}`); continue; }
+  const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
+  assert(actualHash === checksum, `completion migration checksum mismatch for ${levelId}`);
+  const catalogLevel = allLevels.find((level) => level.id === levelId);
+  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `completion SQL content differs from offline catalog for ${levelId}`);
+}
+
+const tournamentRoutes = fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8');
+const tournamentApp = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
+assert(tournamentSql.includes('create table if not exists public.tournaments') && tournamentSql.includes('create table if not exists public.tournament_rounds'), 'tournament schema must include tournament and round tables');
+assert(tournamentSql.includes('create table if not exists public.tournament_participants') && tournamentSql.includes('create table if not exists public.tournament_round_entries'), 'tournament schema must include participant and round-entry ledgers');
+assert(tournamentSql.includes('join_tournament') && tournamentSql.includes('apply_tournament_round_result_after_attempt'), 'tournament schema must include registration RPC and server result trigger');
+assert(tournamentRoutes.includes("router.get('/tournaments/:playerId'") && tournamentRoutes.includes("router.post('/tournaments/join'"), 'Backend must expose tournament listing and registration');
+assert(tournamentApp.includes('tournament_round_id: tournamentRoundId'), 'attempt sessions must bind tournament round identifiers');
+assert(tournamentApp.includes("express.json({ limit: '512kb'"), 'API request body must safely support the 1,000-stage progress envelope');
+
+const tournamentRules = fs.readFileSync(path.join(root, 'backend/src/tournament_rules.js'), 'utf8');
+assert(tournamentRules.includes('isRegistrationOpen') && tournamentRules.includes('isTournamentRoundPlayable') && tournamentRules.includes('rankTournamentParticipants'), 'tournament date and ranking rules must be independently testable');
+
+
 
 const appSource = fs.readdirSync(path.join(root, 'app/lib'), { recursive: true })
   .filter((name) => typeof name === 'string' && name.endsWith('.dart'))
@@ -353,8 +398,15 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 22, `expected 22 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[21].startsWith('0022_'), 'migration series must run from 0001 through 0022');
+assert(migrations.length === 25, `expected 25 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[24].startsWith('0025_'), 'migration series must run from 0001 through 0025');
+assert(completeSql.includes('on conflict (mode_id,level_number) do nothing') && completeSql.includes('on conflict (level_id) do nothing'), '1,000-level migration must be safe to re-run');
+assert(tournamentSql.includes('tournament_round_entries') && tournamentSql.includes('join_tournament') && tournamentSql.includes('apply_tournament_round_result_after_attempt') && tournamentSql.includes('validate_tournament_publish') && tournamentSql.includes('validate_tournament_round'), 'tournament migration must include round ledger, schedule validation and server result trigger');
+assert(tournamentSql.includes('v_session.player_id <> new.player_id') && tournamentSql.includes('participant_disqualified'), 'tournament result must bind the attempt session to its player and prevent disqualified re-entry');
+assert(tournamentSql.includes('grant insert, update, delete on public.tournaments, public.tournament_rounds to authenticated'), 'Admin must have table privileges required by tournament RLS write policies');
+assert(playerAdminSql.includes('admin_set_player_active') && playerAdminSql.includes('admin_permission_required'), 'player controls must verify owner/admin role');
+assert(playerAdminSql.includes('admin_audit_logs') && playerAdminSql.includes('char_length(v_reason) < 3'), 'player controls must require a reason and write an audit record');
+assert(playerAdminSql.includes('revoke all on function public.admin_set_player_active') && playerAdminSql.includes('to service_role'), 'player status RPC must be service-role only');
 for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
   assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
 }
@@ -378,10 +430,29 @@ assert(appSource.includes('MatchingGamePanel') && appSource.includes("kind == 'm
 assert(adminSource.includes("content.kind === 'sequence'"), 'Admin must validate sequence content');
 const homeSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
 assert(homeSource.includes('total: catalog.worlds.fold<int>') && !homeSource.includes('$completed / 140'), 'home progress total must be derived from the loaded catalogue');
+assert(homeSource.includes('range(offset, offset + pageSize - 1)'), 'cloud catalog fetch must be paginated for the 1,000-level content set');
+assert(homeSource.includes('Color(0xFFE8ECFF)') || homeSource.includes('Color(0xFFE8F1FF)'), 'home world styles must include the three new worlds');
 for (const mascot of ['owl_avatar', 'robot_avatar', 'fox_avatar', 'bird_avatar']) {
   assert(appSource.includes(mascot), `Flutter UI missing mascot mapping ${mascot}`);
 }
 assert(backendPackage.scripts.check.includes('src/engagement_routes.js') && backendPackage.scripts.check.includes('src/engagement_calendar.js'), 'Backend check must include engagement routes');
+assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('tournamentRoundId'), 'Backend must bind tournament rounds into attempt sessions');
+assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes("router.get('/tournaments/:playerId'"), 'Backend must list multi-round tournaments');
+assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes("router.post('/tournaments/join'"), 'Backend must register players into tournaments');
+const adminPlayersBackend = fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8');
+assert(adminPlayersBackend.includes("router.post('/admin/players/status'"), 'Backend must expose the protected player status endpoint');
+assert(adminPlayersBackend.includes('admin_set_player_active') && adminPlayersBackend.includes('req.user.id'), 'player status endpoint must bind the actor to the authenticated user');
+assert(fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes('data-tab="players"') && fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes('VITE_API_BASE_URL'), 'Admin must expose a configured player management page');
+assert(fs.existsSync(path.join(root, 'admin/.env.example')), 'Admin API/DB environment example must be present');
+assert(fs.readFileSync(path.join(root, 'app/lib/features/engagement_hub_screen.dart'), 'utf8').includes("Tab(text: 'البطولات')"), 'Flutter engagement hub must display tournaments');
+assert(fs.readFileSync(path.join(root, 'app/lib/core/local_progress_store.dart'), 'utf8').includes('pendingSyncOperationId'), 'Offline sync must reuse a stable idempotency key across retries');
+const localSyncStore = fs.readFileSync(path.join(root, 'app/lib/core/local_progress_store.dart'), 'utf8');
+assert(localSyncStore.includes('_pendingSyncTargetPlayerKey') && localSyncStore.includes('existingTarget == playerId'), 'sync idempotency key must be scoped to the destination player');
+assert(localSyncStore.includes('currentRevision == syncedRevision') && localSyncStore.includes('_pendingSyncOperationKey'), 'sync must retain a stable pending operation id until the snapshot revision is safely closed');
+const homeSyncSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
+const cloudRefreshIndex = homeSyncSource.indexOf("await _api.getProgress(accessToken: token, playerId: playerId)");
+const syncFinalizeIndex = homeSyncSource.indexOf('await _store.markPendingSyncCompleted(syncedRevision: syncedRevision);', cloudRefreshIndex);
+assert(cloudRefreshIndex >= 0 && syncFinalizeIndex > cloudRefreshIndex, 'sync outbox must remain pending until cloud state refresh succeeds');
 assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('order: z.array(z.string().min(1).max(100)).min(3).max(6).optional()'), 'Backend submit schema must accept bounded ordering submissions');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'ordering'"), 'Backend evaluator must support ordering content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'matching'"), 'Backend evaluator must support matching content');
@@ -415,4 +486,4 @@ assert(adminSource.includes("content.kind === 'pattern'") && adminSource.include
 assert(adminSource.includes("content.kind === 'word'") && adminSource.includes('each tile must be one character') === false, 'Admin must validate word-stage content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolvePatternAnswer'), 'Backend must derive pattern answers from the grid rule');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 7 worlds, 510 unique levels (410 existing + 100 vocabulary word), 510 SQL level/content rows, 15 achievements, 4 mascots, 22 migrations, all ten game engines, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 25 migrations, all ten game engines, multi-round tournaments, audited admin player controls, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
