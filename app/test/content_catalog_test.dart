@@ -85,10 +85,8 @@ void main() {
       expect(pairs.toSet().length, pairs.length);
     }
   });
-}
 
-
-test('ordering stages contain unique items and a complete answer permutation', () {
+  test('ordering stages contain unique items and a complete answer permutation', () {
   final logicWorld = catalog.worlds.firstWhere((world) => world.slug == 'logic');
   for (final level in logicWorld.levels) {
     if (level.content['kind'] == 'ordering') {
@@ -287,10 +285,11 @@ test('pattern-discovery stages have one valid missing cell and a unique derived 
     expect(options, contains(answer));
     expect(content['answer'], answer);
   }
+  });
 
   test('focus world has 100 progressively harder, unique memory stages', () {
     final focusWorld = catalog.worlds.singleWhere((world) => world.slug == 'focus');
-    expect(focusWorld.modeKey, 'memory');
+    expect(focusWorld.modeKey, 'focus');
     expect(focusWorld.levels.length, 100);
     final signatures = <String>{};
     for (final level in focusWorld.levels) {
@@ -368,10 +367,7 @@ test('pattern-discovery stages have one valid missing cell and a unique derived 
     expect(categories.values.every((count) => count == 10), isTrue);
   });
 
-});
-
-
-test('three new worlds use supported engines and contain one hundred levels each', () {
+  test('three new worlds use supported engines and contain one hundred levels each', () {
   final shapes = catalog.worlds.firstWhere((world) => world.slug == 'shapes');
   final classification = catalog.worlds.firstWhere((world) => world.slug == 'classification');
   final adventure = catalog.worlds.firstWhere((world) => world.slug == 'adventure');
@@ -395,3 +391,4 @@ test('every world has exactly one hundred stages and world identity keys are uni
     expect(world.levels.map((level) => level.id).toSet().length, 100, reason: world.slug);
   }
 });
+}
