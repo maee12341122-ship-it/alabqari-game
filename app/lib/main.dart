@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,10 +12,17 @@ import 'features/home_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (AppConfig.supabaseConfigured) {
-    await Supabase.initialize(
-      url: AppConfig.supabaseUrl,
-      publishableKey: AppConfig.supabasePublishableKey,
-    );
+    try {
+      // Startup must not depend on network or remote storage availability.
+      await Supabase.initialize(
+        url: AppConfig.supabaseUrl,
+        publishableKey: AppConfig.supabasePublishableKey,
+      ).timeout(const Duration(seconds: 8));
+    } on TimeoutException {
+      debugPrint('Supabase initialization timed out; starting in offline mode.');
+    } catch (error) {
+      debugPrint('Supabase initialization failed; starting in offline mode: $error');
+    }
   }
   runApp(const ProviderScope(child: AbqariApp()));
 }
