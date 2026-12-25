@@ -146,7 +146,7 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
           .eq('status', 'published')
           .eq('game_modes.status', 'published')
           .eq('game_modes.game_worlds.status', 'published')
-          .order('level_number').order('id').limit(300),
+          .order('level_number').order('id').limit(1000),
       ]);
       for (const result of [seasonResult, challengeResult, taskResult, progressResult, productResult, settingsResult, levelCatalogResult]) {
         if (result.error) throw result.error;

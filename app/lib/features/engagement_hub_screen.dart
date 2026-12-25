@@ -526,6 +526,14 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
   }
 
+  String? _mascotAssetForCosmetic(String? key) => switch (key) {
+        'owl_avatar' => 'assets/images/mascots/owl.png',
+        'robot_avatar' => 'assets/images/mascots/robot.png',
+        'fox_avatar' => 'assets/images/mascots/fox.png',
+        'bird_avatar' => 'assets/images/mascots/bird.png',
+        _ => null,
+      };
+
   Widget _storeTab() {
     final products = List<Map<String, dynamic>>.from(
       (_snapshot?['products'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
@@ -546,8 +554,19 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: isEquipped ? const Color(0xFFFFF1CC) : null,
-              child: Icon(isEquipped ? Icons.check_circle_rounded : Icons.auto_awesome_rounded,
-                  color: isEquipped ? AbqariColors.gold : AbqariColors.purple),
+              child: _mascotAssetForCosmetic(cosmeticKey) == null
+                  ? Icon(
+                      isEquipped ? Icons.check_circle_rounded : Icons.auto_awesome_rounded,
+                      color: isEquipped ? AbqariColors.gold : AbqariColors.purple,
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Image.asset(
+                        _mascotAssetForCosmetic(cosmeticKey)!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome_rounded),
+                      ),
+                    ),
             ),
             title: Text(product['title_ar']?.toString() ?? 'عنصر'),
             subtitle: Text('${product['description_ar'] ?? ''}  ·  $cost عملة'),

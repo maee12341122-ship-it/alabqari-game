@@ -211,7 +211,7 @@ async function renderLevels(target) {
   await loadWorldModeData();
   const { data: levels, error } = await supabase.from('game_levels')
     .select('id,mode_id,level_number,title_ar,difficulty,status,content_version,game_modes(title_ar,game_worlds(title_ar))')
-    .order('level_number').limit(300);
+    .order('level_number').limit(1000);
   if (error) throw error;
   target.innerHTML = `
     <div class="section-heading"><div><h2>المراحل</h2><p class="muted">يمكنك إنشاء مرحلة جديدة أو تعديل محتواها بصيغة JSON والتحكم في نشرها.</p></div><button id="new-level" class="primary">+ مرحلة جديدة</button></div>
@@ -408,8 +408,8 @@ async function renderEngagement(target) {
     { count: earnedTransactions, error: walletError },
   ] = await Promise.all([
     supabase.from('task_definitions').select('id,task_key,title_ar,description_ar,period,target_count,reward_coins,reward_xp,status').order('period').order('task_key'),
-    supabase.from('level_hints').select('level_id,hint_one,hint_two,hint_three').limit(250),
-    supabase.from('game_levels').select('id,level_number,title_ar,mode_id,game_modes(title_ar)').eq('status','published').order('level_number').limit(250),
+    supabase.from('level_hints').select('level_id,hint_one,hint_two,hint_three').limit(1000),
+    supabase.from('game_levels').select('id,level_number,title_ar,mode_id,game_modes(title_ar)').eq('status','published').order('level_number').limit(1000),
     supabase.from('daily_challenges').select('id,challenge_date,title_ar,reward_coins,level_id,status').order('challenge_date',{ascending:false}).limit(14),
     supabase.from('player_daily_activity').select('player_id', { count: 'exact', head: true }).gte('activity_date', sinceDate),
     supabase.from('level_attempts').select('id', { count: 'exact', head: true }).gte('played_at', since).eq('validation_status', 'accepted').eq('completed', true),

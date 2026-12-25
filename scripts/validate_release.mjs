@@ -42,6 +42,7 @@ for (const world of catalog.worlds) {
 const seed = fs.readFileSync(path.join(root, 'supabase/migrations/0008_release_content_seed.sql'), 'utf8');
 const verifiedSql = fs.readFileSync(path.join(root, 'supabase/migrations/0010_verified_progress.sql'), 'utf8');
 const engagementSql = fs.readFileSync(path.join(root, 'supabase/migrations/0011_engagement_competition_hints.sql'), 'utf8');
+const characterSql = fs.readFileSync(path.join(root, 'supabase/migrations/0012_character_collection_scale.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -100,10 +101,17 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 11, `expected 11 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[10].startsWith('0011_'), 'migration series must run from 0001 through 0011');
+assert(migrations.length === 12, `expected 12 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[11].startsWith('0012_'), 'migration series must run from 0001 through 0012');
 for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
   assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
+}
+for (const productKey of ['cosmetic_robot_avatar', 'cosmetic_fox_avatar', 'cosmetic_bird_avatar']) assert(characterSql.includes(productKey), `character migration missing ${productKey}`);
+assert(characterSql.includes('on conflict (product_key) do nothing'), 'character migration must be safe to re-run');
+assert(fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes(".order('level_number').limit(1000)"), 'admin level catalogue must support 1,000 levels');
+assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes(".order('level_number').order('id').limit(1000)"), 'engagement catalogue must support 1,000 levels');
+for (const mascot of ['owl_avatar', 'robot_avatar', 'fox_avatar', 'bird_avatar']) {
+  assert(appSource.includes(mascot), `Flutter UI missing mascot mapping ${mascot}`);
 }
 assert(backendPackage.scripts.check.includes('src/engagement_routes.js') && backendPackage.scripts.check.includes('src/engagement_calendar.js'), 'Backend check must include engagement routes');
 assert(verifiedSql.includes('add column if not exists server_verified'), 'verified-progress migration must add server_verified');
@@ -114,4 +122,4 @@ for (const file of ['app/assets/images/brand/app_icon.png', 'app/assets/images/b
   assert(fs.existsSync(path.join(root, file)), `missing store asset ${file}`);
 }
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 4 worlds, 140 unique levels, 140 SQL level/content rows, 15 achievements, 4 mascots, 11 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 4 worlds, 140 unique levels, 140 SQL level/content rows, 15 achievements, 4 mascots, 12 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');

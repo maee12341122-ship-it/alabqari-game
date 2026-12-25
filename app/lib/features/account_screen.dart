@@ -34,6 +34,14 @@ class _AccountScreenState extends State<AccountScreen> {
   bool _socialEnabled = false;
   String? _activeCosmeticKey;
 
+  String? _mascotAssetForCosmetic(String? key) => switch (key) {
+        'owl_avatar' => 'assets/images/mascots/owl.png',
+        'robot_avatar' => 'assets/images/mascots/robot.png',
+        'fox_avatar' => 'assets/images/mascots/fox.png',
+        'bird_avatar' => 'assets/images/mascots/bird.png',
+        _ => null,
+      };
+
   SupabaseClient? get _supabase => AppConfig.supabaseConfigured
       ? Supabase.instance.client
       : null;
@@ -379,16 +387,23 @@ class _AccountScreenState extends State<AccountScreen> {
                               : _activeCosmeticKey == 'purple_theme'
                                   ? const Color(0xFFE8D9FF)
                                   : const Color(0xFFE8EDF4),
-                          child: Icon(
-                            _activeCosmeticKey == 'owl_avatar'
-                                ? Icons.emoji_nature_rounded
-                                : Icons.face_rounded,
-                            color: _activeCosmeticKey == 'gold_frame'
-                                ? const Color(0xFF9A6810)
-                                : _activeCosmeticKey == 'purple_theme'
-                                    ? const Color(0xFF7546C8)
-                                    : AbqariColors.navy,
-                          ),
+                          child: _mascotAssetForCosmetic(_activeCosmeticKey) == null
+                              ? Icon(
+                                  Icons.face_rounded,
+                                  color: _activeCosmeticKey == 'gold_frame'
+                                      ? const Color(0xFF9A6810)
+                                      : _activeCosmeticKey == 'purple_theme'
+                                          ? const Color(0xFF7546C8)
+                                          : AbqariColors.navy,
+                                )
+                              : Padding(
+                                  padding: const EdgeInsets.all(3),
+                                  child: Image.asset(
+                                    _mascotAssetForCosmetic(_activeCosmeticKey)!,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => const Icon(Icons.face_rounded),
+                                  ),
+                                ),
                         ),
                       ),
                     );
