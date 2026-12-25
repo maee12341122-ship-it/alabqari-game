@@ -173,7 +173,7 @@ class _HintAssistantState extends State<HintAssistant> {
                         accessToken: accessToken,
                       );
                       rewardSessionId = session['sessionId']?.toString();
-                      if (rewardSessionId == null || rewardSessionId!.isEmpty) {
+                      if (rewardSessionId == null || rewardSessionId.isEmpty) {
                         throw StateError('ad_reward_session_not_created');
                       }
                     } catch (error) {
@@ -202,8 +202,8 @@ class _HintAssistantState extends State<HintAssistant> {
                       try {
                         earned = await _api.isAdRewardConfirmed(
                           playerId: playerId,
-                          sessionId: rewardSessionId!,
-                          accessToken: accessToken!,
+                          sessionId: rewardSessionId,
+                          accessToken: accessToken,
                         );
                         if (earned) break;
                       } catch (_) {
@@ -226,7 +226,7 @@ class _HintAssistantState extends State<HintAssistant> {
                   });
                 },
                 icon: const Icon(Icons.play_circle_outline),
-                label: Text(kIsWeb
+                label: const Text(kIsWeb
                     ? 'التلميح الثاني · غير متاح عبر الويب'
                     : 'التلميح الثاني · شاهد إعلاناً اختيارياً'),
               ),

@@ -343,8 +343,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
+                    const SliverPadding(
+                      padding: EdgeInsets.fromLTRB(20, 0, 20, 30),
                       sliver: SliverToBoxAdapter(
                         child: _InfoCard(
                           icon: Icons.cloud_off_rounded,

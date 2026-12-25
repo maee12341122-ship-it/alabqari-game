@@ -133,13 +133,17 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         accessToken: _token!,
       );
       await _load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تم تفعيل المظهر على ملف اللاعب.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم تفعيل المظهر على ملف اللاعب.')),
+        );
+      }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر تفعيل المظهر. تأكد أنك تملكه.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر تفعيل المظهر. تأكد أنك تملكه.')),
+        );
+      }
     }
   }
 
@@ -472,6 +476,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             for (final candidate in _catalogLevels) {
               if (candidate.id == levelId) { level = candidate; break; }
             }
+            final challengeLevel = level;
             final creatorScore = challenge['creatorScore'] as num?;
             final opponentScore = challenge['opponentScore'] as num?;
             final isCreator = challenge['isCreator'] == true;
@@ -498,13 +503,13 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                         tooltip: 'نسخ الرمز',
                       ),
                     ]),
-                  if (status == 'active' && level != null)
+                  if (status == 'active' && challengeLevel != null)
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: FilledButton.tonalIcon(
                         onPressed: () async {
                           await Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => GameScreen(level: level, friendChallengeId: challenge['id']?.toString()),
+                            builder: (_) => GameScreen(level: challengeLevel, friendChallengeId: challenge['id']?.toString()),
                           ));
                           await _load();
                         },
