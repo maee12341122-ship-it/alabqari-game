@@ -16,6 +16,10 @@ const submitSchema = z.object({
   attemptId: z.string().uuid(),
   answer: z.string().max(100).optional(),
   order: z.array(z.string().min(1).max(100)).min(3).max(6).optional(),
+  matches: z.array(z.object({
+    left: z.string().min(1).max(100),
+    right: z.string().min(1).max(100),
+  }).strict()).min(3).max(6).optional(),
   matchedPairs: z.number().int().min(0).max(100).optional(),
   mistakes: z.number().int().min(0).max(500).optional(),
 }).strict();

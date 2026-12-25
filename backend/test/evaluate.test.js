@@ -85,3 +85,51 @@ test('rejects wrong, incomplete and malformed ordering submissions', () => {
     reason: 'invalid_ordering_content',
   });
 });
+
+
+test('evaluates matching puzzles only when every unique pair is correct', () => {
+  const content = {
+    kind: 'matching',
+    pairs: [
+      { left: 'اليمن', right: 'صنعاء' },
+      { left: 'مصر', right: 'القاهرة' },
+      { left: 'اليابان', right: 'طوكيو' },
+    ],
+  };
+  const result = evaluateLevel(content, {
+    matches: [
+      { left: 'اليابان', right: 'طوكيو' },
+      { left: 'اليمن', right: 'صنعاء' },
+      { left: 'مصر', right: 'القاهرة' },
+    ],
+    mistakes: 1,
+  }, 18);
+  assert.equal(result.accepted, true);
+  assert.equal(result.stars, 2);
+  assert.equal(result.score, 570);
+  assert.equal(result.coinReward, 9);
+});
+
+test('rejects incorrect, incomplete, duplicate and malformed matching submissions', () => {
+  const content = {
+    kind: 'matching',
+    pairs: [
+      { left: 'A', right: '1' },
+      { left: 'B', right: '2' },
+      { left: 'C', right: '3' },
+    ],
+  };
+  assert.deepEqual(evaluateLevel(content, {
+    matches: [{ left: 'A', right: '2' }, { left: 'B', right: '1' }, { left: 'C', right: '3' }],
+    mistakes: 0,
+  }, 10), { accepted: false, reason: 'incorrect_answer' });
+  assert.deepEqual(evaluateLevel(content, {
+    matches: [{ left: 'A', right: '1' }, { left: 'B', right: '2' }], mistakes: 0,
+  }, 10), { accepted: false, reason: 'invalid_matching_result' });
+  assert.deepEqual(evaluateLevel(content, {
+    matches: [{ left: 'A', right: '1' }, { left: 'A', right: '2' }, { left: 'C', right: '3' }], mistakes: 0,
+  }, 10), { accepted: false, reason: 'invalid_matching_result' });
+  assert.deepEqual(evaluateLevel({ ...content, pairs: [{ left: 'A', right: '1' }, { left: 'A', right: '2' }, { left: 'C', right: '3' }] }, {
+    matches: [{ left: 'A', right: '1' }, { left: 'A', right: '2' }, { left: 'C', right: '3' }], mistakes: 0,
+  }, 10), { accepted: false, reason: 'invalid_matching_content' });
+});

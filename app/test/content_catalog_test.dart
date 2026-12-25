@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has four worlds and 160 playable levels', () {
+  test('release catalog has four worlds and 170 playable levels', () {
     expect(catalog.worlds.length, 4);
     expect(catalog.worlds.map((world) => world.slug).toSet().length, 4);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 160);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 30, 60, 40]);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 170);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 30, 70, 40]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -33,7 +33,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word', 'sequence', 'ordering'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching'], contains(level.content['kind']));
       }
     }
   });
@@ -98,6 +98,25 @@ test('ordering stages contain unique items and a complete answer permutation', (
       expect(items.toSet().length, items.length, reason: 'level ${level.number}');
       expect(answer.length, items.length, reason: 'level ${level.number}');
       expect(answer.toSet(), items.toSet(), reason: 'level ${level.number}');
+    }
+  }
+});
+
+
+test('matching stages contain unique left and right values in complete pairs', () {
+  final logicWorld = catalog.worlds.firstWhere((world) => world.slug == 'logic');
+  for (final level in logicWorld.levels) {
+    if (level.content['kind'] == 'matching') {
+      final pairs = (level.content['pairs'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+      final left = pairs.map((pair) => pair['left'] as String).toList();
+      final right = pairs.map((pair) => pair['right'] as String).toList();
+      expect(pairs.length, inInclusiveRange(3, 6), reason: 'level ${level.number}');
+      expect(left.every((item) => item.trim().isNotEmpty && item.length <= 100), isTrue);
+      expect(right.every((item) => item.trim().isNotEmpty && item.length <= 100), isTrue);
+      expect(left.map((item) => item.trim()).toSet().length, left.length, reason: 'duplicate left value in level ${level.number}');
+      expect(right.map((item) => item.trim()).toSet().length, right.length, reason: 'duplicate right value in level ${level.number}');
     }
   }
 });

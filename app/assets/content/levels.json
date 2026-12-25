@@ -2878,6 +2878,336 @@
             "level_number": 60
           },
           "id": "521e3553-fdc4-5efb-8e03-0d1df1a5e333"
+        },
+        {
+          "level_number": 61,
+          "title_ar": "عواصم العالم",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "طابق كل دولة مع عاصمتها.",
+            "pairs": [
+              {
+                "left": "اليمن",
+                "right": "صنعاء"
+              },
+              {
+                "left": "مصر",
+                "right": "القاهرة"
+              },
+              {
+                "left": "اليابان",
+                "right": "طوكيو"
+              },
+              {
+                "left": "فرنسا",
+                "right": "باريس"
+              }
+            ],
+            "explanation_ar": "صنعاء عاصمة اليمن، والقاهرة عاصمة مصر، وطوكيو عاصمة اليابان، وباريس عاصمة فرنسا.",
+            "world_slug": "logic",
+            "level_number": 61
+          },
+          "id": "330c1ad1-029e-529d-9f29-e372612977bb"
+        },
+        {
+          "level_number": 62,
+          "title_ar": "الحيوانات وصغارها",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "صل كل حيوان باسم صغيره.",
+            "pairs": [
+              {
+                "left": "الأسد",
+                "right": "شبل"
+              },
+              {
+                "left": "الحصان",
+                "right": "مهر"
+              },
+              {
+                "left": "البقرة",
+                "right": "عجل"
+              },
+              {
+                "left": "الخروف",
+                "right": "حَمَل"
+              }
+            ],
+            "explanation_ar": "الأسد صغيره شبل، والحصان مهر، والبقرة عجل، والخروف حَمَل.",
+            "world_slug": "logic",
+            "level_number": 62
+          },
+          "id": "9246ac63-4729-5b5d-b10b-98ac5f4a34ae"
+        },
+        {
+          "level_number": 63,
+          "title_ar": "الأدوات واستخداماتها",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "طابق كل أداة مع الاستخدام المناسب لها.",
+            "pairs": [
+              {
+                "left": "المطرقة",
+                "right": "طرق المسامير"
+              },
+              {
+                "left": "المقص",
+                "right": "قص الورق"
+              },
+              {
+                "left": "الفرشاة",
+                "right": "تمشيط الشعر"
+              },
+              {
+                "left": "المفتاح",
+                "right": "فتح الباب"
+              }
+            ],
+            "explanation_ar": "المطرقة للطرق، والمقص للقص، والفرشاة للتمشيط، والمفتاح لفتح الباب.",
+            "world_slug": "logic",
+            "level_number": 63
+          },
+          "id": "24c1f16d-3e2d-5d23-a7a6-8751783c68fb"
+        },
+        {
+          "level_number": 64,
+          "title_ar": "الحواس وأعضاء الجسم",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "صل كل عضو بالحاسة التي يساعدنا على استخدامها.",
+            "pairs": [
+              {
+                "left": "العين",
+                "right": "البصر"
+              },
+              {
+                "left": "الأذن",
+                "right": "السمع"
+              },
+              {
+                "left": "الأنف",
+                "right": "الشم"
+              },
+              {
+                "left": "اللسان",
+                "right": "التذوق"
+              }
+            ],
+            "explanation_ar": "العين للبصر، والأذن للسمع، والأنف للشم، واللسان للتذوق.",
+            "world_slug": "logic",
+            "level_number": 64
+          },
+          "id": "bd81fd4c-1ca2-5494-9b4e-800b57257c14"
+        },
+        {
+          "level_number": 65,
+          "title_ar": "الرموز الرياضية",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "طابق كل رمز رياضي مع العملية التي يدل عليها.",
+            "pairs": [
+              {
+                "left": "+",
+                "right": "الجمع"
+              },
+              {
+                "left": "−",
+                "right": "الطرح"
+              },
+              {
+                "left": "×",
+                "right": "الضرب"
+              },
+              {
+                "left": "÷",
+                "right": "القسمة"
+              }
+            ],
+            "explanation_ar": "+ للجمع، و− للطرح، و× للضرب، و÷ للقسمة.",
+            "world_slug": "logic",
+            "level_number": 65
+          },
+          "id": "a3ee51b8-2ce7-5a07-a4fe-6aebd0e4297c"
+        },
+        {
+          "level_number": 66,
+          "title_ar": "الأشكال وعدد الأضلاع",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "طابق كل شكل مع عدد أضلاعه.",
+            "pairs": [
+              {
+                "left": "مثلث",
+                "right": "٣ أضلاع"
+              },
+              {
+                "left": "مربع",
+                "right": "٤ أضلاع"
+              },
+              {
+                "left": "خماسي",
+                "right": "٥ أضلاع"
+              },
+              {
+                "left": "سداسي",
+                "right": "٦ أضلاع"
+              }
+            ],
+            "explanation_ar": "المثلث ٣ أضلاع، والمربع ٤، والخماسي ٥، والسداسي ٦.",
+            "world_slug": "logic",
+            "level_number": 66
+          },
+          "id": "ce5022f8-c912-5203-be48-a35211c90804"
+        },
+        {
+          "level_number": 67,
+          "title_ar": "العناصر ورموزها",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "طابق اسم العنصر الكيميائي مع رمزه.",
+            "pairs": [
+              {
+                "left": "الذهب",
+                "right": "Au"
+              },
+              {
+                "left": "الفضة",
+                "right": "Ag"
+              },
+              {
+                "left": "الأكسجين",
+                "right": "O"
+              },
+              {
+                "left": "الحديد",
+                "right": "Fe"
+              }
+            ],
+            "explanation_ar": "رمز الذهب Au، والفضة Ag، والأكسجين O، والحديد Fe.",
+            "world_slug": "logic",
+            "level_number": 67
+          },
+          "id": "8de06dc0-3b66-5239-b9b7-670b4c97fd71"
+        },
+        {
+          "level_number": 68,
+          "title_ar": "الدول والعملات",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "صل كل دولة بالعملة الرسمية المذكورة لها.",
+            "pairs": [
+              {
+                "left": "اليمن",
+                "right": "الريال اليمني"
+              },
+              {
+                "left": "اليابان",
+                "right": "الين"
+              },
+              {
+                "left": "المملكة المتحدة",
+                "right": "الجنيه الإسترليني"
+              },
+              {
+                "left": "الولايات المتحدة",
+                "right": "الدولار الأمريكي"
+              }
+            ],
+            "explanation_ar": "اليمن تستخدم الريال اليمني، واليابان الين، والمملكة المتحدة الجنيه الإسترليني، والولايات المتحدة الدولار الأمريكي.",
+            "world_slug": "logic",
+            "level_number": 68
+          },
+          "id": "ca588766-c74c-5b4a-8669-315938d6dc9a"
+        },
+        {
+          "level_number": 69,
+          "title_ar": "الأطعمة ومصادرها",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "طابق كل منتج غذائي مع مصدره الأساسي.",
+            "pairs": [
+              {
+                "left": "العسل",
+                "right": "النحل"
+              },
+              {
+                "left": "الحليب",
+                "right": "الأبقار"
+              },
+              {
+                "left": "زيت الزيتون",
+                "right": "ثمار الزيتون"
+              },
+              {
+                "left": "الخبز",
+                "right": "القمح"
+              }
+            ],
+            "explanation_ar": "العسل ينتجه النحل، والحليب نحصل عليه من الأبقار، والزيت من ثمار الزيتون، والخبز يصنع غالباً من القمح.",
+            "world_slug": "logic",
+            "level_number": 69
+          },
+          "id": "3ce31d84-d3d2-5ed1-8edf-bd888283dce8"
+        },
+        {
+          "level_number": 70,
+          "title_ar": "المهن وأدواتها",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "matching",
+            "instruction_ar": "طابق كل مهنة مع الأداة المناسبة لها.",
+            "pairs": [
+              {
+                "left": "الطبيب",
+                "right": "السماعة الطبية"
+              },
+              {
+                "left": "النجار",
+                "right": "المطرقة"
+              },
+              {
+                "left": "الرسام",
+                "right": "فرشاة الرسم"
+              },
+              {
+                "left": "الطاهي",
+                "right": "المقلاة"
+              }
+            ],
+            "explanation_ar": "الطبيب يستخدم السماعة الطبية، والنجار المطرقة، والرسام فرشاة الرسم، والطاهي المقلاة.",
+            "world_slug": "logic",
+            "level_number": 70
+          },
+          "id": "29b642a8-8271-5430-831a-bcf5de7d33aa"
         }
       ],
       "sort_order": 3,

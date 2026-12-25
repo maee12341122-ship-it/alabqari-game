@@ -348,6 +348,21 @@ class _GameScreenState extends State<GameScreen> {
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'order': order});
                 },
               )
+            else if (kind == 'matching')
+              MatchingGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (matches, mistakes) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  final pairs = matches.length;
+                  final stars = mistakes == 0 && seconds <= 75 ? 3 : (mistakes <= 2 ? 2 : 1);
+                  return _finish(
+                    score: max(100, pairs * 200 - mistakes * 30),
+                    stars: stars,
+                    answers: {'matches': matches, 'mistakes': mistakes},
+                  );
+                },
+              )
             else
               ChoiceGamePanel(
                 key: ValueKey(widget.level.id),
@@ -634,6 +649,203 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
         if (_message != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
+            child: Text(_message!, textAlign: TextAlign.center,
+                style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green,
+                    fontWeight: FontWeight.w800, height: 1.5)),
+          ),
+      ],
+    );
+  }
+}
+
+class MatchingGamePanel extends StatefulWidget {
+  const MatchingGamePanel({super.key, required this.content, required this.onComplete});
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(List<Map<String, String>> matches, int mistakes) onComplete;
+
+  @override
+  State<MatchingGamePanel> createState() => _MatchingGamePanelState();
+}
+
+class _MatchingGamePanelState extends State<MatchingGamePanel> {
+  late final List<Map<String, String>> _pairs;
+  late final List<String> _leftItems;
+  late final List<String> _rightItems;
+  final Map<String, String> _matches = {};
+  String? _selectedLeft;
+  String? _message;
+  int _mistakes = 0;
+  bool _wrong = false;
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _pairs = (widget.content['pairs'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .map((item) => <String, String>{
+              'left': item['left'].toString(),
+              'right': item['right'].toString(),
+            })
+        .toList(growable: false);
+    _leftItems = _pairs.map((pair) => pair['left']!).toList(growable: false);
+    _rightItems = _pairs.map((pair) => pair['right']!).toList()
+      ..shuffle(Random((widget.content['level_number'] as num?)?.toInt() ?? 1));
+  }
+
+  void _selectLeft(String item) {
+    if (_checking || _matches.containsKey(item)) return;
+    setState(() {
+      _selectedLeft = item;
+      _message = 'اختر العنصر المرتبط به من العمود الآخر.';
+      _wrong = false;
+    });
+  }
+
+  Future<void> _selectRight(String item) async {
+    if (_checking || _matches.containsValue(item)) return;
+    final left = _selectedLeft;
+    if (left == null) {
+      setState(() {
+        _message = 'اختر عنصراً من العمود الأول أولاً.';
+        _wrong = true;
+      });
+      return;
+    }
+    final expected = _pairs.firstWhere((pair) => pair['left'] == left)['right'];
+    if (item != expected) {
+      setState(() {
+        _mistakes++;
+        _selectedLeft = null;
+        _message = 'هذه ليست المطابقة الصحيحة. حاول مرة أخرى.';
+        _wrong = true;
+      });
+      return;
+    }
+
+    var completed = false;
+    setState(() {
+      _matches[left] = item;
+      _selectedLeft = null;
+      _message = 'مطابقة صحيحة! أحسنت.';
+      _wrong = false;
+      completed = _matches.length == _pairs.length;
+      _checking = completed;
+    });
+
+    if (completed) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      if (!mounted) return;
+      final result = _pairs
+          .map((pair) => <String, String>{
+                'left': pair['left']!,
+                'right': _matches[pair['left']]!,
+              })
+          .toList(growable: false);
+      await widget.onComplete(result, _mistakes);
+    }
+  }
+
+  Widget _itemButton({
+    required String label,
+    required bool selected,
+    required bool matched,
+    required VoidCallback? onPressed,
+  }) => SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          style: OutlinedButton.styleFrom(
+            foregroundColor: matched ? AbqariColors.green : AbqariColors.navy,
+            backgroundColor: matched
+                ? const Color(0xFFE7F5EE)
+                : selected
+                    ? const Color(0xFFECE6FF)
+                    : Colors.white,
+            side: BorderSide(
+              color: matched
+                  ? const Color(0xFFB9E5CD)
+                  : selected
+                      ? AbqariColors.purple
+                      : AbqariColors.border,
+              width: selected ? 2 : 1.2,
+            ),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 12),
+          ),
+          child: Text(label, textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: Column(
+            children: [
+              const Text('طابق العناصر المرتبطة',
+                  style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 17)),
+              const SizedBox(height: 7),
+              Text('أنجزت ${_matches.length} من ${_pairs.length} مطابقات  •  الأخطاء: $_mistakes',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 14),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      children: [
+                        const Text('العنصر الأول', style: TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 8),
+                        for (final item in _leftItems) ...[
+                          _itemButton(
+                            label: item,
+                            selected: _selectedLeft == item,
+                            matched: _matches.containsKey(item),
+                            onPressed: _checking || _matches.containsKey(item) ? null : () => _selectLeft(item),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        const Text('العنصر المرتبط', style: TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
+                        const SizedBox(height: 8),
+                        for (final item in _rightItems) ...[
+                          _itemButton(
+                            label: item,
+                            selected: false,
+                            matched: _matches.containsValue(item),
+                            onPressed: _checking || _matches.containsValue(item) ? null : () => _selectRight(item),
+                          ),
+                          const SizedBox(height: 8),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
             child: Text(_message!, textAlign: TextAlign.center,
                 style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green,
                     fontWeight: FontWeight.w800, height: 1.5)),

@@ -98,6 +98,18 @@ class _HintAssistantState extends State<HintAssistant> {
         answer.isEmpty ? 'راجع العناصر التي رتبتها وابحث عن موضع البداية الصحيح.' : 'الترتيب الصحيح: $answer',
       ];
     }
+    if (kind == 'matching') {
+      final pairs = (widget.content['pairs'] as List? ?? [])
+          .whereType<Map>()
+          .map((pair) => '${pair['left']} ↔ ${pair['right']}')
+          .join('، ');
+      return [
+        'اقرأ عناصر العمودين أولاً، وابحث عن العلاقة الواضحة بين كل عنصرين.',
+        widget.content['explanation_ar']?.toString() ??
+            'ابدأ بالمطابقات التي تعرفها، ثم استبعد الخيارات التي استخدمتها.',
+        pairs.isEmpty ? 'تأكد من أن كل عنصر ارتبط بعنصر واحد فقط.' : 'المطابقات الصحيحة: $pairs',
+      ];
+    }
     return [
       'حدد المطلوب أولاً، ثم استبعد الخيار الذي لا يطابق المعطيات.',
       widget.content['explanation_ar']?.toString() ??
