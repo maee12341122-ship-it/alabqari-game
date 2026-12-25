@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has five worlds and 310 playable levels', () {
-    expect(catalog.worlds.length, 5);
-    expect(catalog.worlds.map((world) => world.slug).toSet().length, 5);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 310);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40, 100]);
+  test('release catalog has six worlds and 410 playable levels', () {
+    expect(catalog.worlds.length, 6);
+    expect(catalog.worlds.map((world) => world.slug).toSet().length, 6);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 410);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40, 100, 100]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -305,6 +305,33 @@ test('pattern-discovery stages have one valid missing cell and a unique derived 
       expect(signatures.add(signature), isTrue, reason: 'duplicate set at ${level.number}');
     }
     expect(signatures.length, 100);
+  });
+
+
+  test('knowledge world has 100 unique, valid four-option questions', () {
+    final knowledgeWorld = catalog.worlds.singleWhere((world) => world.slug == 'knowledge');
+    expect(knowledgeWorld.modeKey, 'knowledge');
+    expect(knowledgeWorld.levels.length, 100);
+    final questionTexts = <String>{};
+    final categoryCounts = <String, int>{};
+    for (final level in knowledgeWorld.levels) {
+      final content = level.content;
+      expect(content['kind'], 'choice', reason: 'level ${level.number}');
+      final question = content['question'] as String;
+      expect(question.trim(), isNotEmpty);
+      expect(questionTexts.add(question), isTrue, reason: 'duplicate question at ${level.number}');
+      final options = List<String>.from(content['options'] as List);
+      expect(options.length, 4, reason: 'level ${level.number}');
+      expect(options.toSet().length, 4, reason: 'level ${level.number}');
+      expect(options, contains(content['answer']), reason: 'level ${level.number}');
+      expect(content['explanation_ar'], isA<String>());
+      expect((content['hints'] as List).length, 3);
+      expect(content['world_slug'], 'knowledge');
+      final category = content['category_ar'] as String;
+      categoryCounts.update(category, (count) => count + 1, ifAbsent: () => 1);
+    }
+    expect(categoryCounts.length, 10);
+    expect(categoryCounts.values.every((count) => count == 10), isTrue);
   });
 
 });

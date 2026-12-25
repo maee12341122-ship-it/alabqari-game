@@ -503,6 +503,7 @@ class _WorldCard extends StatelessWidget {
     (Color(0xFFFFF1D4), Color(0xFFC58A16), 'assets/images/mascots/fox.png'),
     (Color(0xFFE2F5E9), AbqariColors.green, 'assets/images/mascots/bird.png'),
     (Color(0xFFFFE8EA), Color(0xFFD45B73), 'assets/images/mascots/owl.png'),
+    (Color(0xFFE4F0FF), Color(0xFF2866A6), 'assets/images/mascots/robot.png'),
   ];
   @override
   Widget build(BuildContext context) {

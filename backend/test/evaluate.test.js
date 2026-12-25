@@ -337,3 +337,21 @@ test('all 100 focus-world memory stages pass the shared server evaluator', () =>
   }
 });
 
+
+
+test('knowledge world questions use the existing server-validated choice engine', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+  const world = catalog.worlds.find((item) => item.slug === 'knowledge');
+  assert.ok(world);
+  assert.equal(world.levels.length, 100);
+  for (const level of world.levels) {
+    const content = level.content;
+    assert.equal(content.kind, 'choice');
+    assert.equal(content.options.length, 4);
+    assert.equal(new Set(content.options).size, 4);
+    assert.ok(content.options.includes(content.answer));
+    assert.equal(evaluateLevel(content, { answer: content.answer }, 12).accepted, true);
+    const wrong = content.options.find((option) => option !== content.answer);
+    assert.equal(evaluateLevel(content, { answer: wrong }, 12).accepted, false);
+  }
+});
