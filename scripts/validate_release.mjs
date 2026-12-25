@@ -79,7 +79,7 @@ const bootstrapScript = fs.readFileSync(path.join(root, 'app/tool/bootstrap_plat
 const codemagic = fs.readFileSync(path.join(root, 'codemagic.yaml'), 'utf8');
 const pubspec = fs.readFileSync(path.join(root, 'app/pubspec.yaml'), 'utf8');
 const androidGradleProperties = fs.readFileSync(path.join(root, 'app/android/gradle.properties'), 'utf8');
-assert(/id\("com\.android\.application"\) version "9\.3\.1"/.test(androidSettings), 'Android Gradle Plugin must be 9.3.1');
+assert(/id\("com\.android\.application"\) version "9\.3\.2"/.test(androidSettings), 'Android Gradle Plugin must be 9.3.2');
 assert(androidGradleProperties.includes('android.builtInKotlin=true'), 'AGP built-in Kotlin must be enabled');
 assert(!/org\.jetbrains\.kotlin\.android/.test(`${androidSettings}\n${androidGradle}`), 'Legacy Kotlin Gradle Plugin must not be declared with AGP built-in Kotlin');
 assert(wrapperProperties.includes('gradle-9.5.0-all.zip'), 'Gradle wrapper must be 9.5.0');
