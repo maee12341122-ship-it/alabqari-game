@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has four worlds and 210 playable levels', () {
-    expect(catalog.worlds.length, 4);
-    expect(catalog.worlds.map((world) => world.slug).toSet().length, 4);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 210);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40]);
+  test('release catalog has five worlds and 310 playable levels', () {
+    expect(catalog.worlds.length, 5);
+    expect(catalog.worlds.map((world) => world.slug).toSet().length, 5);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 310);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40, 100]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -283,4 +283,28 @@ test('pattern-discovery stages have one valid missing cell and a unique derived 
     expect(options, contains(answer));
     expect(content['answer'], answer);
   }
+
+  test('focus world has 100 progressively harder, unique memory stages', () {
+    final focusWorld = catalog.worlds.singleWhere((world) => world.slug == 'focus');
+    expect(focusWorld.modeKey, 'memory');
+    expect(focusWorld.levels.length, 100);
+    final signatures = <String>{};
+    for (final level in focusWorld.levels) {
+      final content = level.content;
+      expect(content['kind'], 'memory', reason: 'level ${level.number}');
+      final pairs = List<String>.from(content['pairs'] as List);
+      final expectedPairs = level.number <= 20 ? 3
+          : level.number <= 40 ? 4
+          : level.number <= 60 ? 5
+          : level.number <= 80 ? 6 : 8;
+      expect(pairs.length, expectedPairs, reason: 'level ${level.number}');
+      expect(pairs.toSet().length, pairs.length, reason: 'level ${level.number}');
+      expect(content['world_slug'], 'focus');
+      expect((content['hints'] as List).length, 3);
+      final signature = (pairs..sort()).join('|');
+      expect(signatures.add(signature), isTrue, reason: 'duplicate set at ${level.number}');
+    }
+    expect(signatures.length, 100);
+  });
+
 });

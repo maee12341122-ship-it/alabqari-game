@@ -318,3 +318,22 @@ test('rejects incorrect pattern answers and content that breaks the grid rule', 
   invalidStep.column_step = 3;
   assert.deepEqual(evaluateLevel(invalidStep, { answer: '■' }, 10), { accepted: false, reason: 'invalid_pattern_content' });
 });
+
+test('all 100 focus-world memory stages pass the shared server evaluator', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+  const focus = catalog.worlds.find((world) => world.slug === 'focus');
+  assert.ok(focus);
+  assert.equal(focus.mode_key, 'memory');
+  assert.equal(focus.levels.length, 100);
+  assert.deepEqual(focus.levels.map((level) => level.level_number), Array.from({ length: 100 }, (_, index) => index + 1));
+  for (const level of focus.levels) {
+    const pairCount = level.content.pairs.length;
+    const result = evaluateLevel(level.content, { matchedPairs: pairCount, mistakes: 0 }, 45);
+    assert.equal(result.accepted, true, `focus level ${level.level_number}`);
+    assert.equal(result.score, pairCount * 100, `focus score ${level.level_number}`);
+    assert.equal(result.stars, 3, `focus stars ${level.level_number}`);
+    const incomplete = evaluateLevel(level.content, { matchedPairs: pairCount - 1, mistakes: 0 }, 45);
+    assert.deepEqual(incomplete, { accepted: false, reason: 'incorrect_answer' }, `focus incomplete ${level.level_number}`);
+  }
+});
+
