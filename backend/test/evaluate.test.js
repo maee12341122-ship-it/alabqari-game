@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { evaluateLevel, normalizeAnswer, rotateSpatialCells } from '../src/evaluate.js';
+import { evaluateLevel, normalizeAnswer, rotateSpatialCells, resolvePatternAnswer } from '../src/evaluate.js';
 
 test('normalizes Arabic and Western digits consistently', () => {
   assert.equal(normalizeAnswer(' ١٢٣ '), '123');
@@ -286,4 +286,35 @@ test('all ten published deduction stages pass their structured server-side infer
     const result = evaluateLevel(stage.content, { answer: stage.content.answer }, 30);
     assert.equal(result.accepted, true, `logic level ${stage.level_number}`);
   }
+});
+
+
+test('derives pattern-discovery answers from every cell in a cyclic grid', () => {
+  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+  const logic = catalog.worlds.find((world) => world.slug === 'logic');
+  const stages = logic.levels.filter((level) => level.content.kind === 'pattern');
+  assert.equal(stages.length, 10);
+  assert.deepEqual(stages.map((level) => level.level_number), Array.from({ length: 10 }, (_, index) => index + 91));
+  for (const level of stages) {
+    assert.equal(resolvePatternAnswer(level.content), level.content.answer, `level ${level.level_number}`);
+    const result = evaluateLevel(level.content, { answer: level.content.answer }, 15);
+    assert.equal(result.accepted, true, `level ${level.level_number}`);
+  }
+});
+
+test('rejects incorrect pattern answers and content that breaks the grid rule', () => {
+  const content = {
+    kind: 'pattern', grid_size: 3, symbols: ['●', '■', '▲'],
+    grid: [['●', '■', '▲'], ['■', '▲', '●'], ['▲', '●', null]],
+    missing: { row: 2, column: 2 }, row_step: 1, column_step: 1, offset: 0,
+    options: ['●', '■', '▲', '◆'], answer: '■',
+  };
+  assert.deepEqual(evaluateLevel(content, { answer: '●' }, 10), { accepted: false, reason: 'incorrect_answer' });
+  assert.equal(evaluateLevel(content, { answer: '■' }, 10).accepted, true);
+  const brokenGrid = structuredClone(content);
+  brokenGrid.grid[0][1] = '▲';
+  assert.deepEqual(evaluateLevel(brokenGrid, { answer: '■' }, 10), { accepted: false, reason: 'invalid_pattern_content' });
+  const invalidStep = structuredClone(content);
+  invalidStep.column_step = 3;
+  assert.deepEqual(evaluateLevel(invalidStep, { answer: '■' }, 10), { accepted: false, reason: 'invalid_pattern_content' });
 });

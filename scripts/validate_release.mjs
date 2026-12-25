@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion } from '../backend/src/evaluate.js';
+import { evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion, resolvePatternAnswer } from '../backend/src/evaluate.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -12,8 +12,8 @@ const fail = (message) => { console.error(`FAIL: ${message}`); process.exitCode 
 const assert = (condition, message) => { if (!condition) fail(message); };
 
 assert(catalog.worlds.length === 4, 'expected four worlds');
-assert(allLevels.length === 200, `expected 200 levels, found ${allLevels.length}`);
-const expectedCounts = { memory: 30, math: 40, logic: 90, words: 40 };
+assert(allLevels.length === 210, `expected 210 levels, found ${allLevels.length}`);
+const expectedCounts = { memory: 30, math: 40, logic: 100, words: 40 };
 for (const [slug, expected] of Object.entries(expectedCounts)) {
   const world = catalog.worlds.find((item) => item.slug === slug);
   assert(Boolean(world), `missing world ${slug}`);
@@ -27,7 +27,7 @@ for (const world of catalog.worlds) {
     assert(Number.isInteger(level.level_number) && level.level_number > 0, `${world.slug}: invalid level number`);
     assert(typeof level.title_ar === 'string' && level.title_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing title`);
     const content = level.content;
-    assert(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction'].includes(content.kind), `unsupported content kind ${content.kind}`);
+    assert(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction', 'pattern'].includes(content.kind), `unsupported content kind ${content.kind}`);
     assert(typeof content.instruction_ar === 'string' && content.instruction_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing instruction`);
     if (content.kind === 'choice') {
       assert(Array.isArray(content.options) && content.options.length >= 3, `${world.slug}/${level.level_number}: expected at least three choices`);
@@ -80,6 +80,11 @@ for (const world of catalog.worlds) {
       assert(Array.isArray(content.premises) && content.premises.length >= 2 && content.premises.length <= 4, `${world.slug}/${level.level_number}: invalid deduction premises`);
       assert(content.options.some((option) => option.key === content.answer), `${world.slug}/${level.level_number}: deduction answer key missing`);
     }
+    if (content.kind === 'pattern') {
+      const patternAnswer = resolvePatternAnswer(content);
+      assert(patternAnswer !== null, `${world.slug}/${level.level_number}: invalid cyclic pattern content`);
+      assert(content.answer === patternAnswer, `${world.slug}/${level.level_number}: pattern answer must be derived from its grid rule`);
+    }
     if (content.kind === 'matching') {
       assert(Array.isArray(content.pairs) && content.pairs.length >= 3 && content.pairs.length <= 6, `${world.slug}/${level.level_number}: invalid matching pairs`);
       assert(content.pairs.every((pair) => pair && typeof pair.left === 'string' && pair.left.trim() && pair.left.length <= 100 && typeof pair.right === 'string' && pair.right.trim() && pair.right.length <= 100), `${world.slug}/${level.level_number}: matching pairs must contain left/right strings`);
@@ -98,6 +103,7 @@ const matchingSql = fs.readFileSync(path.join(root, 'supabase/migrations/0015_ma
 const arithmeticSql = fs.readFileSync(path.join(root, 'supabase/migrations/0016_arithmetic_engine_levels.sql'), 'utf8');
 const spatialSql = fs.readFileSync(path.join(root, 'supabase/migrations/0017_spatial_reasoning_levels.sql'), 'utf8');
 const deductionSql = fs.readFileSync(path.join(root, 'supabase/migrations/0018_deduction_reasoning_levels.sql'), 'utf8');
+const patternSql = fs.readFileSync(path.join(root, 'supabase/migrations/0019_pattern_discovery_levels.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -117,6 +123,10 @@ assert((spatialSql.match(/insert into public\.game_levels \(/g) ?? []).length ==
 assert((spatialSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'spatial migration must add ten content rows');
 assert((deductionSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'deduction migration must add ten level rows');
 assert((deductionSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'deduction migration must add ten content rows');
+assert((patternSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'pattern migration must add ten level rows');
+assert((patternSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'pattern migration must add ten content rows');
+assert(patternSql.includes('public.level_hints') && patternSql.includes('on conflict (level_id) do update'), 'pattern migration must install pattern hints');
+assert(patternSql.includes('on conflict (mode_id,level_number) do nothing') && patternSql.includes('on conflict (level_id) do nothing'), 'pattern migration must be safe to re-run');
 assert(deductionSql.includes('public.level_hints') && deductionSql.includes('on conflict (level_id) do update'), 'deduction migration must install deduction hints');
 assert(deductionSql.includes('on conflict (mode_id,level_number) do nothing') && deductionSql.includes('on conflict (level_id) do nothing'), 'deduction migration must be safe to re-run');
 assert(spatialSql.includes('public.level_hints') && spatialSql.includes('on conflict (level_id) do update'), 'spatial migration must install spatial-specific hints');
@@ -143,6 +153,17 @@ for (const [, escapedJson, checksum, levelId] of deductionSqlRows) {
   const catalogLevel = allLevels.find((level) => level.id === levelId);
   assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `deduction SQL content differs from offline catalog for ${levelId}`);
 }
+const patternSqlRows = [...patternSql.matchAll(/select id,1,'(.*?)'::jsonb,'\[\]'::jsonb,'([0-9a-f]{64})'\s*from public\.game_levels where id='([0-9a-f-]{36})'::uuid/gs)];
+assert(patternSqlRows.length === 10, `pattern migration must contain ten checksum-backed content rows, found ${patternSqlRows.length}`);
+for (const [, escapedJson, checksum, levelId] of patternSqlRows) {
+  const rawJson = escapedJson.replace(/''/g, "'");
+  let sqlContent;
+  try { sqlContent = JSON.parse(rawJson); } catch { fail(`pattern migration has invalid JSON for ${levelId}`); continue; }
+  const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
+  assert(actualHash === checksum, `pattern migration checksum mismatch for ${levelId}`);
+  const catalogLevel = allLevels.find((level) => level.id === levelId);
+  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `pattern SQL content differs from offline catalog for ${levelId}`);
+}
 assert((arithmeticSql.match(/'kind':'arithmetic'/g) ?? []).length === 0 || arithmeticSql.includes('\"kind\":\"arithmetic\"'), 'arithmetic migration must seed arithmetic content');
 assert((seed.match(/insert into public\.game_worlds \(/g) ?? []).length === 4, 'SQL seed must contain four worlds');
 assert((seed.match(/insert into public\.game_modes \(/g) ?? []).length === 4, 'SQL seed must contain four game modes');
@@ -154,7 +175,7 @@ for (const mascot of ['owl.png', 'robot.png', 'fox.png', 'bird.png']) {
 for (const world of catalog.worlds) {
   assert(seed.includes(world.id), `SQL seed missing world id ${world.id}`);
   for (const level of world.levels) {
-    const source = world.slug === 'math' && level.level_number > 30 ? arithmeticSql : (world.slug === 'logic' && level.level_number > 80 ? deductionSql : (world.slug === 'logic' && level.level_number > 70 ? spatialSql : (world.slug === 'logic' && level.level_number > 60 ? matchingSql : (world.slug === 'logic' && level.level_number > 50 ? orderingSql : (world.slug === 'logic' && level.level_number > 40 ? sequenceSql : seed)))));
+    const source = world.slug === 'math' && level.level_number > 30 ? arithmeticSql : (world.slug === 'logic' && level.level_number > 90 ? patternSql : (world.slug === 'logic' && level.level_number > 80 ? deductionSql : (world.slug === 'logic' && level.level_number > 70 ? spatialSql : (world.slug === 'logic' && level.level_number > 60 ? matchingSql : (world.slug === 'logic' && level.level_number > 50 ? orderingSql : (world.slug === 'logic' && level.level_number > 40 ? sequenceSql : seed))))));
     assert(source.includes(level.id), `SQL content migrations missing level id ${level.id}`);
   }
 }
@@ -198,8 +219,8 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 18, `expected 18 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[17].startsWith('0018_'), 'migration series must run from 0001 through 0017');
+assert(migrations.length === 19, `expected 19 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[18].startsWith('0019_'), 'migration series must run from 0001 through 0019');
 for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
   assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
 }
@@ -215,7 +236,7 @@ assert(arithmeticSql.includes('on conflict (mode_id,level_number) do nothing') &
 assert(sequenceSql.includes("'kind\":'sequence'") || sequenceSql.includes('\"kind\":\"sequence\"'), 'sequence migration must seed sequence content');
 assert(fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes(".order('level_number').limit(1000)"), 'admin level catalogue must support 1,000 levels');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes(".order('level_number').order('id').limit(1000)"), 'engagement catalogue must support 1,000 levels');
-assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction'"), 'Admin must accept all nine engine kinds');
+assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction', 'pattern'"), 'Admin must accept all ten engine kinds');
 assert(adminSource.includes("content.kind === 'matching'"), 'Admin must validate matching content');
 assert(adminSource.includes("content.kind === 'ordering'"), 'Admin must validate ordering content');
 assert(appSource.includes('OrderingGamePanel') && appSource.includes("kind == 'ordering'"), 'Flutter must render the ordering engine');
@@ -254,5 +275,9 @@ assert(appSource.includes('DeductionGamePanel') && appSource.includes("kind == '
 assert(appSource.includes("if (kind == 'deduction')"), 'Flutter must provide offline deduction hints');
 assert(adminSource.includes("content.kind === 'deduction'") && adminSource.includes('function resolveDeductionConclusion'), 'Admin must validate structured deduction content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveDeductionConclusion'), 'Backend must derive deduction conclusions from structured premises');
+assert(appSource.includes('PatternGamePanel') && appSource.includes("kind == 'pattern'"), 'Flutter must render the pattern-discovery engine');
+assert(appSource.includes("if (kind == 'pattern')"), 'Flutter must provide offline pattern hints');
+assert(adminSource.includes("content.kind === 'pattern'") && adminSource.includes('function isValidPatternContent'), 'Admin must validate cyclic pattern content');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolvePatternAnswer'), 'Backend must derive pattern answers from the grid rule');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 4 worlds, 200 unique levels (140 base + 10 sequence + 10 ordering + 10 matching + 10 arithmetic + 10 spatial + 10 deduction), 200 SQL level/content rows, 15 achievements, 4 mascots, 18 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 4 worlds, 210 unique levels (140 base + 10 sequence + 10 ordering + 10 matching + 10 arithmetic + 10 spatial + 10 deduction + 10 pattern), 210 SQL level/content rows, 15 achievements, 4 mascots, 19 migrations, all ten game engines, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');

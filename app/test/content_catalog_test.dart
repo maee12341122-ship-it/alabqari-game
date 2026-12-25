@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has four worlds and 200 playable levels', () {
+  test('release catalog has four worlds and 210 playable levels', () {
     expect(catalog.worlds.length, 4);
     expect(catalog.worlds.map((world) => world.slug).toSet().length, 4);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 200);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 90, 40]);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 210);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 100, 40]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -33,7 +33,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction', 'pattern'], contains(level.content['kind']));
       }
     }
   });
@@ -227,5 +227,60 @@ test('deduction stages contain complete premises and a uniquely derived answer',
     }
     final key = options.singleWhere((item) => item['key'] == content['answer']);
     expect(key['text'], conclusion, reason: 'level ${level.number}');
+  }
+});
+
+
+test('pattern-discovery stages have one valid missing cell and a unique derived answer', () {
+  final logicWorld = catalog.worlds.firstWhere((world) => world.slug == 'logic');
+  final stages = logicWorld.levels.where((level) => level.content['kind'] == 'pattern').toList();
+  expect(stages.length, 10);
+  expect(stages.map((level) => level.number), List<int>.generate(10, (index) => index + 91));
+
+  int gcd(int left, int right) {
+    var a = left.abs();
+    var b = right.abs();
+    while (b != 0) {
+      final next = a % b;
+      a = b;
+      b = next;
+    }
+    return a;
+  }
+
+  for (final level in stages) {
+    final content = level.content;
+    final size = (content['grid_size'] as num).toInt();
+    final symbols = List<String>.from(content['symbols'] as List);
+    final grid = (content['grid'] as List).map((row) => List<dynamic>.from(row as List)).toList();
+    final missing = Map<String, dynamic>.from(content['missing'] as Map);
+    final missingRow = (missing['row'] as num).toInt();
+    final missingColumn = (missing['column'] as num).toInt();
+    final rowStep = (content['row_step'] as num).toInt();
+    final columnStep = (content['column_step'] as num).toInt();
+    final offset = (content['offset'] as num).toInt();
+    expect(size, inInclusiveRange(3, 4), reason: 'level ${level.number}');
+    expect(symbols.length, size);
+    expect(symbols.toSet().length, size);
+    expect(gcd(rowStep, size), 1);
+    expect(gcd(columnStep, size), 1);
+    expect(grid.length, size);
+    expect(grid.every((row) => row.length == size), isTrue);
+    for (var row = 0; row < size; row++) {
+      for (var column = 0; column < size; column++) {
+        final expected = symbols[(row * rowStep + column * columnStep + offset) % size];
+        if (row == missingRow && column == missingColumn) {
+          expect(grid[row][column], isNull, reason: 'level ${level.number}');
+        } else {
+          expect(grid[row][column], expected, reason: 'level ${level.number}, cell $row/$column');
+        }
+      }
+    }
+    final answer = symbols[(missingRow * rowStep + missingColumn * columnStep + offset) % size];
+    final options = List<String>.from(content['options'] as List);
+    expect(options.length, greaterThanOrEqualTo(size + 1));
+    expect(options.toSet().length, options.length);
+    expect(options, contains(answer));
+    expect(content['answer'], answer);
   }
 });

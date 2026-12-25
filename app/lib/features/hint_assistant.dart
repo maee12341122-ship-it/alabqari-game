@@ -78,6 +78,15 @@ class _HintAssistantState extends State<HintAssistant> {
         'ابحث عن الأزواج المتطابقة وأكملها بالتتابع.',
       ];
     }
+    if (kind == 'pattern') {
+      final answer = widget.content['answer']?.toString() ?? '';
+      return [
+        'راقب تغير الرمز من اليسار إلى اليمين، ثم قارن ذلك بتغير الصفوف.',
+        widget.content['explanation_ar']?.toString() ??
+            'ابحث عن قاعدة ثابتة تربط موقع الرمز برقم الصف والعمود.',
+        answer.isEmpty ? 'اختر الرمز الذي يحافظ على تكرار القاعدة.' : 'الرمز الذي يكمل النمط هو: $answer',
+      ];
+    }
     if (kind == 'deduction') {
       final deduction = widget.content['deduction'];
       final type = deduction is Map ? deduction['type']?.toString() : '';

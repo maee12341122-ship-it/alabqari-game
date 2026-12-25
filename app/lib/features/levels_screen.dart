@@ -389,6 +389,19 @@ class _GameScreenState extends State<GameScreen> {
                   );
                 },
               )
+            else if (kind == 'pattern')
+              PatternGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (answer) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  return _finish(
+                    score: 1000 - min(700, seconds * 5),
+                    stars: _starsByDuration(seconds),
+                    answers: {'answer': answer},
+                  );
+                },
+              )
             else if (kind == 'spatial')
               SpatialGamePanel(
                 key: ValueKey(widget.level.id),
@@ -418,6 +431,162 @@ class _GameScreenState extends State<GameScreen> {
   }
 }
 
+
+
+class PatternGamePanel extends StatefulWidget {
+  const PatternGamePanel({super.key, required this.content, required this.onComplete});
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(String answer) onComplete;
+
+  @override
+  State<PatternGamePanel> createState() => _PatternGamePanelState();
+}
+
+class _PatternGamePanelState extends State<PatternGamePanel> {
+  bool _busy = false;
+  bool _wrong = false;
+  String? _feedback;
+
+  Future<void> _choose(String option) async {
+    if (_busy) return;
+    if (option != widget.content['answer']) {
+      setState(() {
+        _wrong = true;
+        _feedback = 'هذا الرمز لا يكمل القاعدة. راقب انتقال الرموز أفقياً ورأسياً.';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _wrong = false;
+      _feedback = 'أحسنت! اكتشفت النمط بصورة صحيحة.';
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    if (mounted) await widget.onComplete(option);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final size = (widget.content['grid_size'] as num).toInt();
+    final grid = (widget.content['grid'] as List)
+        .map((row) => List<dynamic>.from(row as List)).toList();
+    final missing = Map<String, dynamic>.from(widget.content['missing'] as Map);
+    final missingRow = (missing['row'] as num).toInt();
+    final missingColumn = (missing['column'] as num).toInt();
+    final options = List<String>.from(widget.content['options'] as List);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: Column(
+            children: [
+              const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.grid_view_rounded, color: AbqariColors.purple, size: 22),
+                  SizedBox(width: 8),
+                  Text('أكمل النمط', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 340),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: GridView.builder(
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: EdgeInsets.zero,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: size,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
+                      ),
+                      itemCount: size * size,
+                      itemBuilder: (context, index) {
+                        final row = index ~/ size;
+                        final column = index % size;
+                        final isMissing = row == missingRow && column == missingColumn;
+                        final symbol = grid[row][column]?.toString() ?? '';
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: isMissing ? const Color(0xFFFFF5DD) : const Color(0xFFF4F1FF),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: isMissing ? AbqariColors.gold : const Color(0xFFE1D9F7),
+                              width: isMissing ? 2 : 1,
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              isMissing ? '؟' : symbol,
+                              style: TextStyle(
+                                color: isMissing ? AbqariColors.gold : AbqariColors.navy,
+                                fontSize: size == 4 ? 27 : 34,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('اختر الرمز المناسب للمربع الناقص', textAlign: TextAlign.center,
+            style: TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final option in options)
+              SizedBox(
+                width: 70,
+                height: 70,
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(17),
+                  child: InkWell(
+                    onTap: _busy ? null : () => _choose(option),
+                    borderRadius: BorderRadius.circular(17),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(17),
+                        border: Border.all(color: AbqariColors.border, width: 1.2),
+                      ),
+                      alignment: Alignment.center,
+                      child: Text(option, style: const TextStyle(fontSize: 30)),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (_feedback != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(_feedback!, textAlign: TextAlign.center,
+                style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green,
+                    fontWeight: FontWeight.w800, height: 1.5)),
+          ),
+      ],
+    );
+  }
+}
 
 
 class DeductionGamePanel extends StatefulWidget {

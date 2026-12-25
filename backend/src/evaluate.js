@@ -172,6 +172,53 @@ export function resolveDeductionConclusion(content) {
   return conclusion;
 }
 
+function greatestCommonDivisor(left, right) {
+  let a = Math.abs(left);
+  let b = Math.abs(right);
+  while (b !== 0) [a, b] = [b, a % b];
+  return a;
+}
+
+export function resolvePatternAnswer(content) {
+  if (!content || typeof content !== 'object' || content.kind !== 'pattern') return null;
+  const size = Number(content.grid_size);
+  const symbols = content.symbols;
+  const missing = content.missing;
+  const grid = content.grid;
+  const rowStep = Number(content.row_step);
+  const columnStep = Number(content.column_step);
+  const offset = Number(content.offset);
+  const validToken = (value) => typeof value === 'string' && value.trim().length > 0 && value.length <= 20;
+  if (!Number.isInteger(size) || size < 3 || size > 4 ||
+      !Array.isArray(symbols) || symbols.length !== size ||
+      symbols.some((symbol) => !validToken(symbol)) || new Set(symbols).size !== size ||
+      !Number.isInteger(rowStep) || rowStep < 1 || rowStep >= size || greatestCommonDivisor(rowStep, size) !== 1 ||
+      !Number.isInteger(columnStep) || columnStep < 1 || columnStep >= size || greatestCommonDivisor(columnStep, size) !== 1 ||
+      !Number.isInteger(offset) || offset < 0 || offset >= size ||
+      !missing || typeof missing !== 'object' ||
+      !Number.isInteger(missing.row) || missing.row < 0 || missing.row >= size ||
+      !Number.isInteger(missing.column) || missing.column < 0 || missing.column >= size ||
+      !Array.isArray(grid) || grid.length !== size || grid.some((row) => !Array.isArray(row) || row.length !== size)) {
+    return null;
+  }
+
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
+      const expected = symbols[(row * rowStep + column * columnStep + offset) % size];
+      const actual = grid[row][column];
+      const isMissing = row === missing.row && column === missing.column;
+      if (isMissing ? actual !== null : actual !== expected) return null;
+    }
+  }
+  const options = content.options;
+  if (!Array.isArray(options) || options.length < size + 1 || options.length > 6 ||
+      options.some((option) => !validToken(option)) || new Set(options).size !== options.length ||
+      !symbols.every((symbol) => options.includes(symbol))) return null;
+  const answer = symbols[(missing.row * rowStep + missing.column * columnStep + offset) % size];
+  if (content.answer !== answer || !options.includes(answer)) return null;
+  return answer;
+}
+
 export function evaluateLevel(content, submission, elapsedSeconds) {
   if (!content || typeof content !== 'object' || !submission || typeof submission !== 'object') {
     return { accepted: false, reason: 'invalid_payload' };
@@ -262,6 +309,13 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
     }
     const expected = new Map(content.pairs.map((pair) => [pair.left, pair.right]));
     correct = submission.matches.every((pair) => expected.get(pair.left) === pair.right);
+  } else if (kind === 'pattern') {
+    const expected = resolvePatternAnswer(content);
+    if (expected === null) return { accepted: false, reason: 'invalid_pattern_content' };
+    if (typeof submission.answer !== 'string' || !content.options.includes(submission.answer)) {
+      return { accepted: false, reason: 'invalid_pattern_result' };
+    }
+    correct = submission.answer === expected;
   } else if (kind === 'deduction') {
     const conclusion = resolveDeductionConclusion(content);
     if (conclusion === null) {
