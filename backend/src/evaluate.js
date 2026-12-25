@@ -16,6 +16,82 @@ export function normalizeAnswer(value) {
     .toLowerCase();
 }
 
+export function evaluateArithmeticExpression(expression) {
+  if (typeof expression !== 'string' || expression.length === 0 || expression.length > 100) {
+    return { valid: false, value: null };
+  }
+  const compact = expression.replace(/\s+/g, '');
+  const tokens = expression.match(/\d+(?:\.\d+)?|[()+\-*/]/g) ?? [];
+  if (tokens.length === 0 || tokens.length > 63 || tokens.join('') !== compact) {
+    return { valid: false, value: null };
+  }
+
+  let index = 0;
+  const peek = () => tokens[index];
+  const parsePrimary = () => {
+    if (peek() === '(') {
+      index++;
+      const value = parseExpression();
+      if (peek() !== ')') throw new Error('missing_closing_parenthesis');
+      index++;
+      return value;
+    }
+    const token = peek();
+    if (typeof token !== 'string' || !/^\d+(?:\.\d+)?$/.test(token)) {
+      throw new Error('number_expected');
+    }
+    index++;
+    const value = Number(token);
+    if (!Number.isFinite(value) || Math.abs(value) > 1_000_000_000) {
+      throw new Error('number_out_of_range');
+    }
+    return value;
+  };
+  const parseUnary = () => {
+    if (peek() === '+') { index++; return parseUnary(); }
+    if (peek() === '-') { index++; return -parseUnary(); }
+    return parsePrimary();
+  };
+  const parseTerm = () => {
+    let value = parseUnary();
+    while (peek() === '*' || peek() === '/') {
+      const operator = tokens[index++];
+      const right = parseUnary();
+      if (operator === '/' && Math.abs(right) < Number.EPSILON) {
+        throw new Error('division_by_zero');
+      }
+      value = operator === '*' ? value * right : value / right;
+    }
+    return value;
+  };
+  const parseExpression = () => {
+    let value = parseTerm();
+    while (peek() === '+' || peek() === '-') {
+      const operator = tokens[index++];
+      const right = parseTerm();
+      value = operator === '+' ? value + right : value - right;
+    }
+    return value;
+  };
+
+  try {
+    const value = parseExpression();
+    if (index !== tokens.length || !Number.isFinite(value) || Math.abs(value) > 1_000_000_000) {
+      return { valid: false, value: null };
+    }
+    return { valid: true, value };
+  } catch {
+    return { valid: false, value: null };
+  }
+}
+
+function normalizeNumericAnswer(value) {
+  const normalized = normalizeAnswer(value).replace(/٫/g, '.').replace(/٬/g, '');
+  if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
+  const number = Number(normalized);
+  return Number.isFinite(number) && Math.abs(number) <= 1_000_000_000 ? number : null;
+}
+
 export function evaluateLevel(content, submission, elapsedSeconds) {
   if (!content || typeof content !== 'object' || !submission || typeof submission !== 'object') {
     return { accepted: false, reason: 'invalid_payload' };
@@ -30,6 +106,21 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
       return { accepted: false, reason: 'answer_required' };
     }
     correct = normalizeAnswer(submission.answer) === normalizeAnswer(content.answer);
+  } else if (kind === 'arithmetic') {
+    const evaluated = evaluateArithmeticExpression(content.expression);
+    const declaredAnswer = normalizeNumericAnswer(content.answer);
+    if (!evaluated.valid || declaredAnswer === null ||
+        Math.abs(evaluated.value - declaredAnswer) > 1e-9) {
+      return { accepted: false, reason: 'invalid_arithmetic_content' };
+    }
+    if (typeof submission.answer !== 'string') {
+      return { accepted: false, reason: 'answer_required' };
+    }
+    const submittedAnswer = normalizeNumericAnswer(submission.answer);
+    if (submittedAnswer === null) {
+      return { accepted: false, reason: 'invalid_arithmetic_answer' };
+    }
+    correct = Math.abs(submittedAnswer - evaluated.value) <= 1e-9;
   } else if (kind === 'sequence') {
     const validSequence = Array.isArray(content.sequence) &&
       content.sequence.length >= 3 && content.sequence.length <= 7 &&

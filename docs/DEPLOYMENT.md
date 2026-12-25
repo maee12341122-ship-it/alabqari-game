@@ -26,7 +26,7 @@
 |---|---:|
 | Flutter | 3.50.4 |
 | Dart | النسخة المرفقة مع Flutter 3.50.4 |
-| Android Gradle Plugin | 9.3.1 |
+| Android Gradle Plugin | 9.3.2 |
 | Gradle | 9.5.0 |
 | Kotlin Gradle Plugin | 2.4.20 |
 | Java | 17 |
@@ -39,8 +39,8 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. نفّذ `supabase/migrations/0001_extensions_and_identity.sql` حتى `0015_matching_engine_levels.sql` بالترتيب.
-3. تأكد من إضافة العوالم الأربعة والمراحل الـ١٧٠ والإنجازات الـ١٥ من Seed.
+2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0016_arithmetic_engine_levels.sql` بالترتيب.
+3. تأكد من إضافة العوالم الأربعة والمراحل الـ١٨٠ والإنجازات الـ١٥، بما فيها المراحل الإضافية التي تضيفها الترحيلات 0013–0016.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. اضبط تأكيد البريد وروابط إعادة التعيين وسياسة كلمات المرور.
 6. لا تعطل RLS ولا تمنح العميل `service_role`.

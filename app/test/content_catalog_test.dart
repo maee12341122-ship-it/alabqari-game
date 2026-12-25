@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has four worlds and 170 playable levels', () {
+  test('release catalog has four worlds and 180 playable levels', () {
     expect(catalog.worlds.length, 4);
     expect(catalog.worlds.map((world) => world.slug).toSet().length, 4);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 170);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 30, 70, 40]);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 180);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 40, 70, 40]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -33,7 +33,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic'], contains(level.content['kind']));
       }
     }
   });
@@ -118,5 +118,20 @@ test('matching stages contain unique left and right values in complete pairs', (
       expect(left.map((item) => item.trim()).toSet().length, left.length, reason: 'duplicate left value in level ${level.number}');
       expect(right.map((item) => item.trim()).toSet().length, right.length, reason: 'duplicate right value in level ${level.number}');
     }
+  }
+});
+
+
+test('arithmetic stages contain bounded expressions and numeric answers', () {
+  final mathWorld = catalog.worlds.firstWhere((world) => world.slug == 'math');
+  final arithmeticLevels = mathWorld.levels.where((level) => level.content['kind'] == 'arithmetic').toList();
+  expect(arithmeticLevels.length, 10);
+  expect(arithmeticLevels.map((level) => level.number), List<int>.generate(10, (index) => index + 31));
+  for (final level in arithmeticLevels) {
+    final expression = level.content['expression'] as String;
+    final answer = level.content['answer'] as String;
+    expect(expression.length, inInclusiveRange(1, 100));
+    expect(RegExp(r'^[0-9\s()+\-*/.]+$').hasMatch(expression), isTrue, reason: 'level ${level.number}');
+    expect(double.tryParse(answer), isNotNull, reason: 'level ${level.number}');
   }
 });

@@ -78,6 +78,17 @@ class _HintAssistantState extends State<HintAssistant> {
         'ابحث عن الأزواج المتطابقة وأكملها بالتتابع.',
       ];
     }
+    if (kind == 'arithmetic') {
+      final answer = widget.content['answer']?.toString();
+      return [
+        'احسب ما داخل الأقواس أولاً، ثم الضرب والقسمة قبل الجمع والطرح.',
+        widget.content['explanation_ar']?.toString() ??
+            'نفّذ العمليات حسب الأولوية، وسجّل الناتج بعد كل خطوة.',
+        answer == null || answer.isEmpty
+            ? 'راجع خطوات الحساب ثم اكتب الناتج النهائي.'
+            : 'الناتج الصحيح: $answer',
+      ];
+    }
     if (kind == 'sequence') {
       final answer = widget.content['answer']?.toString() ?? '';
       return [

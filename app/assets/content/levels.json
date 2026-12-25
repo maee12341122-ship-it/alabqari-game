@@ -1386,6 +1386,176 @@
             "level_number": 30
           },
           "id": "f9c1dea4-61fa-5f4f-83d4-e9ba1a8cdf3c"
+        },
+        {
+          "level_number": 31,
+          "title_ar": "الحساب الذهني 31",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "8 + 7",
+            "answer": "15",
+            "explanation_ar": "٨ + ٧ = ١٥.",
+            "world_slug": "math",
+            "level_number": 31
+          },
+          "id": "bf2d9db0-408e-5afd-9d2c-3310890a8d87"
+        },
+        {
+          "level_number": 32,
+          "title_ar": "الحساب الذهني 32",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "24 - 9",
+            "answer": "15",
+            "explanation_ar": "٢٤ − ٩ = ١٥.",
+            "world_slug": "math",
+            "level_number": 32
+          },
+          "id": "95d96710-94ab-586f-8e2b-f045d3184d7e"
+        },
+        {
+          "level_number": 33,
+          "title_ar": "الحساب الذهني 33",
+          "difficulty": "easy",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "6 * 4",
+            "answer": "24",
+            "explanation_ar": "٦ × ٤ = ٢٤.",
+            "world_slug": "math",
+            "level_number": 33
+          },
+          "id": "7d034f02-160d-5725-bc63-f2e0ca4d9e65"
+        },
+        {
+          "level_number": 34,
+          "title_ar": "الحساب الذهني 34",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "36 / 6",
+            "answer": "6",
+            "explanation_ar": "٣٦ ÷ ٦ = ٦.",
+            "world_slug": "math",
+            "level_number": 34
+          },
+          "id": "1b8fc2a2-5ec4-550b-b2c7-7b777a94b2ef"
+        },
+        {
+          "level_number": 35,
+          "title_ar": "الحساب الذهني 35",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "12 + 5 * 2",
+            "answer": "22",
+            "explanation_ar": "نحسب ٥ × ٢ أولاً = ١٠، ثم ١٢ + ١٠ = ٢٢.",
+            "world_slug": "math",
+            "level_number": 35
+          },
+          "id": "bcfb0065-ced5-570b-b8c1-de40f0ce09b9"
+        },
+        {
+          "level_number": 36,
+          "title_ar": "الحساب الذهني 36",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "(18 - 6) / 3",
+            "answer": "4",
+            "explanation_ar": "(١٨ − ٦) ÷ ٣ = ١٢ ÷ ٣ = ٤.",
+            "world_slug": "math",
+            "level_number": 36
+          },
+          "id": "fdc6184a-9c79-52ac-a11c-828d65064e3c"
+        },
+        {
+          "level_number": 37,
+          "title_ar": "الحساب الذهني 37",
+          "difficulty": "medium",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "45 / 5 + 8",
+            "answer": "17",
+            "explanation_ar": "٤٥ ÷ ٥ = ٩، ثم ٩ + ٨ = ١٧.",
+            "world_slug": "math",
+            "level_number": 37
+          },
+          "id": "fb8ca89c-d3f8-5e5e-9c0c-475ee3b08e66"
+        },
+        {
+          "level_number": 38,
+          "title_ar": "الحساب الذهني 38",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "7 * (9 - 4) + 6",
+            "answer": "41",
+            "explanation_ar": "٩ − ٤ = ٥، ثم ٧ × ٥ = ٣٥، ثم ٣٥ + ٦ = ٤١.",
+            "world_slug": "math",
+            "level_number": 38
+          },
+          "id": "a9fe3f77-6df0-5c5d-90a4-fb09ebd299dd"
+        },
+        {
+          "level_number": 39,
+          "title_ar": "الحساب الذهني 39",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "96 / (8 * 2) + 13",
+            "answer": "19",
+            "explanation_ar": "٨ × ٢ = ١٦، ثم ٩٦ ÷ ١٦ = ٦، ثم ٦ + ١٣ = ١٩.",
+            "world_slug": "math",
+            "level_number": 39
+          },
+          "id": "1455b438-651c-5de7-9957-8b4354ae0389"
+        },
+        {
+          "level_number": 40,
+          "title_ar": "الحساب الذهني 40",
+          "difficulty": "hard",
+          "recommended_min_age": 8,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "arithmetic",
+            "instruction_ar": "احسب الناتج واكتب الإجابة بالأرقام.",
+            "expression": "(125 - 45) / 8 * 3",
+            "answer": "30",
+            "explanation_ar": "١٢٥ − ٤٥ = ٨٠، ثم ٨٠ ÷ ٨ = ١٠، ثم ١٠ × ٣ = ٣٠.",
+            "world_slug": "math",
+            "level_number": 40
+          },
+          "id": "6b6a4616-0127-5b38-9d3c-c338bd71ca3a"
         }
       ],
       "sort_order": 2,

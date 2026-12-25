@@ -348,6 +348,19 @@ class _GameScreenState extends State<GameScreen> {
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'order': order});
                 },
               )
+            else if (kind == 'arithmetic')
+              ArithmeticGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (answer) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  return _finish(
+                    score: 1000 - min(700, seconds * 5),
+                    stars: _starsByDuration(seconds),
+                    answers: {'answer': answer},
+                  );
+                },
+              )
             else if (kind == 'matching')
               MatchingGamePanel(
                 key: ValueKey(widget.level.id),
@@ -853,6 +866,134 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
       ],
     );
   }
+}
+
+class ArithmeticGamePanel extends StatefulWidget {
+  const ArithmeticGamePanel({super.key, required this.content, required this.onComplete});
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(String answer) onComplete;
+
+  @override
+  State<ArithmeticGamePanel> createState() => _ArithmeticGamePanelState();
+}
+
+class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
+  final TextEditingController _answerController = TextEditingController();
+  bool _busy = false;
+  bool _wrong = false;
+  String? _feedback;
+
+  String _normalizeDigits(String value) {
+    const digits = <String, String>{
+      '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+      '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+      '۰': '0', '۱': '1', '۲': '2', '۳': '3', '۴': '4',
+      '۵': '5', '۶': '6', '۷': '7', '۸': '8', '۹': '9',
+    };
+    return value
+        .replaceAllMapped(RegExp('[٠-٩۰-۹]'), (match) => digits[match.group(0)] ?? match.group(0)!)
+        .replaceAll('٫', '.')
+        .replaceAll('٬', '')
+        .trim();
+  }
+
+  Future<void> _submit() async {
+    if (_busy) return;
+    final submitted = _normalizeDigits(_answerController.text);
+    final value = double.tryParse(submitted);
+    final expected = double.tryParse(widget.content['answer']?.toString() ?? '');
+    if (value == null || expected == null || !value.isFinite) {
+      setState(() {
+        _wrong = true;
+        _feedback = 'اكتب الناتج بالأرقام ثم تحقق من الإجابة.';
+      });
+      return;
+    }
+    if ((value - expected).abs() > 1e-9) {
+      setState(() {
+        _wrong = true;
+        _feedback = 'الناتج غير صحيح. راجع ترتيب العمليات وحاول مرة أخرى.';
+      });
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _wrong = false;
+      _feedback = 'إجابة صحيحة! أحسنت.';
+    });
+    FocusScope.of(context).unfocus();
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (mounted) await widget.onComplete(_answerController.text.trim());
+  }
+
+  @override
+  void dispose() {
+    _answerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AbqariColors.border),
+            ),
+            child: Column(
+              children: [
+                const Text('احسب الناتج', style: TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 16),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: Text(
+                    widget.content['expression']?.toString() ?? '',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AbqariColors.navy, fontSize: 30, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          TextField(
+            controller: _answerController,
+            enabled: !_busy,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              labelText: 'اكتب الناتج',
+              hintText: 'مثال: 24',
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
+            ),
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900, color: AbqariColors.navy),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            onPressed: _busy ? null : _submit,
+            icon: const Icon(Icons.calculate_rounded),
+            label: const Text('تحقق من الناتج'),
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 15)),
+          ),
+          if (_feedback != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                _feedback!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green, fontWeight: FontWeight.w800),
+              ),
+            ),
+        ],
+      );
 }
 
 class ChoiceGamePanel extends StatefulWidget {

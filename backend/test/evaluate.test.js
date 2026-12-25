@@ -133,3 +133,40 @@ test('rejects incorrect, incomplete, duplicate and malformed matching submission
     matches: [{ left: 'A', right: '1' }, { left: 'A', right: '2' }, { left: 'C', right: '3' }], mistakes: 0,
   }, 10), { accepted: false, reason: 'invalid_matching_content' });
 });
+
+
+test('arithmetic engine evaluates precedence and parentheses with Arabic numerals', () => {
+  const result = evaluateLevel({ kind: 'arithmetic', expression: '12 + 5 * 2', answer: '22' }, { answer: '٢٢' }, 12);
+  assert.equal(result.accepted, true);
+  assert.equal(result.stars, 3);
+  assert.equal(result.score, 940);
+  assert.equal(result.coinReward, 11);
+});
+
+test('arithmetic engine handles nested expressions and decimal answers', () => {
+  assert.equal(evaluateLevel({ kind: 'arithmetic', expression: '(7 - 2) / 2', answer: '2.5' }, { answer: '٢٫٥' }, 30).accepted, true);
+  assert.equal(evaluateLevel({ kind: 'arithmetic', expression: '-(3 + 4)', answer: '-7' }, { answer: '-7' }, 10).accepted, true);
+});
+
+test('arithmetic engine rejects incorrect answers and unsafe expressions', () => {
+  assert.deepEqual(evaluateLevel({ kind: 'arithmetic', expression: '12 + 5 * 2', answer: '22' }, { answer: '32' }, 10), {
+    accepted: false,
+    reason: 'incorrect_answer',
+  });
+  assert.deepEqual(evaluateLevel({ kind: 'arithmetic', expression: '10 / 0', answer: '0' }, { answer: '0' }, 10), {
+    accepted: false,
+    reason: 'invalid_arithmetic_content',
+  });
+  assert.deepEqual(evaluateLevel({ kind: 'arithmetic', expression: '2 ** 8', answer: '256' }, { answer: '256' }, 10), {
+    accepted: false,
+    reason: 'invalid_arithmetic_content',
+  });
+  assert.deepEqual(evaluateLevel({ kind: 'arithmetic', expression: '5 + 5', answer: '11' }, { answer: '10' }, 10), {
+    accepted: false,
+    reason: 'invalid_arithmetic_content',
+  });
+  assert.deepEqual(evaluateLevel({ kind: 'arithmetic', expression: '5 + 5', answer: '10' }, { answer: '5 + 5' }, 10), {
+    accepted: false,
+    reason: 'invalid_arithmetic_answer',
+  });
+});

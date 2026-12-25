@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { evaluateArithmeticExpression } from '../backend/src/evaluate.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -10,8 +11,8 @@ const fail = (message) => { console.error(`FAIL: ${message}`); process.exitCode 
 const assert = (condition, message) => { if (!condition) fail(message); };
 
 assert(catalog.worlds.length === 4, 'expected four worlds');
-assert(allLevels.length === 170, `expected 170 levels, found ${allLevels.length}`);
-const expectedCounts = { memory: 30, math: 30, logic: 70, words: 40 };
+assert(allLevels.length === 180, `expected 180 levels, found ${allLevels.length}`);
+const expectedCounts = { memory: 30, math: 40, logic: 70, words: 40 };
 for (const [slug, expected] of Object.entries(expectedCounts)) {
   const world = catalog.worlds.find((item) => item.slug === slug);
   assert(Boolean(world), `missing world ${slug}`);
@@ -25,7 +26,7 @@ for (const world of catalog.worlds) {
     assert(Number.isInteger(level.level_number) && level.level_number > 0, `${world.slug}: invalid level number`);
     assert(typeof level.title_ar === 'string' && level.title_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing title`);
     const content = level.content;
-    assert(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching'].includes(content.kind), `unsupported content kind ${content.kind}`);
+    assert(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic'].includes(content.kind), `unsupported content kind ${content.kind}`);
     assert(typeof content.instruction_ar === 'string' && content.instruction_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing instruction`);
     if (content.kind === 'choice') {
       assert(Array.isArray(content.options) && content.options.length >= 3, `${world.slug}/${level.level_number}: expected at least three choices`);
@@ -48,6 +49,12 @@ for (const world of catalog.worlds) {
       assert(Array.isArray(content.answer) && content.answer.length === content.items.length && new Set(content.answer).size === content.answer.length, `${world.slug}/${level.level_number}: invalid ordering answer`);
       assert([...content.items].sort().join('\u0000') === [...content.answer].sort().join('\u0000'), `${world.slug}/${level.level_number}: ordering answer must be a permutation of items`);
     }
+    if (content.kind === 'arithmetic') {
+      const result = evaluateArithmeticExpression(content.expression);
+      assert(result.valid, `${world.slug}/${level.level_number}: invalid arithmetic expression`);
+      assert(typeof content.answer === 'string' && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(content.answer), `${world.slug}/${level.level_number}: invalid arithmetic answer`);
+      assert(result.valid && Math.abs(result.value - Number(content.answer)) <= 1e-9, `${world.slug}/${level.level_number}: arithmetic answer does not match the expression`);
+    }
     if (content.kind === 'matching') {
       assert(Array.isArray(content.pairs) && content.pairs.length >= 3 && content.pairs.length <= 6, `${world.slug}/${level.level_number}: invalid matching pairs`);
       assert(content.pairs.every((pair) => pair && typeof pair.left === 'string' && pair.left.trim() && pair.left.length <= 100 && typeof pair.right === 'string' && pair.right.trim() && pair.right.length <= 100), `${world.slug}/${level.level_number}: matching pairs must contain left/right strings`);
@@ -63,6 +70,7 @@ const characterSql = fs.readFileSync(path.join(root, 'supabase/migrations/0012_c
 const sequenceSql = fs.readFileSync(path.join(root, 'supabase/migrations/0013_sequence_engine_levels.sql'), 'utf8');
 const orderingSql = fs.readFileSync(path.join(root, 'supabase/migrations/0014_ordering_engine_levels.sql'), 'utf8');
 const matchingSql = fs.readFileSync(path.join(root, 'supabase/migrations/0015_matching_engine_levels.sql'), 'utf8');
+const arithmeticSql = fs.readFileSync(path.join(root, 'supabase/migrations/0016_arithmetic_engine_levels.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -76,6 +84,9 @@ assert((orderingSql.match(/insert into public\.game_levels \(/g) ?? []).length =
 assert((orderingSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'ordering migration must add ten content rows');
 assert((matchingSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'matching migration must add ten level rows');
 assert((matchingSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'matching migration must add ten content rows');
+assert((arithmeticSql.match(/insert into public\.game_levels \(/g) ?? []).length === 10, 'arithmetic migration must add ten level rows');
+assert((arithmeticSql.match(/insert into public\.level_content \(/g) ?? []).length === 10, 'arithmetic migration must add ten content rows');
+assert((arithmeticSql.match(/'kind':'arithmetic'/g) ?? []).length === 0 || arithmeticSql.includes('\"kind\":\"arithmetic\"'), 'arithmetic migration must seed arithmetic content');
 assert((seed.match(/insert into public\.game_worlds \(/g) ?? []).length === 4, 'SQL seed must contain four worlds');
 assert((seed.match(/insert into public\.game_modes \(/g) ?? []).length === 4, 'SQL seed must contain four game modes');
 assert((seed.match(/insert into public\.achievements \(/g) ?? []).length === 15, 'SQL seed must contain 15 achievements');
@@ -86,7 +97,7 @@ for (const mascot of ['owl.png', 'robot.png', 'fox.png', 'bird.png']) {
 for (const world of catalog.worlds) {
   assert(seed.includes(world.id), `SQL seed missing world id ${world.id}`);
   for (const level of world.levels) {
-    const source = world.slug === 'logic' && level.level_number > 60 ? matchingSql : (world.slug === 'logic' && level.level_number > 50 ? orderingSql : (world.slug === 'logic' && level.level_number > 40 ? sequenceSql : seed));
+    const source = world.slug === 'math' && level.level_number > 30 ? arithmeticSql : (world.slug === 'logic' && level.level_number > 60 ? matchingSql : (world.slug === 'logic' && level.level_number > 50 ? orderingSql : (world.slug === 'logic' && level.level_number > 40 ? sequenceSql : seed)));
     assert(source.includes(level.id), `SQL content migrations missing level id ${level.id}`);
   }
 }
@@ -130,8 +141,8 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 15, `expected 15 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[14].startsWith('0015_'), 'migration series must run from 0001 through 0015');
+assert(migrations.length === 16, `expected 16 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[15].startsWith('0016_'), 'migration series must run from 0001 through 0016');
 for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
   assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
 }
@@ -142,10 +153,12 @@ assert(orderingSql.includes('on conflict (mode_id,level_number) do nothing') && 
 assert(orderingSql.includes('public.level_hints') && orderingSql.includes('on conflict (level_id) do update'), 'ordering migration must install ordering-specific hints');
 assert(matchingSql.includes('on conflict (mode_id,level_number) do nothing') && matchingSql.includes('on conflict (level_id) do nothing'), 'matching migration must be safe to re-run');
 assert(matchingSql.includes('public.level_hints') && matchingSql.includes('on conflict (level_id) do update'), 'matching migration must install matching-specific hints');
+assert(arithmeticSql.includes('public.level_hints') && arithmeticSql.includes('on conflict (level_id) do update'), 'arithmetic migration must install arithmetic hints');
+assert(arithmeticSql.includes('on conflict (mode_id,level_number) do nothing') && arithmeticSql.includes('on conflict (level_id) do nothing'), 'arithmetic migration must be safe to re-run');
 assert(sequenceSql.includes("'kind\":'sequence'") || sequenceSql.includes('\"kind\":\"sequence\"'), 'sequence migration must seed sequence content');
 assert(fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes(".order('level_number').limit(1000)"), 'admin level catalogue must support 1,000 levels');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes(".order('level_number').order('id').limit(1000)"), 'engagement catalogue must support 1,000 levels');
-assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching'"), 'Admin must accept the matching engine');
+assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic'"), 'Admin must accept all seven engine kinds');
 assert(adminSource.includes("content.kind === 'matching'"), 'Admin must validate matching content');
 assert(adminSource.includes("content.kind === 'ordering'"), 'Admin must validate ordering content');
 assert(appSource.includes('OrderingGamePanel') && appSource.includes("kind == 'ordering'"), 'Flutter must render the ordering engine');
@@ -168,5 +181,12 @@ assert(verifiedSql.includes('from public, anon, authenticated') && verifiedSql.i
 for (const file of ['app/assets/images/brand/app_icon.png', 'app/assets/images/brand/app_store_icon_512.png', 'app/assets/images/brand/feature_graphic_1024x500.png']) {
   assert(fs.existsSync(path.join(root, file)), `missing store asset ${file}`);
 }
+assert(appSource.includes("if (kind == 'arithmetic')"), 'Flutter must provide arithmetic-specific hints');
+assert(adminSource.includes("content.kind === 'arithmetic'") && adminSource.includes('function evaluateArithmeticExpression'), 'Admin must validate arithmetic expressions and answers');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function evaluateArithmeticExpression'), 'Backend must use a safe arithmetic expression parser');
+assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('answer: z.string().max(100).optional()'), 'Backend submit schema must accept typed arithmetic answers');
+assert(appSource.includes('ArithmeticGamePanel') && appSource.includes("kind == 'arithmetic'"), 'Flutter must render the arithmetic engine');
+assert(adminSource.includes("'arithmetic'") && adminSource.includes("content.kind === 'arithmetic'"), 'Admin must accept and validate arithmetic content');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'arithmetic'"), 'Backend evaluator must support arithmetic content');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 4 worlds, 170 unique levels (140 base + 10 sequence + 10 ordering + 10 matching), 170 SQL level/content rows, 15 achievements, 4 mascots, 15 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 4 worlds, 180 unique levels (140 base + 10 sequence + 10 ordering + 10 matching + 10 arithmetic), 180 SQL level/content rows, 15 achievements, 4 mascots, 16 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
