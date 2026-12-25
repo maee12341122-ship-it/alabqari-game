@@ -46,6 +46,27 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
       return { accepted: false, reason: 'answer_required' };
     }
     correct = normalizeAnswer(submission.answer) === normalizeAnswer(content.answer);
+  } else if (kind === 'ordering') {
+    const validItems = Array.isArray(content.items) &&
+      content.items.length >= 3 && content.items.length <= 6 &&
+      content.items.every((item) => typeof item === 'string' && item.trim().length > 0) &&
+      new Set(content.items).size === content.items.length;
+    const validAnswer = Array.isArray(content.answer) &&
+      content.answer.length === content.items?.length &&
+      content.answer.every((item) => typeof item === 'string' && item.trim().length > 0) &&
+      new Set(content.answer).size === content.answer.length &&
+      [...content.items].sort().every((item, index) => item === [...content.answer].sort()[index]);
+    if (!validItems || !validAnswer) {
+      return { accepted: false, reason: 'invalid_ordering_content' };
+    }
+    if (!Array.isArray(submission.order) ||
+        submission.order.length !== content.items.length ||
+        submission.order.some((item) => typeof item !== 'string') ||
+        new Set(submission.order).size !== submission.order.length ||
+        !submission.order.every((item) => content.items.includes(item))) {
+      return { accepted: false, reason: 'invalid_ordering_result' };
+    }
+    correct = submission.order.every((item, index) => item === content.answer[index]);
   } else if (kind === 'memory') {
     const expectedPairs = Array.isArray(content.pairs) ? content.pairs.length : 0;
     const matchedPairs = Number(submission.matchedPairs);

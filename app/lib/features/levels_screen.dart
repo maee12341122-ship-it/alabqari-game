@@ -339,6 +339,15 @@ class _GameScreenState extends State<GameScreen> {
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'answer': answer});
                 },
               )
+            else if (kind == 'ordering')
+              OrderingGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (order) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'order': order});
+                },
+              )
             else
               ChoiceGamePanel(
                 key: ValueKey(widget.level.id),
@@ -466,6 +475,168 @@ class _SequenceGamePanelState extends State<SequenceGamePanel> {
           Padding(
             padding: const EdgeInsets.only(top: 14),
             child: Text(_message!, textAlign: TextAlign.center, style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green, fontWeight: FontWeight.w800)),
+          ),
+      ],
+    );
+  }
+}
+
+class OrderingGamePanel extends StatefulWidget {
+  const OrderingGamePanel({super.key, required this.content, required this.onComplete});
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(List<String> order) onComplete;
+
+  @override
+  State<OrderingGamePanel> createState() => _OrderingGamePanelState();
+}
+
+class _OrderingGamePanelState extends State<OrderingGamePanel> {
+  final List<String> _selected = [];
+  bool _checking = false;
+  bool _wrong = false;
+  String? _message;
+
+  void _add(String item) {
+    if (_checking || _selected.contains(item)) return;
+    setState(() {
+      _selected.add(item);
+      _message = null;
+      _wrong = false;
+    });
+  }
+
+  void _remove(String item) {
+    if (_checking) return;
+    setState(() {
+      _selected.remove(item);
+      _message = null;
+      _wrong = false;
+    });
+  }
+
+  Future<void> _verify(List<String> correctOrder) async {
+    if (_checking || _selected.length != correctOrder.length) return;
+    final isCorrect = _selected.length == correctOrder.length &&
+        List<String>.generate(_selected.length, (index) => _selected[index])
+            .join('\u0000') == correctOrder.join('\u0000');
+    if (!isCorrect) {
+      setState(() {
+        _wrong = true;
+        _message = 'الترتيب غير صحيح بعد. اضغط على عنصر من ترتيبك لإزالته ثم حاول مجدداً.';
+      });
+      return;
+    }
+    setState(() {
+      _checking = true;
+      _wrong = false;
+      _message = 'ترتيب صحيح! أحسنت.';
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (mounted) await widget.onComplete(List<String>.unmodifiable(_selected));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = List<String>.from(widget.content['items'] as List);
+    final answer = List<String>.from(widget.content['answer'] as List);
+    final remaining = items.where((item) => !_selected.contains(item)).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('ترتيبك الحالي', textAlign: TextAlign.center,
+                  style: TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 12),
+              if (_selected.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('اضغط العناصر بالترتيب الصحيح لتكوين الإجابة.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AbqariColors.muted, height: 1.5)),
+                )
+              else
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (var index = 0; index < _selected.length; index++)
+                      ActionChip(
+                        avatar: CircleAvatar(
+                          backgroundColor: const Color(0xFFECE6FF),
+                          child: Text('${index + 1}', style: const TextStyle(
+                              color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 12)),
+                        ),
+                        label: Text(_selected[index], style: const TextStyle(
+                            color: AbqariColors.navy, fontWeight: FontWeight.w800)),
+                        onPressed: _checking ? null : () => _remove(_selected[index]),
+                        backgroundColor: const Color(0xFFF2EEFF),
+                        side: const BorderSide(color: Color(0xFFD9CCFF)),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('اختر العناصر بالترتيب', textAlign: TextAlign.center,
+            style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+        const SizedBox(height: 12),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 9,
+          runSpacing: 9,
+          children: [
+            for (final item in remaining)
+              OutlinedButton.icon(
+                onPressed: _checking ? null : () => _add(item),
+                icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                label: Text(item, style: const TextStyle(fontWeight: FontWeight.w800)),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AbqariColors.navy,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AbqariColors.border, width: 1.3),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: _checking || _selected.length != items.length
+              ? null
+              : () => _verify(answer),
+          icon: const Icon(Icons.check_circle_outline_rounded),
+          label: const Text('تحقق من الترتيب'),
+        ),
+        if (_selected.isNotEmpty)
+          TextButton.icon(
+            onPressed: _checking ? null : () => setState(() {
+              _selected.clear();
+              _message = null;
+              _wrong = false;
+            }),
+            icon: const Icon(Icons.restart_alt_rounded),
+            label: const Text('ابدأ الترتيب من جديد'),
+          ),
+        if (_message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(_message!, textAlign: TextAlign.center,
+                style: TextStyle(color: _wrong ? Colors.red.shade700 : AbqariColors.green,
+                    fontWeight: FontWeight.w800, height: 1.5)),
           ),
       ],
     );

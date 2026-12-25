@@ -39,8 +39,8 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. نفّذ `supabase/migrations/0001_extensions_and_identity.sql` حتى `0013_sequence_engine_levels.sql` بالترتيب.
-3. تأكد من إضافة العوالم الأربعة والمراحل الـ١٥٠ والإنجازات الـ١٥ من Seed.
+2. نفّذ `supabase/migrations/0001_extensions_and_identity.sql` حتى `0014_ordering_engine_levels.sql` بالترتيب.
+3. تأكد من إضافة العوالم الأربعة والمراحل الـ١٦٠ والإنجازات الـ١٥ من Seed.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. اضبط تأكيد البريد وروابط إعادة التعيين وسياسة كلمات المرور.
 6. لا تعطل RLS ولا تمنح العميل `service_role`.

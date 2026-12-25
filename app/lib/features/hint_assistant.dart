@@ -87,6 +87,17 @@ class _HintAssistantState extends State<HintAssistant> {
         answer.isEmpty ? 'راجع الخيارات وابحث عن العدد الذي يكمل القاعدة.' : 'الإجابة الصحيحة: $answer',
       ];
     }
+    if (kind == 'ordering') {
+      final answer = widget.content['answer'] is List
+          ? List<String>.from(widget.content['answer'] as List).join(' ← ')
+          : '';
+      return [
+        'اقرأ المطلوب جيداً: هل الترتيب زمني، أم من الأصغر إلى الأكبر، أم العكس؟',
+        widget.content['explanation_ar']?.toString() ??
+            'قارن العناصر اثنين اثنين، وثبّت أول عنصر وآخر عنصر قبل إكمال الترتيب.',
+        answer.isEmpty ? 'راجع العناصر التي رتبتها وابحث عن موضع البداية الصحيح.' : 'الترتيب الصحيح: $answer',
+      ];
+    }
     return [
       'حدد المطلوب أولاً، ثم استبعد الخيار الذي لا يطابق المعطيات.',
       widget.content['explanation_ar']?.toString() ??

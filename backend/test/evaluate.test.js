@@ -55,3 +55,33 @@ test('rejects incorrect and malformed sequence puzzle submissions', () => {
     reason: 'invalid_sequence_content',
   });
 });
+
+
+test('evaluates ordering puzzles and derives rewards on the server', () => {
+  const content = {
+    kind: 'ordering',
+    items: ['٣', '١', '٢', '٤'],
+    answer: ['١', '٢', '٣', '٤'],
+  };
+  const result = evaluateLevel(content, { order: ['١', '٢', '٣', '٤'] }, 12);
+  assert.equal(result.accepted, true);
+  assert.equal(result.stars, 3);
+  assert.equal(result.score, 940);
+  assert.equal(result.coinReward, 11);
+});
+
+test('rejects wrong, incomplete and malformed ordering submissions', () => {
+  const content = { kind: 'ordering', items: ['A', 'B', 'C'], answer: ['A', 'B', 'C'] };
+  assert.deepEqual(evaluateLevel(content, { order: ['B', 'A', 'C'] }, 10), {
+    accepted: false,
+    reason: 'incorrect_answer',
+  });
+  assert.deepEqual(evaluateLevel(content, { order: ['A', 'C'] }, 10), {
+    accepted: false,
+    reason: 'invalid_ordering_result',
+  });
+  assert.deepEqual(evaluateLevel({ ...content, answer: ['A', 'A', 'C'] }, { order: ['A', 'A', 'C'] }, 10), {
+    accepted: false,
+    reason: 'invalid_ordering_content',
+  });
+});

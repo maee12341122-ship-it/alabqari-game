@@ -13,11 +13,11 @@ void main() {
     catalog = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
   });
 
-  test('release catalog has four worlds and 150 playable levels', () {
+  test('release catalog has four worlds and 160 playable levels', () {
     expect(catalog.worlds.length, 4);
     expect(catalog.worlds.map((world) => world.slug).toSet().length, 4);
-    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 150);
-    expect(catalog.worlds.map((world) => world.levels.length), [30, 30, 50, 40]);
+    expect(catalog.worlds.fold<int>(0, (sum, world) => sum + world.levels.length), 160);
+    expect(catalog.worlds.map((world) => world.levels.length), [30, 30, 60, 40]);
   });
 
   test('achievement catalogue contains all 15 release achievements', () async {
@@ -33,7 +33,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word', 'sequence'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence', 'ordering'], contains(level.content['kind']));
       }
     }
   });
@@ -86,3 +86,18 @@ void main() {
     }
   });
 }
+
+
+test('ordering stages contain unique items and a complete answer permutation', () {
+  final logicWorld = catalog.worlds.firstWhere((world) => world.slug == 'logic');
+  for (final level in logicWorld.levels) {
+    if (level.content['kind'] == 'ordering') {
+      final items = List<String>.from(level.content['items'] as List);
+      final answer = List<String>.from(level.content['answer'] as List);
+      expect(items.length, inInclusiveRange(3, 6), reason: 'level ${level.number}');
+      expect(items.toSet().length, items.length, reason: 'level ${level.number}');
+      expect(answer.length, items.length, reason: 'level ${level.number}');
+      expect(answer.toSet(), items.toSet(), reason: 'level ${level.number}');
+    }
+  }
+});

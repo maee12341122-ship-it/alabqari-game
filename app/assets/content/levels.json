@@ -2602,6 +2602,282 @@
             "level_number": 50
           },
           "id": "7de0aa59-6f99-5ce9-b019-a30685038870"
+        },
+        {
+          "level_number": 51,
+          "title_ar": "ترتيب الأعداد 51",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب الأعداد من الأصغر إلى الأكبر.",
+            "items": [
+              "٥",
+              "١",
+              "٤",
+              "٢",
+              "٣"
+            ],
+            "answer": [
+              "١",
+              "٢",
+              "٣",
+              "٤",
+              "٥"
+            ],
+            "explanation_ar": "الأعداد تصاعدياً: ١، ٢، ٣، ٤، ٥.",
+            "world_slug": "logic",
+            "level_number": 51
+          },
+          "id": "942824ff-c9b9-5734-a9d5-25b5af244aeb"
+        },
+        {
+          "level_number": 52,
+          "title_ar": "ترتيب الأعداد 52",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب الأعداد من الأكبر إلى الأصغر.",
+            "items": [
+              "٣",
+              "١٢",
+              "٦",
+              "٩"
+            ],
+            "answer": [
+              "١٢",
+              "٩",
+              "٦",
+              "٣"
+            ],
+            "explanation_ar": "الترتيب التنازلي هو: ١٢، ٩، ٦، ٣.",
+            "world_slug": "logic",
+            "level_number": 52
+          },
+          "id": "55630276-6f7f-54fe-a532-25871b7e7b45"
+        },
+        {
+          "level_number": 53,
+          "title_ar": "مراحل نمو الفراشة",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب مراحل نمو الفراشة من البداية إلى النهاية.",
+            "items": [
+              "فراشة مكتملة",
+              "بيضة",
+              "شرنقة",
+              "يرقة"
+            ],
+            "answer": [
+              "بيضة",
+              "يرقة",
+              "شرنقة",
+              "فراشة مكتملة"
+            ],
+            "explanation_ar": "بيضة ← يرقة ← شرنقة ← فراشة مكتملة.",
+            "world_slug": "logic",
+            "level_number": 53
+          },
+          "id": "0a924662-702d-534e-a58b-1e9156b3c577"
+        },
+        {
+          "level_number": 54,
+          "title_ar": "خطوات إرسال رسالة",
+          "difficulty": "easy",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب خطوات إرسال رسالة عبر تطبيق محادثة.",
+            "items": [
+              "اضغط إرسال",
+              "اكتب الرسالة",
+              "افتح التطبيق",
+              "اختر المحادثة"
+            ],
+            "answer": [
+              "افتح التطبيق",
+              "اختر المحادثة",
+              "اكتب الرسالة",
+              "اضغط إرسال"
+            ],
+            "explanation_ar": "افتح التطبيق ← اختر المحادثة ← اكتب الرسالة ← اضغط إرسال.",
+            "world_slug": "logic",
+            "level_number": 54
+          },
+          "id": "a9cc8f79-6250-5f46-9625-094e5ff2b0e2"
+        },
+        {
+          "level_number": 55,
+          "title_ar": "وحدات الزمن",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب وحدات الزمن من الأقصر إلى الأطول.",
+            "items": [
+              "يوم",
+              "ثانية",
+              "ساعة",
+              "دقيقة"
+            ],
+            "answer": [
+              "ثانية",
+              "دقيقة",
+              "ساعة",
+              "يوم"
+            ],
+            "explanation_ar": "ثانية ← دقيقة ← ساعة ← يوم.",
+            "world_slug": "logic",
+            "level_number": 55
+          },
+          "id": "ddfcfbf4-609a-5656-9ddb-fe75085bf119"
+        },
+        {
+          "level_number": 56,
+          "title_ar": "خطوات زراعة بذرة",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب الخطوات الأساسية لزراعة بذرة في التربة.",
+            "items": [
+              "ري التربة",
+              "تغطية البذرة بالتربة",
+              "حرث التربة",
+              "وضع البذرة"
+            ],
+            "answer": [
+              "حرث التربة",
+              "وضع البذرة",
+              "تغطية البذرة بالتربة",
+              "ري التربة"
+            ],
+            "explanation_ar": "حرث التربة ← وضع البذرة ← تغطيتها ← ري التربة.",
+            "world_slug": "logic",
+            "level_number": 56
+          },
+          "id": "a0846ffe-5948-58e1-a66f-3ded050fd2bd"
+        },
+        {
+          "level_number": 57,
+          "title_ar": "ترتيب الأعداد 57",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب الأعداد من الأصغر إلى الأكبر.",
+            "items": [
+              "١٥",
+              "٣",
+              "٢١",
+              "٩",
+              "٦"
+            ],
+            "answer": [
+              "٣",
+              "٦",
+              "٩",
+              "١٥",
+              "٢١"
+            ],
+            "explanation_ar": "٣، ٦، ٩، ١٥، ٢١.",
+            "world_slug": "logic",
+            "level_number": 57
+          },
+          "id": "38a80170-f39c-55c8-9311-65e87b27d872"
+        },
+        {
+          "level_number": 58,
+          "title_ar": "دورة الماء",
+          "difficulty": "medium",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب مراحل دورة الماء ابتداءً من سطح البحر.",
+            "items": [
+              "الهطول",
+              "التبخر",
+              "التجمع",
+              "التكاثف"
+            ],
+            "answer": [
+              "التبخر",
+              "التكاثف",
+              "الهطول",
+              "التجمع"
+            ],
+            "explanation_ar": "التبخر ← التكاثف ← الهطول ← التجمع.",
+            "world_slug": "logic",
+            "level_number": 58
+          },
+          "id": "16ffae21-dac8-5c99-9469-cdebba78a334"
+        },
+        {
+          "level_number": 59,
+          "title_ar": "أيام الدراسة",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب أيام الدراسة من الأحد إلى الخميس.",
+            "items": [
+              "الخميس",
+              "الأحد",
+              "الثلاثاء",
+              "الاثنين",
+              "الأربعاء"
+            ],
+            "answer": [
+              "الأحد",
+              "الاثنين",
+              "الثلاثاء",
+              "الأربعاء",
+              "الخميس"
+            ],
+            "explanation_ar": "الأحد ← الاثنين ← الثلاثاء ← الأربعاء ← الخميس.",
+            "world_slug": "logic",
+            "level_number": 59
+          },
+          "id": "381ff6cd-0fa7-52d9-b1ac-dd5de7f6c70e"
+        },
+        {
+          "level_number": 60,
+          "title_ar": "الكواكب القريبة من الشمس",
+          "difficulty": "hard",
+          "recommended_min_age": 10,
+          "recommended_max_age": 120,
+          "content": {
+            "kind": "ordering",
+            "instruction_ar": "رتّب هذه الكواكب من الأقرب إلى الأبعد عن الشمس.",
+            "items": [
+              "الأرض",
+              "عطارد",
+              "المريخ",
+              "الزهرة"
+            ],
+            "answer": [
+              "عطارد",
+              "الزهرة",
+              "الأرض",
+              "المريخ"
+            ],
+            "explanation_ar": "عطارد ← الزهرة ← الأرض ← المريخ.",
+            "world_slug": "logic",
+            "level_number": 60
+          },
+          "id": "521e3553-fdc4-5efb-8e03-0d1df1a5e333"
         }
       ],
       "sort_order": 3,
