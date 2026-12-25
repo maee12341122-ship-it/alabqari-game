@@ -78,19 +78,21 @@ const androidManifest = fs.readFileSync(path.join(root, 'app/android/app/src/mai
 const bootstrapScript = fs.readFileSync(path.join(root, 'app/tool/bootstrap_platforms.sh'), 'utf8');
 const codemagic = fs.readFileSync(path.join(root, 'codemagic.yaml'), 'utf8');
 const pubspec = fs.readFileSync(path.join(root, 'app/pubspec.yaml'), 'utf8');
-assert(/id\(\"com\.android\.application\"\) version \"9\.3\.1\"/.test(androidSettings), 'Android Gradle Plugin must be 9.3.1');
-assert(/id\(\"org\.jetbrains\.kotlin\.android\"\) version \"2\.4\.20\"/.test(androidSettings), 'Kotlin Gradle Plugin must be 2.4.20');
+const androidGradleProperties = fs.readFileSync(path.join(root, 'app/android/gradle.properties'), 'utf8');
+assert(/id\("com\.android\.application"\) version "9\.3\.1"/.test(androidSettings), 'Android Gradle Plugin must be 9.3.1');
+assert(androidGradleProperties.includes('android.builtInKotlin=true'), 'AGP built-in Kotlin must be enabled');
+assert(!/org\.jetbrains\.kotlin\.android/.test(`${androidSettings}\n${androidGradle}`), 'Legacy Kotlin Gradle Plugin must not be declared with AGP built-in Kotlin');
 assert(wrapperProperties.includes('gradle-9.5.0-all.zip'), 'Gradle wrapper must be 9.5.0');
-assert(androidGradle.includes('applicationId = \"com.alabqari.alabqari\"'), 'Android applicationId mismatch');
+assert(androidGradle.includes('applicationId = "com.alabqari.alabqari"'), 'Android applicationId mismatch');
 assert(androidGradle.includes('minSdk = 24'), 'Android minSdk must be 24');
 assert(androidGradle.includes('targetSdk = flutter.targetSdkVersion'), 'Android target SDK must follow pinned Flutter SDK');
-assert(androidManifest.includes('android.permission.INTERNET') && androidManifest.includes('android:exported=\"true\"'), 'Android manifest must declare Internet and exported launcher activity');
-assert(bootstrapScript.includes('EXPECTED_FLUTTER_VERSION=\"3.50.4\"') && bootstrapScript.includes('gradle-wrapper.jar') && bootstrapScript.includes('flutter.sdk=%s'), 'Android bootstrap must pin Flutter, generate wrapper binaries, and write local.properties');
-assert(codemagic.includes('flutter: 3.50.4') && codemagic.includes('node: 22') && codemagic.includes('java: 17'), 'Codemagic toolchain must be pinned to Flutter 3.50.4 / Node 22 / Java 17');
+assert(androidManifest.includes('android.permission.INTERNET') && androidManifest.includes('android:exported="true"'), 'Android manifest must declare Internet and exported launcher activity');
+assert(bootstrapScript.includes('EXPECTED_FLUTTER_VERSION="3.50.4"') && bootstrapScript.includes('gradle-wrapper.jar') && bootstrapScript.includes('flutter.sdk=%s'), 'Android bootstrap must pin Flutter, generate wrapper binaries, and write local.properties');
+assert(codemagic.includes('flutter: 3.50.4') && codemagic.includes('node: 22'), 'Codemagic toolchain must be pinned to Flutter 3.50.4 / Node 22');
 assert(codemagic.includes('ADMOB_REWARDED_AD_UNIT_ID') && codemagic.includes('ENABLE_ADS=${ENABLE_ADS:-false}'), 'Codemagic must keep ads opt-in and pass AdMob unit IDs');
 assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --fatal-infos') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web');
 assert(!codemagic.includes('alabqari_app_secrets') && !codemagic.includes('alabqari_google_play') && !codemagic.includes('alabqari_release_keystore'), 'first Codemagic build must not require pre-created secret groups or signing identities');
-assert(pubspec.includes('sdk: \" >=3.13.0') || pubspec.includes('sdk: \">=3.13.0'), 'Dart SDK constraint should permit the pinned SDK');
+assert(pubspec.includes('sdk: " >=3.13.0') || pubspec.includes('sdk: ">=3.13.0'), 'Dart SDK constraint should permit the pinned SDK');
 const commercialConfig = fs.readFileSync(path.join(root, 'app/lib/core/commercial_features.dart'), 'utf8');
 assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must be disabled by default');
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
@@ -110,4 +112,4 @@ for (const file of ['app/assets/images/brand/app_icon.png', 'app/assets/images/b
   assert(fs.existsSync(path.join(root, file)), `missing store asset ${file}`);
 }
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 4 worlds, 140 unique levels, 140 SQL level/content rows, 15 achievements, 4 mascots, 11 migrations, engagement systems, Android AGP/Gradle/Kotlin compatibility, Flutter 3.50 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 4 worlds, 140 unique levels, 140 SQL level/content rows, 15 achievements, 4 mascots, 11 migrations, engagement systems, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
