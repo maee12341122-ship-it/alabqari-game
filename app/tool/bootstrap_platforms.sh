@@ -35,8 +35,8 @@ FLUTTER_ROOT="$(cd "$(dirname "$FLUTTER_BIN")/.." && pwd -P)"
 mkdir -p android
 printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
 
-# Pinned Flutter 3.50.4 / AGP 9.3.1 / Gradle 9.5.0 / Java 17.
-grep -q 'com.android.application.*9.3.1' android/settings.gradle.kts
+# AGP 9.3.2 fixes the AGP 9.3 lint NoSuchMethodError on the JDK 17 runtime.
+grep -q 'com.android.application.*9.3.2' android/settings.gradle.kts
 grep -q 'gradle-9.5.0-all.zip' android/gradle/wrapper/gradle-wrapper.properties
 grep -q 'android.builtInKotlin=true' android/gradle.properties
 grep -q 'android.newDsl=false' android/gradle.properties
@@ -80,4 +80,4 @@ for icon in Icon-192.png Icon-512.png Icon-maskable-192.png Icon-maskable-512.pn
   cp "assets/images/brand/web/${icon}" "web/icons/${icon}"
 done
 
-echo "Android/Web platforms are ready for Flutter ${EXPECTED_FLUTTER_VERSION}."
+echo "Android/Web platforms are ready for Flutter ${EXPECTED_FLUTTER_VERSION} and AGP 9.3.2."
