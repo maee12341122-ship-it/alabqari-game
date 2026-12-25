@@ -2,7 +2,7 @@ workflows:
   alabqari-complete-build:
     name: AL ABQARI — Full Android + Web + Admin Build
     max_build_duration: 120
-    instance_type: linux_x2
+    instance_type: mac_mini_m2
     working_directory: .
     environment:
       flutter: 3.50.4
