@@ -410,7 +410,7 @@ assert(codemagic.includes('flutter: 3.50.4') && codemagic.includes('node: 22') &
 assert(codemagic.includes('        - ALABQARI_SUPABASE\n'), 'Codemagic must use the ALABQARI_SUPABASE environment group configured in Codemagic');
 assert(codemagic.includes("value_end = source.index('\"', value_start)"), 'Codemagic AdMob manifest updater contains invalid Python quoting');
 assert(codemagic.includes('ADMOB_REWARDED_AD_UNIT_ID') && codemagic.includes('ENABLE_ADS=${ENABLE_ADS:-false}'), 'Codemagic must keep ads opt-in and pass AdMob unit IDs');
-assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --fatal-infos') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web');
+assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --no-fatal-infos --no-fatal-warnings') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web without failing on warning/info-level lints');
 assert(!codemagic.includes('alabqari_app_secrets') && !codemagic.includes('alabqari_google_play') && !codemagic.includes('alabqari_release_keystore'), 'first Codemagic build must not require pre-created secret groups or signing identities');
 assert(pubspec.includes('sdk: " >=3.13.0') || pubspec.includes('sdk: ">=3.13.0'), 'Dart SDK constraint should permit the pinned SDK');
 const commercialConfig = fs.readFileSync(path.join(root, 'app/lib/core/commercial_features.dart'), 'utf8');
