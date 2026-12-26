@@ -21,6 +21,7 @@ The API requires Node.js 22+. Deploy using the supplied Dockerfile or a Node 22 
 - `POST /api/v1/attempts/submit` — authenticated; loads canonical level content, evaluates the answer server-side, then calls the restricted `record_level_attempt` transaction.
 - `POST /api/v1/sync/claim-guest` — authenticated; merges best score/stars/completion only. It intentionally does not import guest coins or XP.
 - `GET /api/v1/progress/:playerId` — authenticated; reads progress and wallet only for a player owned by the caller.
+- `DELETE /api/v1/account` — authenticated and verified-email only; requires a fresh authentication event (10-minute window) and verified email, deletes the caller through Supabase Auth Admin, records an audit event, and prevents deletion of the final active platform owner. Migration `0032` preserves only the minimal purchase ledger while nulling its account link and clearing the raw provider payload before Auth deletion.
 
 ## Security model
 

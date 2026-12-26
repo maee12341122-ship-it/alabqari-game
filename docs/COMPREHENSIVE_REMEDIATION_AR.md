@@ -13,23 +13,24 @@
 - منع إرسال الإجابة أثناء وجود القفل الخادمي، وإعادة ضبط سجل المحاولات بعد قبول حل صحيح.
 - إضافة درجة صعوبة خامسة `master` للمراحل 81–100 في كل عالم دون تغيير UUID أو content_version.
 - إضافة هوية لونية ورمز مستقل لكل عالم باستخدام رموز النظام الحالية، دون ادعاء إضافة عشر شخصيات رسومية أصلية.
-- صفحة عامة لطلب حذف الحساب، وإجراء حذف ذاتي خادمي يعتمد جلسة المستخدم فقط. يمنع الإجراء حذف آخر مالك نشط قبل نقل الصلاحية.
+- صفحة عامة لطلب حذف الحساب عبر OTP حديث، وإجراء حذف ذاتي خادمي يتحقق من هوية المستخدم والبريد والمالك الأخير ويسجل العملية في سجل التدقيق.
 - تجهيز Target/Compile SDK إلى API 36 على الأقل، وتوسيع بناء Vite ليشمل صفحة حذف الحساب.
 - ربط بريد مالك المنصة `maeenheshamabdo@gmail.com` بجدول `admin_members` عبر سكربت bootstrap يعتمد `auth.users.id`.
 
 ## تطبيق migrations
 
-إذا كانت قاعدة البيانات الحالية مطبقة حتى `0028_replace_shapes_world_with_maze.sql`، نفّذ في Supabase SQL Editor وبالترتيب:
+إذا كانت قاعدة البيانات الحالية مطبقة حتى `0028_replace_shapes_world_with_maze.sql`، نفّذ في Supabase SQL Editor وبالترتيب. إذا كانت عند `0027`، طبّق `0028` أولاً ثم هذه الأربع migrations:
 
 1. `0029_level_attempt_cooldowns.sql`
 2. `0030_add_master_difficulty.sql`
 3. `0031_assign_master_difficulty.sql`
+4. `0032_account_deletion_purchase_retention.sql`
 
-لا تعِد تشغيل migrations القديمة. migration 0030 مستقلة لأن إضافة قيمة enum يجب أن تُعتمد قبل استخدامها في migration 0031.
+لا تعِد تشغيل migrations القديمة. migration 0030 مستقلة لأن إضافة قيمة enum يجب أن تُعتمد قبل استخدامها في migration 0031. Migration 0032 ضرورية قبل تفعيل حذف الحساب، لأنها تحفظ سجل الشراء بعد إزالة ربط المستخدم وتمنع آخر مالك حتى مع الطلبات المتزامنة.
 
 ## إعداد الخدمات والنشر
 
-- انشر Backend بعد إضافة `DELETE /api/v1/account`. احتفظ `SUPABASE_SERVICE_ROLE_KEY` في بيئة الخادم فقط.
+- يوفّر Backend الآن `DELETE /api/v1/account` بمصادقة البريد الموثق، وتحديد معدل الطلب، وسجل تدقيق، وحماية آخر مالك نشط. تعمل migration `0032_account_deletion_purchase_retention.sql` على إزالة الربط الشخصي لسجلات الشراء التي يجب الاحتفاظ بها للتسوية مع مسح حمولة المزود الخام. احتفظ `SUPABASE_SERVICE_ROLE_KEY` في بيئة الخادم فقط.
 - في بيئة بناء لوحة الإدارة عيّن `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, و`VITE_API_BASE_URL`.
 - أضف رابط صفحة الحذف المنشورة `https://YOUR_DOMAIN/account-deletion.html` إلى Play Console، وأضف نطاق الصفحة إلى `CORS_ORIGINS` في Backend.
 - أدخل مفاتيح توقيع Android الدائمة في Codemagic Secrets/Keystore reference، ولا ترفع ملف keystore أو كلمات مروره إلى المستودع.

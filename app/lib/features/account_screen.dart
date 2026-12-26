@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
-import '../core/app_settings.dart';
 import '../core/app_config.dart';
+import '../core/app_settings.dart';
 import '../core/local_progress_store.dart';
+import '../core/models.dart';
 import '../core/theme.dart';
+import 'achievements_screen.dart';
+import 'levels_screen.dart';
 import 'settings_screen.dart';
 
 class AccountScreen extends StatefulWidget {
@@ -24,16 +28,36 @@ class _AccountScreenState extends State<AccountScreen> {
   final _store = LocalProgressStore();
   final _api = ApiClient();
   StreamSubscription<AuthState>? _authSubscription;
+
   bool _codeSent = false;
   bool _busy = false;
+  bool _loadingDashboard = true;
+  bool _savingName = false;
+  bool _syncPending = false;
+  bool _cloudSnapshotLoaded = false;
   String? _message;
   bool _error = false;
   String? _accountEmail;
   String? _playerId;
+  String? _playerName;
+  String? _avatarKey;
+  String? _resumeLevelId;
+  GameCatalog? _catalog;
+  Map<String, int> _worldCompleted = const {};
+  int _totalLevels = 0;
+  int _completedLevels = 0;
+  int _totalStars = 0;
+  int _xp = 0;
+  int _coins = 0;
+  int _streakDays = 0;
 
   SupabaseClient? get _client {
     if (!AppConfig.supabaseConfigured) return null;
-    try { return Supabase.instance.client; } catch (_) { return null; }
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -44,7 +68,18 @@ class _AccountScreenState extends State<AccountScreen> {
       _authSubscription = client.auth.onAuthStateChange.listen((state) {
         if (state.event == AuthChangeEvent.signedIn) unawaited(_loadAccount());
         if (state.event == AuthChangeEvent.signedOut && mounted) {
-          setState(() { _accountEmail = null; _playerId = null; });
+          setState(() {
+            _accountEmail = null;
+            _playerId = null;
+            _playerName = null;
+            _avatarKey = null;
+            _cloudSnapshotLoaded = false;
+            _syncPending = false;
+          });
+          unawaited(() async {
+            await _store.setActivePlayerId(null);
+            await _loadDashboard();
+          }());
         }
       });
     }
@@ -62,30 +97,168 @@ class _AccountScreenState extends State<AccountScreen> {
 
   void _show(String message, {bool isError = false}) {
     if (!mounted) return;
-    setState(() { _message = message; _error = isError; });
+    setState(() {
+      _message = message;
+      _error = isError;
+    });
+  }
+
+  Future<GameCatalog> _loadCatalog() async {
+    final raw = await rootBundle.loadString('assets/content/levels.json');
+    return GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+  }
+
+  Future<void> _loadDashboard() async {
+    if (mounted) setState(() => _loadingDashboard = true);
+    try {
+      final catalog = _catalog ?? await _loadCatalog();
+      final allProgress = await _store.allProgress();
+      final current = <String, LevelProgress>{};
+      final byWorld = <String, int>{};
+      var levelCount = 0;
+      var completedCount = 0;
+      var stars = 0;
+
+      for (final world in catalog.worlds) {
+        var worldCompleted = 0;
+        for (final level in world.levels) {
+          levelCount++;
+          final result = allProgress[level.id];
+          if (result == null || result.contentVersion != level.contentVersion) continue;
+          current[level.id] = result;
+          if (result.completed) {
+            completedCount++;
+            worldCompleted++;
+            stars += result.bestStars.clamp(0, 3).toInt();
+          }
+        }
+        byWorld[world.slug] = worldCompleted;
+      }
+
+      final wallet = await _store.wallet();
+      final streak = await _store.streakDays();
+      final pending = await _store.hasPendingSync();
+      final activeLevel = await _store.activeLevelId();
+      if (!mounted) return;
+      setState(() {
+        _catalog = catalog;
+        _worldCompleted = byWorld;
+        _totalLevels = levelCount;
+        _completedLevels = completedCount;
+        _totalStars = stars;
+        _xp = wallet['xp'] ?? 0;
+        _coins = wallet['coins'] ?? 0;
+        _streakDays = streak;
+        _syncPending = pending;
+        _resumeLevelId = activeLevel;
+        _loadingDashboard = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingDashboard = false);
+      _show('تعذر تحميل ملخص الحساب المحلي. ما زال بإمكانك اللعب ومتابعة تقدمك.');
+    }
+  }
+
+  Future<void> _loadPlayerProfile(String playerId) async {
+    final client = _client;
+    if (client == null) return;
+    try {
+      final row = await client
+          .from('player_profiles')
+          .select('display_name,avatar_key')
+          .eq('id', playerId)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 8));
+      if (!mounted || row == null) return;
+      setState(() {
+        _playerName = row['display_name']?.toString();
+        _avatarKey = row['avatar_key']?.toString();
+      });
+    } catch (_) {
+      // Profile details are optional; local game progress remains available.
+    }
+  }
+
+  Future<void> _refreshCloudSnapshot(String playerId) async {
+    final client = _client;
+    final token = client?.auth.currentSession?.accessToken;
+    if (client == null || token == null) return;
+
+    try {
+      Map<String, dynamic> cloud;
+      if (AppConfig.apiConfigured) {
+        cloud = await _api.getProgress(accessToken: token, playerId: playerId);
+      } else {
+        final results = await Future.wait<dynamic>([
+          client
+              .from('player_progress')
+              .select('level_id,best_score,best_stars,completed,content_version,server_verified')
+              .eq('player_id', playerId),
+          client
+              .from('player_wallets')
+              .select('coins_balance,xp_balance')
+              .eq('player_id', playerId)
+              .maybeSingle(),
+        ]).timeout(const Duration(seconds: 10));
+        cloud = {
+          'progress': results[0],
+          'wallet': results[1] ?? {'coins_balance': 0, 'xp_balance': 0},
+        };
+      }
+
+      final progress = cloud['progress'];
+      if (progress is List) await _store.importCloudProgress(progress);
+      final wallet = cloud['wallet'];
+      if (wallet is Map) {
+        await _store.setCloudWallet(
+          coins: (wallet['coins_balance'] as num?)?.toInt() ?? 0,
+          xp: (wallet['xp_balance'] as num?)?.toInt() ?? 0,
+        );
+      }
+      if (mounted) setState(() => _cloudSnapshotLoaded = true);
+    } catch (_) {
+      // The dashboard deliberately falls back to the last locally saved view.
+    }
   }
 
   Future<void> _loadAccount() async {
-    final user = _client?.auth.currentUser;
-    if (user == null) return;
-    if (mounted) setState(() => _accountEmail = user.email);
+    final client = _client;
+    final user = client?.auth.currentUser;
+    if (user == null) {
+      await _loadDashboard();
+      return;
+    }
+
+    if (mounted) {
+      setState(() {
+        _accountEmail = user.email;
+        _message = null;
+        _cloudSnapshotLoaded = false;
+      });
+    }
+
     try {
       final preferred = await _store.activePlayerId();
-      final raw = await _client!.rpc(
-        'ensure_single_player_profile_secure',
-        params: {'p_preferred_player_id': preferred},
-      ).timeout(const Duration(seconds: 8));
+      final raw = await client!
+          .rpc(
+            'ensure_single_player_profile_secure',
+            params: {'p_preferred_player_id': preferred},
+          )
+          .timeout(const Duration(seconds: 8));
       final id = raw?.toString() ?? '';
       if (id.isNotEmpty && id != 'null') {
         await _store.setActivePlayerId(id);
         if (mounted) setState(() => _playerId = id);
         await _syncGuestProgress(id);
+        await _refreshCloudSnapshot(id);
+        await _loadPlayerProfile(id);
       }
     } catch (_) {
-      // Keep the authenticated session and local data available. The profile
-      // RPC can be retried after Migration 0027 is applied or connectivity returns.
-      if (mounted) _show('تم التحقق من بريدك. يمكنك اللعب الآن، وسيُربط تقدمك بالحساب عند اكتمال الاتصال.');
+      if (mounted) {
+        _show('تعذر تحديث بيانات السحابة حالياً. سنعرض آخر تقدم محفوظ على الجهاز.');
+      }
     }
+    await _loadDashboard();
   }
 
   Future<void> _sendCode() async {
@@ -100,7 +273,10 @@ class _AccountScreenState extends State<AccountScreen> {
       _show('أدخل بريداً إلكترونياً صحيحاً.', isError: true);
       return;
     }
-    setState(() { _busy = true; _message = null; });
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
     try {
       await client.auth.signInWithOtp(
         email: email,
@@ -108,7 +284,10 @@ class _AccountScreenState extends State<AccountScreen> {
         data: {'display_name': email.split('@').first},
       );
       if (!mounted) return;
-      setState(() { _codeSent = true; _email.text = email; });
+      setState(() {
+        _codeSent = true;
+        _email.text = email;
+      });
       _show('أرسلنا رمزاً من 6 أرقام إلى بريدك الإلكتروني.');
     } on AuthException catch (error) {
       _show(_friendlyAuthError(error.message), isError: true);
@@ -129,7 +308,10 @@ class _AccountScreenState extends State<AccountScreen> {
       _show('أدخل رمز التحقق المكوّن من 6 أرقام.', isError: true);
       return;
     }
-    setState(() { _busy = true; _message = null; });
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
     try {
       await client.auth.verifyOTP(email: email, token: token, type: OtpType.email);
       await _loadAccount();
@@ -148,9 +330,15 @@ class _AccountScreenState extends State<AccountScreen> {
 
   String _friendlyAuthError(String raw) {
     final message = raw.toLowerCase();
-    if (message.contains('rate limit') || message.contains('too many')) return 'أرسلت طلبات كثيرة. انتظر قليلاً ثم حاول مجدداً.';
-    if (message.contains('expired') || message.contains('invalid')) return 'الرمز غير صحيح أو انتهت صلاحيته.';
-    if (message.contains('smtp') || message.contains('email')) return 'لم تصل رسالة التحقق. راجع إعدادات البريد في Supabase أو حاول لاحقاً.';
+    if (message.contains('rate limit') || message.contains('too many')) {
+      return 'أرسلت طلبات كثيرة. انتظر قليلاً ثم حاول مجدداً.';
+    }
+    if (message.contains('expired') || message.contains('invalid')) {
+      return 'الرمز غير صحيح أو انتهت صلاحيته.';
+    }
+    if (message.contains('smtp') || message.contains('email')) {
+      return 'لم تصل رسالة التحقق. راجع إعدادات البريد في Supabase أو حاول لاحقاً.';
+    }
     return 'تعذر إكمال التحقق. حاول مرة أخرى.';
   }
 
@@ -162,7 +350,12 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _syncGuestProgress(String playerId) async {
     final client = _client;
     final token = client?.auth.currentSession?.accessToken;
-    if (client == null || token == null || !AppConfig.apiConfigured || !(await _store.hasPendingSync())) return;
+    if (client == null ||
+        token == null ||
+        !AppConfig.apiConfigured ||
+        !(await _store.hasPendingSync())) {
+      return;
+    }
     try {
       final revision = await _store.pendingSyncRevision();
       final rows = await _store.exportSyncProgress();
@@ -192,26 +385,167 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  Future<void> _editDisplayName() async {
+    final client = _client;
+    final playerId = _playerId;
+    if (client == null || playerId == null) return;
+
+    final controller = TextEditingController(text: _playerName ?? '');
+    final value = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تعديل الاسم المستعار'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'الاسم الذي يظهر للاعبين'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null) return;
+    if (value.length < 1 || value.length > 40) {
+      _show('يجب أن يكون الاسم بين حرف واحد و40 حرفاً.', isError: true);
+      return;
+    }
+
+    setState(() => _savingName = true);
+    try {
+      await client
+          .from('player_profiles')
+          .update({'display_name': value})
+          .eq('id', playerId)
+          .timeout(const Duration(seconds: 8));
+      if (mounted) {
+        setState(() => _playerName = value);
+        _show('تم تحديث اسم اللاعب.');
+      }
+    } catch (_) {
+      _show('تعذر حفظ الاسم. تحقق من الاتصال وحاول مجدداً.', isError: true);
+    } finally {
+      if (mounted) setState(() => _savingName = false);
+    }
+  }
+
+  Future<void> _openResumeLevel() async {
+    final id = _resumeLevelId;
+    final catalog = _catalog;
+    if (id == null || catalog == null) return;
+    for (final world in catalog.worlds) {
+      for (final level in world.levels) {
+        if (level.id != id) continue;
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => GameScreen(level: level)),
+        );
+        await _loadDashboard();
+        return;
+      }
+    }
+    _show('المرحلة المحفوظة لم تعد موجودة في الكتالوج الحالي.', isError: true);
+  }
+
   Future<void> _signOut() async {
     unawaited(AppFeedback.back());
     try {
       await _client?.auth.signOut();
+      await _store.setActivePlayerId(null);
       if (mounted) {
-        setState(() { _accountEmail = null; _playerId = null; _codeSent = false; });
-        _show('تم تسجيل الخروج.');
+        setState(() {
+          _accountEmail = null;
+          _playerId = null;
+          _playerName = null;
+          _avatarKey = null;
+          _codeSent = false;
+          _cloudSnapshotLoaded = false;
+        });
+        await _loadDashboard();
+        _show('تم تسجيل الخروج. بقي تقدم الضيف محفوظاً على هذا الجهاز.');
       }
     } catch (_) {
       _show('تعذر تسجيل الخروج الآن.', isError: true);
     }
   }
 
+  String get _avatarEmoji => switch (_avatarKey) {
+        'bird' || 'cosmetic_bird_avatar' => '🐦',
+        'fox' || 'cosmetic_fox_avatar' => '🦊',
+        'owl' => '🦉',
+        'robot' || 'cosmetic_robot_avatar' => '🤖',
+        _ => '🧠',
+      };
+
+  Widget _metricCard({
+    required String label,
+    required String value,
+    required IconData icon,
+    required Color accent,
+  }) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Theme.of(context).dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: accent, size: 22),
+          const SizedBox(height: 9),
+          Text(value, style: TextStyle(color: colors.onSurface, fontSize: 23, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
+          Text(label, style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionHeading(String title, {String? subtitle}) => Padding(
+        padding: const EdgeInsetsDirectional.only(start: 2, bottom: 9, top: 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w900)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 3),
+              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)),
+            ],
+          ],
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final user = _client?.auth.currentUser;
+    final progressRatio = _totalLevels == 0
+        ? 0.0
+        : (_completedLevels / _totalLevels).clamp(0.0, 1.0).toDouble();
+    final resumeExists = _resumeLevelId != null &&
+        (_catalog?.worlds.any((world) => world.levels.any((level) => level.id == _resumeLevelId)) ?? false);
+    final colors = Theme.of(context).colorScheme;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الحساب'),
+        title: const Text('حسابي'),
         actions: [
+          IconButton(
+            tooltip: 'تحديث الحساب',
+            onPressed: _loadingDashboard ? null : () => unawaited(_loadAccount()),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
           IconButton(
             tooltip: 'الإعدادات',
             onPressed: () {
@@ -222,109 +556,278 @@ class _AccountScreenState extends State<AccountScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-        children: [
-          Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [AbqariColors.purple, AbqariColors.navy]),
-              borderRadius: BorderRadius.circular(26),
-            ),
-            child: Row(children: [
-              const Icon(Icons.verified_rounded, color: Color(0xFFFFD36A), size: 38),
-              const SizedBox(width: 14),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('حساب العبقري', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 5),
-                Text(user == null ? 'ادخل برمز يصل إلى بريدك' : 'حسابك متصل', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-              ])),
-            ]),
-          ),
-          const SizedBox(height: 22),
-          if (!AppConfig.supabaseConfigured)
-            const _AccountMessage('خدمة الحساب غير مهيأة. يمكنك اللعب محلياً حتى إعداد Supabase.'),
-          if (user != null) ...[
+      body: RefreshIndicator(
+        onRefresh: _loadAccount,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+          children: [
             Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(20), border: Border.all(color: AbqariColors.border)),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Row(children: [Icon(Icons.check_circle_rounded, color: AbqariColors.green), SizedBox(width: 8), Text('تم التحقق', style: TextStyle(color: AbqariColors.green, fontWeight: FontWeight.w900))]),
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                  colors: [AbqariColors.navy, AbqariColors.turquoise],
+                ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [BoxShadow(color: AbqariColors.navy.withValues(alpha: 0.16), blurRadius: 18, offset: const Offset(0, 8))],
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 29,
+                    backgroundColor: Colors.white.withValues(alpha: 0.16),
+                    child: Text(_avatarEmoji, style: const TextStyle(fontSize: 28)),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          user == null ? 'لاعب العبقري' : (_playerName?.trim().isNotEmpty == true ? _playerName! : 'لاعب العبقري'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          user == null ? 'تلعب الآن بوضع الضيف' : (_accountEmail ?? user.email ?? ''),
+                          textDirection: user == null ? TextDirection.rtl : TextDirection.ltr,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                        const SizedBox(height: 7),
+                        Row(
+                          children: [
+                            Icon(user == null ? Icons.phone_android_rounded : Icons.verified_rounded, color: AbqariColors.gold, size: 15),
+                            const SizedBox(width: 5),
+                            Text(
+                              user == null ? 'تقدم محفوظ على الجهاز' : 'حساب متصل بالبريد',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (user != null)
+                    IconButton(
+                      tooltip: 'تعديل الاسم',
+                      onPressed: _savingName ? null : _editDisplayName,
+                      icon: const Icon(Icons.edit_rounded, color: Colors.white),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (_loadingDashboard)
+              const LinearProgressIndicator(minHeight: 3)
+            else ...[
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                childAspectRatio: 1.5,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                children: [
+                  _metricCard(label: 'نقاط الخبرة XP', value: _xp.toString(), icon: Icons.bolt_rounded, accent: AbqariColors.gold),
+                  _metricCard(label: 'العملات', value: _coins.toString(), icon: Icons.monetization_on_rounded, accent: AbqariColors.coral),
+                  _metricCard(label: 'النجوم المكتسبة', value: _totalStars.toString(), icon: Icons.star_rounded, accent: AbqariColors.gold),
+                  _metricCard(label: 'مراحل مكتملة', value: '$_completedLevels / $_totalLevels', icon: Icons.flag_rounded, accent: AbqariColors.turquoise),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text('تقدم رحلتك', style: TextStyle(color: colors.onSurface, fontSize: 16, fontWeight: FontWeight.w900))),
+                          Text('${(progressRatio * 100).round()}%', style: const TextStyle(color: AbqariColors.turquoise, fontWeight: FontWeight.w900)),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(20),
+                        child: LinearProgressIndicator(value: progressRatio, minHeight: 11, backgroundColor: colors.surfaceContainerHighest, color: AbqariColors.turquoise),
+                      ),
+                      const SizedBox(height: 8),
+                      Text('أكملت $_completedLevels مرحلة من أصل $_totalLevels مرحلة في ${_catalog?.worlds.length ?? 0} عوالم.', style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ),
+              if (resumeExists) ...[
                 const SizedBox(height: 12),
-                Text(_accountEmail ?? user.email ?? '', textDirection: TextDirection.ltr, style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 6),
-                Text(_playerId == null ? 'يتم تجهيز تقدمك...' : 'تقدمك مرتبط بهذا الحساب.', style: const TextStyle(color: AbqariColors.muted, fontSize: 13)),
-              ]),
-            ),
-            const SizedBox(height: 16),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _signOut,
-              icon: const Icon(Icons.logout_rounded),
-              label: const Text('تسجيل الخروج'),
-              style: OutlinedButton.styleFrom(foregroundColor: AbqariColors.navy),
-            ),
-          ] else ...[
-            TextField(
-              controller: _email,
-              enabled: !_busy && !_codeSent,
-              keyboardType: TextInputType.emailAddress,
-              textDirection: TextDirection.ltr,
-              autofillHints: const [AutofillHints.email],
-              decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined)),
-            ),
-            if (_codeSent) ...[
-              const SizedBox(height: 14),
-              TextField(
-                controller: _code,
-                enabled: !_busy,
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) { unawaited(_verifyCode()); },
-                textAlign: TextAlign.center,
-                textDirection: TextDirection.ltr,
-                maxLength: 6,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.pin_outlined)),
-              ),
-              const SizedBox(height: 6),
-            ],
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 56,
-              child: FilledButton.icon(
-                onPressed: _busy ? null : (_codeSent ? _verifyCode : _sendCode),
-                icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : Icon(_codeSent ? Icons.verified_rounded : Icons.mark_email_read_rounded),
-                label: Text(_busy ? 'جارٍ التنفيذ...' : (_codeSent ? 'تحقق من الرمز' : 'إرسال رمز التحقق')),
-              ),
-            ),
-            if (_codeSent) ...[
+                Card(
+                  child: ListTile(
+                    leading: const CircleAvatar(backgroundColor: AbqariColors.sky, child: Icon(Icons.play_arrow_rounded, color: AbqariColors.navy)),
+                    title: const Text('تابع مرحلتك الأخيرة', style: TextStyle(fontWeight: FontWeight.w900)),
+                    subtitle: Text(_catalog!.worlds.expand((world) => world.levels).firstWhere((level) => level.id == _resumeLevelId).title),
+                    trailing: const Icon(Icons.chevron_left_rounded),
+                    onTap: _openResumeLevel,
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
-              TextButton(onPressed: _busy ? null : _resendCode, child: const Text('إعادة إرسال الرمز')),
-              TextButton(onPressed: _busy ? null : () => setState(() { _codeSent = false; _code.clear(); }), child: const Text('تغيير البريد الإلكتروني')),
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.local_fire_department_rounded, color: AbqariColors.coral),
+                  title: const Text('أيام النشاط المتتالية', style: TextStyle(fontWeight: FontWeight.w900)),
+                  trailing: Text('$_streakDays يوم', style: const TextStyle(color: AbqariColors.coral, fontWeight: FontWeight.w900)),
+                ),
+              ),
+              _sectionHeading('العوالم', subtitle: 'تقدمك المحفوظ في كل عالم'),
+              ...?_catalog?.worlds.map((world) {
+                final completed = _worldCompleted[world.slug] ?? 0;
+                final fraction = world.levels.isEmpty ? 0.0 : completed / world.levels.length;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            Expanded(child: Text(world.title, style: const TextStyle(fontWeight: FontWeight.w900))),
+                            Text('$completed / ${world.levels.length}', style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12, fontWeight: FontWeight.w800)),
+                          ]),
+                          const SizedBox(height: 8),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: LinearProgressIndicator(value: fraction, minHeight: 7, backgroundColor: colors.surfaceContainerHighest, color: AbqariColors.turquoise),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+            const SizedBox(height: 8),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.emoji_events_rounded, color: AbqariColors.gold),
+                title: const Text('الإنجازات والجوائز', style: TextStyle(fontWeight: FontWeight.w900)),
+                subtitle: const Text('اعرض الإنجازات التي فتحتها وما تبقى لك.'),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.tune_rounded, color: AbqariColors.turquoise),
+                title: const Text('إعدادات التجربة', style: TextStyle(fontWeight: FontWeight.w900)),
+                subtitle: const Text('المظهر، الصوت، الاهتزاز، حجم النص والتباين.'),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen())),
+              ),
+            ),
+            Card(
+              child: ListTile(
+                leading: Icon(
+                  _syncPending ? Icons.sync_problem_rounded : (user == null ? Icons.phone_android_rounded : Icons.cloud_done_rounded),
+                  color: _syncPending ? AbqariColors.coral : AbqariColors.success,
+                ),
+                title: const Text('الحفظ والمزامنة', style: TextStyle(fontWeight: FontWeight.w900)),
+                subtitle: Text(
+                  _syncPending
+                      ? 'توجد نتائج تنتظر المزامنة مع عودة الاتصال.'
+                      : user == null
+                          ? 'التقدم محفوظ محلياً على هذا الجهاز.'
+                          : _cloudSnapshotLoaded
+                              ? 'تم تحديث تقدم الحساب من السحابة.'
+                              : 'تعذر الوصول للسحابة؛ نعرض آخر بيانات محلية محفوظة.',
+                ),
+              ),
+            ),
+            if (user == null) ...[
+              _sectionHeading('ربط تقدمك بالبريد', subtitle: 'احفظ تقدمك على حسابك واستعده عند تغيير الجهاز.'),
+              if (!AppConfig.supabaseConfigured)
+                const _AccountMessage('خدمة الحساب غير مهيأة. يمكنك اللعب محلياً حتى إعداد Supabase.'),
+              TextField(
+                controller: _email,
+                enabled: !_busy && !_codeSent,
+                keyboardType: TextInputType.emailAddress,
+                textDirection: TextDirection.ltr,
+                autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined)),
+              ),
+              if (_codeSent) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _code,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => unawaited(_verifyCode()),
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  maxLength: 6,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.pin_outlined)),
+                ),
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 54,
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : (_codeSent ? _verifyCode : _sendCode),
+                  icon: _busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Icon(_codeSent ? Icons.verified_rounded : Icons.mark_email_read_rounded),
+                  label: Text(_busy ? 'جارٍ التنفيذ...' : (_codeSent ? 'تحقق من الرمز' : 'إرسال رمز التحقق')),
+                ),
+              ),
+              if (_codeSent) ...[
+                TextButton(onPressed: _busy ? null : _resendCode, child: const Text('إعادة إرسال الرمز')),
+                TextButton(onPressed: _busy ? null : () => setState(() { _codeSent = false; _code.clear(); }), child: const Text('تغيير البريد الإلكتروني')),
+              ],
+            ] else ...[
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _signOut,
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('تسجيل الخروج'),
+              ),
+            ],
+            if (_message != null) ...[
+              const SizedBox(height: 12),
+              _AccountMessage(_message!, isError: _error),
             ],
           ],
-          if (_message != null) ...[
-            const SizedBox(height: 14),
-            Container(
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(color: _error ? const Color(0xFFFFE8E8) : const Color(0xFFE5F7EF), borderRadius: BorderRadius.circular(14)),
-              child: Text(_message!, style: TextStyle(color: _error ? const Color(0xFF9C2F39) : const Color(0xFF126B49), fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 }
 
 class _AccountMessage extends StatelessWidget {
-  const _AccountMessage(this.text);
+  const _AccountMessage(this.text, {this.isError = false});
   final String text;
+  final bool isError;
+
   @override
   Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: const Color(0xFFFFF2D7), borderRadius: BorderRadius.circular(14)),
-    child: Text(text, style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w700)),
-  );
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isError ? const Color(0xFFFFE8E8) : const Color(0xFFE5F7EF),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: isError ? const Color(0xFF9C2F39) : const Color(0xFF126B49),
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      );
 }

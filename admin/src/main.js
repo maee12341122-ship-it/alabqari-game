@@ -302,6 +302,14 @@ async function verifyAdmin() {
   await loadTab('overview');
 }
 
+const ADMIN_TABS_BY_ROLE = {
+  owner: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments'],
+  admin: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments'],
+  content_editor: ['overview', 'worlds', 'levels', 'achievements', 'engagement'],
+  support: ['overview', 'players', 'audit'],
+  analyst: ['overview', 'players', 'audit'],
+};
+
 function renderShell() {
   root.innerHTML = `
     <div class="shell">
@@ -327,6 +335,10 @@ function renderShell() {
         <section id="content"><div class="loading">جارٍ تحميل البيانات…</div></section>
       </main>
     </div>`;
+  const allowedTabs = new Set(ADMIN_TABS_BY_ROLE[role] ?? ['overview']);
+  document.querySelectorAll('[data-tab]').forEach((button) => {
+    if (!allowedTabs.has(button.dataset.tab)) button.remove();
+  });
   document.querySelectorAll('[data-tab]').forEach((button) => button.addEventListener('click', async () => {
     currentTab = button.dataset.tab;
     document.querySelectorAll('[data-tab]').forEach((item) => item.classList.toggle('active', item === button));

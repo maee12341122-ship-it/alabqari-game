@@ -39,7 +39,7 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0028_replace_shapes_world_with_maze.sql` بالترتيب على مشروع جديد. إذا كانت قاعدة البيانات وصلت إلى `0022_vocabulary_world_levels.sql`، نفّذ `0023_complete_1000_level_catalog.sql` ثم `0024_multi_round_tournaments.sql` ثم `0025_admin_player_controls.sql` ثم `0026_child_safe_hint_hearts.sql` ثم `0027_single_account_email_otp.sql` ثم `0028_replace_shapes_world_with_maze.sql` بالترتيب. إذا كانت وصلت إلى `0024`، نفّذ `0025` ثم `0026` ثم `0027` ثم `0028`. إذا كانت وصلت إلى `0025`، نفّذ `0026` ثم `0027` ثم `0028`. إذا كانت وصلت إلى `0026`، نفّذ `0027` ثم `0028`. إذا كانت وصلت إلى `0027`، نفّذ `0028` فقط.
+2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0032_account_deletion_purchase_retention.sql` بالترتيب على مشروع جديد. إذا كانت قاعدة البيانات وصلت إلى `0022_vocabulary_world_levels.sql`، نفّذ `0023` ثم `0024` ثم `0025` ثم `0026` ثم `0027` ثم `0028` ثم `0029` ثم `0030` ثم `0031` ثم `0032` بالترتيب. إذا كانت وصلت إلى `0028_replace_shapes_world_with_maze.sql`، نفّذ `0029_level_attempt_cooldowns.sql` ثم `0030_add_master_difficulty.sql` ثم `0031_assign_master_difficulty.sql` ثم `0032_account_deletion_purchase_retention.sql`. إذا كانت وصلت إلى `0029`، نفّذ `0030` ثم `0031` ثم `0032`؛ وإذا كانت عند `0030`، نفّذ `0031` ثم `0032`؛ وإذا كانت عند `0031`، نفّذ `0032` فقط. لا تعِد تطبيق migration سبق نجاحه. يجب اعتماد `0030` قبل `0031` لأن الأولى تضيف قيمة enum والثانية تستعملها.
 3. تحقق من وجود 10 عوالم و1,000 مرحلة و15 إنجازاً، مع بيانات المحتوى والتلميحات، ثم اختبر RLS بجلسات مختلفة.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. في Authentication → Sign In / Providers → Email، أبقِ تأكيد البريد مفعّلاً.
@@ -129,7 +129,7 @@ node scripts/validate_release.mjs
 
 - استكمال بيانات سياسة الخصوصية والشروط ومعلومات الدعم الحقيقية.
 - مراجعة Google Play Families وData safety والجمهور المستهدف.
-- تنفيذ حذف الحساب والبيانات واختباره قبل استقبال مستخدمين.
+- نشر صفحة `admin/account-deletion.html` مع لوحة الإدارة، وضبط `VITE_API_BASE_URL` وCORS، ثم اختبار `DELETE /api/v1/account` على Staging بعد رمز OTP حديث. يحمي Backend وقاعدة البيانات آخر مالك نشط حتى مع الطلبات المتزامنة، ويكتب سجل تدقيق. تحتفظ Migration 0032 بمعرّفات المعاملة وحالتها ومبلغها وعملتها بعد إزالة ربطها بالمستخدم وتفريغ الحمولة الخام؛ لا تعتمد وجود الملف وحده كدليل نشر.
 - اختبار RLS والنسخ الاحتياطي والاستعادة ومراقبة API.
 - اختبار أجهزة Android فعلية ومتصفحات Web مختلفة.
 - اعتماد التوقيع الدائم ورفع AAB إلى مسار اختبار داخلي.

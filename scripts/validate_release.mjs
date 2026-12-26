@@ -181,6 +181,10 @@ const playerAdminSql = fs.readFileSync(path.join(root, 'supabase/migrations/0025
 const mazeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0028_replace_shapes_world_with_maze.sql'), 'utf8');
 const childSafeHintsSql = fs.readFileSync(path.join(root, 'supabase/migrations/0026_child_safe_hint_hearts.sql'), 'utf8');
 const singleAccountSql = fs.readFileSync(path.join(root, 'supabase/migrations/0027_single_account_email_otp.sql'), 'utf8');
+const cooldownSql = fs.readFileSync(path.join(root, 'supabase/migrations/0029_level_attempt_cooldowns.sql'), 'utf8');
+const masterTypeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0030_add_master_difficulty.sql'), 'utf8');
+const masterDataSql = fs.readFileSync(path.join(root, 'supabase/migrations/0031_assign_master_difficulty.sql'), 'utf8');
+const accountDeletionSql = fs.readFileSync(path.join(root, 'supabase/migrations/0032_account_deletion_purchase_retention.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -414,8 +418,10 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 28, `expected 28 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[27].startsWith('0028_'), 'maze world migration must be the final ordered migration');
+assert(migrations.length === 32, `expected 32 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
+assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_'), 'cooldown, fifth-difficulty, and account-deletion migrations must be the final ordered migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0032');
 assert(mazeSql.includes("slug='maze'") && mazeSql.includes("mode_key='maze'"), 'maze migration must rename the existing world and mode in place');
 assert(mazeSql.includes('recommended_min_age=case') && mazeSql.includes("'expert'::public.level_difficulty"), 'maze migration must update the server-side difficulty and recommended age bands');
 assert(mazeSql.includes('v_levels <> 100 or v_contents <> 100') && mazeSql.includes('v_maze_content <> 100 or v_hints <> 100'), 'maze migration must guard the source catalog and verify all 100 converted rows');
@@ -431,6 +437,15 @@ for (const [, levelId, rawJson, checksum] of mazeSqlRows) {
   assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `maze SQL content differs from offline catalog for ${levelId}`);
 }
 assert(migrations[0].startsWith('0001_') && migrations[26].startsWith('0027_'), 'migration series must include the verified 0001–0027 base sequence');
+assert(cooldownSql.includes('get_level_attempt_cooldown') && cooldownSql.includes('record_level_attempt_failure') && cooldownSql.includes("interval '30 seconds'"), 'attempt cooldown migration must use a protected 30-second server lock');
+assert(masterTypeSql.includes("add value if not exists 'master'"), 'difficulty migration must safely add the fifth tier');
+assert(masterDataSql.includes('level_number between 81 and 100') && masterDataSql.includes("'master'::public.level_difficulty"), 'master tier migration must update the final 20 stages in every world');
+for (const world of catalog.worlds) {
+  const numbers = world.levels.map((level) => level.level_number).sort((a, b) => a - b);
+  assert(numbers.length === 100 && numbers.every((number, index) => number === index + 1), `${world.slug}: level numbering must stay 1–100`);
+  const masterLevels = world.levels.filter((level) => level.level_number >= 81);
+  assert(masterLevels.length === 20 && masterLevels.every((level) => level.difficulty === 'master'), `${world.slug}: stages 81–100 must use the fifth difficulty tier`);
+}
 assert(singleAccountSql.includes('ensure_single_player_profile_secure') && singleAccountSql.includes('approve_second_hint_secure'), 'single-account migration must create one account profile and an account-owned second hint');
 assert(completeSql.includes('on conflict (mode_id,level_number) do nothing') && completeSql.includes('on conflict (level_id) do nothing'), '1,000-level migration must be safe to re-run');
 assert(tournamentSql.includes('tournament_round_entries') && tournamentSql.includes('join_tournament') && tournamentSql.includes('apply_tournament_round_result_after_attempt') && tournamentSql.includes('validate_tournament_publish') && tournamentSql.includes('validate_tournament_round'), 'tournament migration must include round ledger, schedule validation and server result trigger');
@@ -541,5 +556,25 @@ assert(appSource.includes("if (kind == 'pattern')"), 'Flutter must provide offli
 assert(adminSource.includes("content.kind === 'pattern'") && adminSource.includes('function isValidPatternContent'), 'Admin must validate cyclic pattern content');
 assert(adminSource.includes("content.kind === 'word'") && adminSource.includes('each tile must be one character') === false, 'Admin must validate word-stage content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolvePatternAnswer'), 'Backend must derive pattern answers from the grid rule');
+const oceanTheme = fs.readFileSync(path.join(root, 'app/lib/core/theme.dart'), 'utf8');
+const appSettings = fs.readFileSync(path.join(root, 'app/lib/core/app_settings.dart'), 'utf8');
+const accountScreen = fs.readFileSync(path.join(root, 'app/lib/features/account_screen.dart'), 'utf8');
+const adminMain = fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8');
+assert(oceanTheme.includes('static const purple = turquoise') && oceanTheme.includes('static const green = success'), 'Ocean palette must retain compatibility aliases used by existing widgets');
+assert(appSettings.includes("String _theme = 'system'") && appSettings.includes("?? 'system'"), 'new installs and invalid theme preferences must default to system theme');
+for (const metric of ['_store.allProgress()', "_store.wallet()", '_store.streakDays()', '_store.hasPendingSync()']) {
+  assert(accountScreen.includes(metric), `account dashboard must derive ${metric} from the local progress store`);
+}
+assert(accountScreen.includes("from('player_profiles')") && accountScreen.includes("update({'display_name': value})"), 'account dashboard must read and safely update the owned player display name');
+assert(adminMain.includes('ADMIN_TABS_BY_ROLE') && adminMain.includes('allowedTabs.has(button.dataset.tab)'), 'admin navigation must reflect the verified admin role');
+assert(adminMain.includes("analyst: ['overview', 'players', 'audit']"), 'analyst role must remain read-only and limited to overview, players, and audit tabs');
+const backendApp = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
+assert(backendApp.includes("app.delete('/api/v1/account'") && backendApp.includes('email_verification_required'), 'backend must implement verified-email self-service account deletion');
+assert(backendApp.includes('transfer_owner_role_before_deleting_account') && backendApp.includes("action: 'account.self_delete_requested'"), 'account deletion must protect the last active owner and write an audit event');
+assert(backendApp.includes("Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS'"), 'CORS must support the account deletion method');
+assert(backendApp.includes('recent_authentication_required') && backendApp.includes('10 * 60'), 'account deletion must require a fresh authentication event');
+assert(accountDeletionSql.includes('alter column parent_user_id drop not null') && accountDeletionSql.includes('on delete set null'), 'purchase history must not block verified account deletion');
+assert(accountDeletionSql.includes('before delete on auth.users') && accountDeletionSql.includes("provider_payload = '{}'::jsonb"), 'account deletion must anonymize retained purchase records and remove raw provider payloads');
+assert(accountDeletionSql.includes('pg_advisory_xact_lock') && accountDeletionSql.includes('v_active_owner_count <= 1'), 'database must serialize concurrent owner deletions and protect the final active owner');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 28 migrations, 100 validated maze stages, all ten game engines, multi-round tournaments, audited admin player controls, account-owned five-heart hints, email OTP account flow, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 32 migrations, 100 validated maze stages, all ten game engines, multi-round tournaments, audited admin player controls, account-owned five-heart hints, email OTP account flow, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');

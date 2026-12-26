@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 class AbqariColors {
   static const navy = Color(0xFF14324A);
   static const turquoise = Color(0xFF087F8C);
+  // Compatibility aliases used by existing game widgets. Both now map to
+  // the approved Ocean Adventure palette rather than the retired purple/green.
+  static const purple = turquoise;
   static const coral = Color(0xFFF47F62);
   static const gold = Color(0xFFF6C85F);
   static const sky = Color(0xFFDCEFF2);
@@ -13,6 +16,7 @@ class AbqariColors {
   static const muted = Color(0xFF526875);
   static const border = Color(0xFFD6E3E8);
   static const success = Color(0xFF21845B);
+  static const green = success;
   static const danger = Color(0xFFB94343);
 
   static const darkBackground = Color(0xFF102A3A);

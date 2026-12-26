@@ -45,6 +45,21 @@ function bearerToken(req) {
   return match?.[1] ?? null;
 }
 
+// The token signature and user identity are validated by Supabase auth.getUser
+// before these claims are consumed. This helper only extracts auth_time for
+// the recent-authentication gate on destructive account deletion.
+function tokenAuthTime(token) {
+  try {
+    const payload = token.split('.')[1];
+    if (!payload) return null;
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    const value = Number(claims.auth_time);
+    return Number.isFinite(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export function createApp({ supabase, allowedOrigins = [] }) {
   if (!supabase) throw new Error('A Supabase service client is required.');
   const app = express();
@@ -57,7 +72,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
       res.setHeader('Access-Control-Allow-Origin', allowedOrigins.includes('*') ? '*' : origin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     }
     if (req.method === 'OPTIONS') return res.sendStatus(204);
     next();
@@ -66,6 +81,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
 
   const generalLimiter = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: 'draft-8', legacyHeaders: false });
   const actionLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false });
+  const accountDeletionLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 3, standardHeaders: 'draft-8', legacyHeaders: false });
   app.use('/api/', generalLimiter);
 
   async function requireUser(req, res, next) {
@@ -75,6 +91,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
       const { data, error } = await supabase.auth.getUser(token);
       if (error || !data?.user) return res.status(401).json({ error: 'invalid_or_expired_token' });
       req.user = data.user;
+      req.authTime = tokenAuthTime(token);
       next();
     } catch {
       res.status(401).json({ error: 'invalid_or_expired_token' });
@@ -94,6 +111,56 @@ export function createApp({ supabase, allowedOrigins = [] }) {
   }
 
   app.get('/api/v1/health', (_req, res) => res.json({ ok: true, service: 'alabqari-api', version: '1.0.0' }));
+
+  // Self-service account deletion. The caller must own a verified email
+  // session. The final active platform owner cannot delete their account
+  // until ownership has been transferred to another active owner.
+  app.delete('/api/v1/account', accountDeletionLimiter, requireUser, async (req, res, next) => {
+    try {
+      if (!req.user.email_confirmed_at) {
+        return res.status(403).json({ error: 'email_verification_required' });
+      }
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      if (req.authTime == null || req.authTime > nowSeconds + 60 || nowSeconds - req.authTime > 10 * 60) {
+        return res.status(401).json({ error: 'recent_authentication_required' });
+      }
+
+      const { data: membership, error: membershipError } = await supabase
+        .from('admin_members')
+        .select('role,is_active')
+        .eq('user_id', req.user.id)
+        .maybeSingle();
+      if (membershipError) throw membershipError;
+
+      if (membership?.role === 'owner' && membership.is_active) {
+        const { count, error: ownerCountError } = await supabase
+          .from('admin_members')
+          .select('user_id', { count: 'exact', head: true })
+          .eq('role', 'owner')
+          .eq('is_active', true);
+        if (ownerCountError) throw ownerCountError;
+        if (count == null) throw new Error('active_owner_count_unavailable');
+        if (count <= 1) {
+          return res.status(409).json({ error: 'transfer_owner_role_before_deleting_account' });
+        }
+      }
+
+      const { error: auditError } = await supabase.from('admin_audit_logs').insert({
+        actor_user_id: req.user.id,
+        action: 'account.self_delete_requested',
+        entity_type: 'auth_user',
+        entity_id: req.user.id,
+        details: { source: 'self_service' },
+      });
+      if (auditError) throw auditError;
+
+      const { error: deleteError } = await supabase.auth.admin.deleteUser(req.user.id);
+      if (deleteError) throw deleteError;
+      return res.status(204).end();
+    } catch (error) {
+      next(error);
+    }
+  });
 
   app.post('/api/v1/attempts/start', actionLimiter, requireUser, async (req, res, next) => {
     try {
