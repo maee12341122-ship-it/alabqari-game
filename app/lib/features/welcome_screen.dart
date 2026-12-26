@@ -5,7 +5,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
-import '../core/theme.dart';
 import 'main_shell.dart';
 
 class WelcomeScreen extends StatelessWidget {
@@ -23,8 +22,8 @@ class WelcomeScreen extends StatelessWidget {
     }
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        pageBuilder: (_, __, ___) => MainShell(initialIndex: tab),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+        pageBuilder: (_, _, _) => MainShell(initialIndex: tab),
+        transitionsBuilder: (_, animation, _, child) => FadeTransition(
           opacity: animation,
           child: child,
         ),
@@ -55,11 +54,11 @@ class WelcomeScreen extends StatelessWidget {
         child: SafeArea(
           child: Stack(
             children: [
-              Positioned(top: -70, left: -55, child: _GlowCircle(size: 240, color: Color(0xFF17B7B0))),
-              Positioned(bottom: 100, right: -90, child: _GlowCircle(size: 260, color: Color(0xFF714BD4))),
-              Positioned(top: 78, right: 25, child: _Sparkle(color: Color(0xFFFFD36A), size: 22)),
-              Positioned(top: 250, left: 36, child: _Sparkle(color: Color(0xFF76E7DF), size: 16)),
-              Positioned(bottom: 180, right: 52, child: _Sparkle(color: Color(0xFFFFD36A), size: 18)),
+              Positioned(top: -70, left: -55, child: const _GlowCircle(size: 240, color: Color(0xFF17B7B0))),
+              Positioned(bottom: 100, right: -90, child: const _GlowCircle(size: 260, color: Color(0xFF714BD4))),
+              Positioned(top: 78, right: 25, child: const _Sparkle(color: Color(0xFFFFD36A), size: 22)),
+              Positioned(top: 250, left: 36, child: const _Sparkle(color: Color(0xFF76E7DF), size: 16)),
+              Positioned(bottom: 180, right: 52, child: const _Sparkle(color: Color(0xFFFFD36A), size: 18)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
                 child: Column(

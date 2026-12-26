@@ -416,7 +416,7 @@ class _AccountScreenState extends State<AccountScreen> {
     );
     controller.dispose();
     if (value == null) return;
-    if (value.length < 1 || value.length > 40) {
+    if (value.isEmpty || value.length > 40) {
       _show('يجب أن يكون الاسم بين حرف واحد و40 حرفاً.', isError: true);
       return;
     }
@@ -440,15 +440,18 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _openResumeLevel() async {
+    if (!mounted) return;
     final id = _resumeLevelId;
     final catalog = _catalog;
     if (id == null || catalog == null) return;
+    final navigator = Navigator.of(context);
     for (final world in catalog.worlds) {
       for (final level in world.levels) {
         if (level.id != id) continue;
-        await Navigator.of(context).push(
+        await navigator.push(
           MaterialPageRoute(builder: (_) => GameScreen(level: level)),
         );
+        if (!mounted) return;
         await _loadDashboard();
         return;
       }
