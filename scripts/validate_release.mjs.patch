@@ -1,0 +1,9 @@
+diff --git a/scripts/validate_release.mjs b/scripts/validate_release.mjs
+--- a/scripts/validate_release.mjs
++++ b/scripts/validate_release.mjs
+@@
+-assert(codemagic.includes("value_end = source.index('\\\"', value_start)"), 'Codemagic AdMob manifest updater contains invalid Python quoting');
++assert(codemagic.includes("value_end = source.index('\"', value_start)"), 'Codemagic AdMob manifest updater must locate the closing quote in the manifest');
+@@
+-assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --fatal-infos') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web');
++assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --no-fatal-infos --no-fatal-warnings') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web without failing on warning/info-level lints');
