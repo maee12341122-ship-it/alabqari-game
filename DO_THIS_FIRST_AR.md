@@ -1,61 +1,61 @@
-# ابدأ من هنا — تسليم AL ABQARI المجمّع
+# ابدأ من هنا — AL ABQARI
 
-هذه الحزمة تجمع توسعة المحتوى إلى 1,000 مرحلة، وإصلاحات المزامنة، والبطولات متعددة الجولات، ولوحة الإدارة والتوثيق في دفعة واحدة. ارفع **محتويات ZIP كاملة** إلى جذر المستودع؛ لا تفككها إلى دفعات منفصلة.
+## 1) رفع الملفات
 
-## 1) الرفع إلى GitHub من الهاتف
-
-1. نزّل ZIP واستخرج محتوياته على جهازك/مدير الملفات.
-2. افتح مستودع `maee12341122-ship-it/alabqari-game` على GitHub.
-3. ارفع المجلدات والملفات الموجودة داخل `alabqari-game-main` إلى جذر المستودع، مع الحفاظ على مساراتها. وافق على استبدال الملفات ذات المسارات المتطابقة.
-4. تأكد أن `codemagic.yaml` و`README.md` و`app/` و`backend/` و`admin/` و`supabase/` تظهر مباشرة في جذر المستودع.
+1. فك ضغط الحزمة.
+2. ارفع محتوياتها إلى جذر مستودع `alabqari-game` مع الحفاظ على المسارات، واستبدل الملفات القديمة عند تطابق المسار.
+3. تأكد أن `codemagic.yaml` و`app/` و`backend/` و`admin/` و`supabase/` في جذر المستودع.
 
 ## 2) قاعدة بيانات Supabase
 
-النسخة الموجودة في GitHub قبل هذه الحزمة كانت عند migration `0022_vocabulary_world_levels.sql`.
+لا تنفذ Migration قبل التأكد من آخر Migration مطبقة فعلياً في مشروع Supabase:
 
-- إذا كانت قاعدة البيانات لديك مطبقة حتى `0022`، نفّذ بالترتيب:
-  1. `supabase/migrations/0023_complete_1000_level_catalog.sql`
-  2. `supabase/migrations/0024_multi_round_tournaments.sql`
-  3. `supabase/migrations/0025_admin_player_controls.sql`
-- إذا كانت قاعدة جديدة، طبّق جميع migrations من `0001` إلى `0025` بالترتيب.
-- لا تعِد تنفيذ migration سبق تطبيقها بنجاح. احتفظ بنسخة احتياطية قبل الترحيل، واختبر على Staging أولاً.
-- تحقق بعد التنفيذ من وجود 10 عوالم و1,000 مرحلة، ومن وجود جداول `tournaments`, `tournament_rounds`, `tournament_participants`, `tournament_round_entries`، ووظيفة `admin_set_player_active`.
+- إذا كانت القاعدة عند `0025_admin_player_controls.sql`: نفّذ `0026_child_safe_hint_hearts.sql` ثم `0027_single_account_email_otp.sql`.
+- إذا كانت عند `0026_child_safe_hint_hearts.sql`: نفّذ `0027_single_account_email_otp.sql` فقط.
+- إذا كانت قاعدة جديدة: نفّذ `0001` إلى `0027` بالترتيب.
+- إذا كانت القاعدة عند `0022_vocabulary_world_levels.sql`: نفّذ `0023` ثم `0024` ثم `0025` ثم `0026` ثم `0027` بالترتيب.
 
-## 3) Codemagic
+لا تعِد تشغيل Migration سبق نجاحها، وخذ نسخة احتياطية واختبر على Staging أولاً. لا تحذف جداول `player_profiles` أو `parental_settings` أو أعمدة الملكية القديمة؛ تبقى مطلوبة لحماية RLS والتوافق مع سجلات التقدم القديمة، حتى مع إخفاء واجهة ولي الأمر.
 
-استخدم مجموعة البيئة الموجودة باسم `ALABQARI_SUPABASE_PROD`؛ ملف `codemagic.yaml` وفاحص الإصدار متوافقان معها. لا تنشئ مجموعة باسم مختلف. يجب أن تحتوي على `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY`. أضف `API_BASE_URL` بعد نشر Backend لتفعيل التحقق السحابي والمزامنة، ويمكن إضافة `VITE_API_BASE_URL` أو استخدام القيمة نفسها للوحة الإدارة.
+## 3) تسجيل الدخول برمز البريد
 
-1. افتح Codemagic واختر المستودع وملف `codemagic.yaml`.
-2. شغّل Workflow `alabqari-complete-build`.
-3. راجع نتائج: validator، Backend checks/tests، Admin build، Flutter analyze/tests، Android APK، Flutter Web. سيُبنى AAB فقط عند وجود Keystore دائم.
-4. عند فشل البناء، أرسل أول سجل خطوة فاشلة كاملاً؛ لا تغيّر Flutter/Gradle/Java عشوائياً.
+التطبيق أصبح يستخدم البريد ورمز OTP من 6 أرقام:
 
-## 4) إعدادات الخدمات
+1. افتح Supabase → Authentication → Sign In / Providers → Email.
+2. أبقِ Email provider وConfirm email مفعّلين.
+3. افتح Email Templates واجعل قالبَي Confirm signup وMagic Link يحتويان `{{ .Token }}`.
+4. اربط Custom SMTP موثوقاً ونطاق إرسال موثقاً، واضبط اسم المرسل `AL ABQARI`.
+5. اختبر بريداً جديداً وبريداً سبق تسجيله.
 
-- مفاتيح العميل: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `API_BASE_URL`، مع `VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY` و`VITE_API_BASE_URL` للوحة Admin؛ الأخير هو رابط API المنشور ويجب أن يكون HTTPS.
-- Backend فقط: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`. لا تضع Service Role في Flutter أو المتصفح أو GitHub.
-- وضع الضيف والمحتوى المحلي يعملان دون مفاتيح الخدمات، لكن الحساب السحابي والبطولات والمزامنة تتطلب Backend وSupabase منشورين فعلياً.
+هذا تعديل في قوالب Auth والبريد، وليس في جدول قاعدة البيانات. خدمة البريد الافتراضية محدودة للاختبار، والمشاريع المجانية الجديدة قد لا تسمح بتعديل القوالب قبل ربط Custom SMTP. راجع `docs/SUPABASE_EMAIL_OTP_AR.md`.
 
-## 5) ما الذي اكتمل في المصدر؟
+## 4) Codemagic وBackend
 
-- عشرة عوالم، مئة مرحلة لكل عالم، بإجمالي 1,000 مرحلة.
-- عشرة محركات محتوى مع تقييم خادمي للمحركات المدعومة.
-- حفظ تقدم Offline ومزامنة idempotent حتى 1,000 سجل دون استيراد عملات الضيف.
-- مهام يومية وأسبوعية، تحدٍ يومي، متجر تجميلي افتراضي، أصدقاء ولوحة متصدرين، وبطولات متعددة الجولات مع إدارة من Admin.
+استخدم مجموعة البيئة الحالية `ALABQARI_SUPABASE`، وتأكد من وجود:
 
-## 6) ما الذي لا يزال يتطلب إعداداً أو اختباراً خارجياً؟
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `API_BASE_URL` بعد نشر Backend على HTTPS
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `VITE_API_BASE_URL` عند نشر لوحة الإدارة
 
-- نجاح Flutter analyzer/tests وبناء APK/AAB/Web وVite Admin على Codemagic.
-- تنفيذ SQL على Supabase Staging واختبار RLS والبطولات وتسجيل الحسابات فعلياً.
-- Keystore دائم وGoogle Play Console وسياسة الخصوصية والشروط وبيانات الدعم.
-- Google Play Billing والاشتراكات والإعلانات الإنتاجية: **تبقى مغلقة** حتى إضافة حسابات المزود والتحقق الخادمي واختبارات Sandbox/SSV والامتثال.
+في استضافة Backend فقط أضف `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`CORS_ORIGINS`. لا تضع Service Role في Flutter أو Web أو مجموعة العميل.
 
-راجع `RELEASE_STATUS.md` و`docs/FINAL_COMPLETION_PLAN_AR.md` قبل النشر العام.
+بعد نشر Backend أضف عنوان الخدمة إلى `API_BASE_URL` في Codemagic. بدونه تبقى المنافسة السحابية غير متاحة، وتظهر رسالة مبسطة داخل التطبيق بدلاً من تفاصيل تقنية.
 
-## 7) تحسينات الواجهات والمصادقة في دفعة UX/Auth
+## 5) الفحوصات
 
-- يتضمن التطبيق شريط تنقل سفلياً لأقسام الرئيسية والمنافسة والإنجازات والملف الشخصي، وشاشة إعدادات محلية للمظهر وحجم النص والتباين والصوت والاهتزاز وتقليل الحركة.
-- تسجيل ولي الأمر يدعم البريد وكلمة المرور وتأكيد كلمة المرور والتحقق وإعادة إرسال التفعيل واستعادة كلمة المرور. أضيف زر Google OAuth، لكنه يحتاج تفعيل Google Provider وإعداد Web/Android OAuth Client IDs في Google Cloud وSupabase قبل استخدامه.
-- أضف إلى Supabase Auth Redirect URLs: `com.alabqari.alabqari://login-callback/` لنظام Android وأصل Web المنشور الفعلي.
-- بعد رفع الملفات، اختبر البريد وروابط الاستعادة وGoogle OAuth على Staging؛ لا تعتبرها خدمات مهيأة بمجرد وجود الزر.
-- OTP، حذف الحساب، تصدير البيانات، FCM، والدفع والإعلانات الإنتاجية ليست ضمن هذه الدفعة وتحتاج تكاملاً واختبارات منفصلة.
+شغّل Workflow `alabqari-complete-build` وتأكد من اجتياز:
+
+- سكربت التحقق من المحتوى وSQL.
+- فحوصات Backend والاختبارات.
+- بناء Admin.
+- Flutter analyze وFlutter tests.
+- Android APK/Release وFlutter Web.
+
+لن ينتج AAB صالح للنشر على Google Play إلا بعد إعداد Keystore دائم في Codemagic. لا تعتبر الحزمة جاهزة للنشر العام قبل اختبار OTP وSMTP وMigration على Supabase Staging وبناء Android وWeb فعلياً.
+
+## 6) قرار عالم الأشكال
+
+لم أحذف عالم الأشكال أو معرفات مراحله في هذه الحزمة. البديل المقترح هو **عالم المتاهات** بمحرك مسارات حقيقي و100 مرحلة متدرجة، لكنه يحتاج محركاً وبيانات واختبارات جديدة؛ لذلك لم أستبدل العالم قبل اعتمادك للفكرة.
