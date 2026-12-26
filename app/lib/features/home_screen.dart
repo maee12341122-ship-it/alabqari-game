@@ -577,6 +577,7 @@ class _Header extends StatelessWidget {
           ),
         ],
       );
+  }
 }
 
 class _StreakPill extends StatelessWidget {
@@ -596,7 +597,6 @@ class _StreakPill extends StatelessWidget {
           Text('$days', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF9B4827), fontSize: 12)),
         ]),
       );
-  }
 }
 
 class _CurrencyPill extends StatelessWidget {
@@ -746,7 +746,7 @@ class _WorldCard extends StatelessWidget {
               const SizedBox(height: 6),
               Row(
                 children: [
-                  Text('${completed}/$total مرحلة', style: TextStyle(color: style.$2, fontWeight: FontWeight.w900, fontSize: 11)),
+                  Text('$completed/$total مرحلة', style: TextStyle(color: style.$2, fontWeight: FontWeight.w900, fontSize: 11)),
                   const Spacer(),
                   Text(
                     unlocked ? 'العالم ${index + 1}' : 'مقفل',

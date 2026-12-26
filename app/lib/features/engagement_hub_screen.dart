@@ -75,13 +75,15 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       data['tournaments'] = tournaments['tournaments'] ?? [];
       if (mounted) setState(() { _snapshot = data; _loading = false; });
     } catch (error) {
-      if (mounted) setState(() {
-        final message = error.toString();
-        _error = message.contains('API_BASE_URL') || message.contains('المنافسة عبر الإنترنت')
-            ? 'المنافسة عبر الإنترنت غير متاحة الآن.'
-            : 'تعذر تحميل المنافسة. تحقق من الاتصال وحاول مجدداً.';
-        _loading = false;
-      });
+      if (mounted) {
+        setState(() {
+          final message = error.toString();
+          _error = message.contains('API_BASE_URL') || message.contains('المنافسة عبر الإنترنت')
+              ? 'المنافسة عبر الإنترنت غير متاحة الآن.'
+              : 'تعذر تحميل المنافسة. تحقق من الاتصال وحاول مجدداً.';
+          _loading = false;
+        });
+      }
     }
   }
 

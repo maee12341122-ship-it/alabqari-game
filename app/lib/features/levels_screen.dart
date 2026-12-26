@@ -1901,9 +1901,9 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
       children: [
         Row(
           children: [
-            _MazeLegend(color: const Color(0xFF2DAD74), label: 'بداية'),
+            const _MazeLegend(color: Color(0xFF2DAD74), label: 'بداية'),
             const SizedBox(width: 14),
-            _MazeLegend(color: const Color(0xFFFFC247), label: 'الكنز'),
+            const _MazeLegend(color: Color(0xFFFFC247), label: 'الكنز'),
             const Spacer(),
             Text('${_path.length - 1} خطوة', style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
           ],
