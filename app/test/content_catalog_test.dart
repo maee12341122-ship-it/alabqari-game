@@ -27,6 +27,37 @@ void main() {
     expect(achievements.map((item) => item['code']).toSet().length, 15);
   });
 
+  test('every world keeps levels in ascending playable order', () {
+    for (final world in catalog.worlds) {
+      expect(
+        world.levels.map((level) => level.number).toList(),
+        List<int>.generate(world.levels.length, (index) => index + 1),
+        reason: '${world.slug} must start at level 1 and increase',
+      );
+    }
+  });
+
+  test('catalog parser sorts unsorted levels without changing their IDs', () {
+    final unsorted = GameCatalog.fromJson({
+      'worlds': [
+        {
+          'id': 'world',
+          'slug': 'world',
+          'title_ar': 'عالم',
+          'description_ar': '',
+          'mode_key': 'choice',
+          'levels': [
+            {'id': 'level-3', 'level_number': 3, 'title_ar': '3', 'difficulty': 'easy', 'content': {'kind': 'choice'}},
+            {'id': 'level-1', 'level_number': 1, 'title_ar': '1', 'difficulty': 'easy', 'content': {'kind': 'choice'}},
+            {'id': 'level-2', 'level_number': 2, 'title_ar': '2', 'difficulty': 'easy', 'content': {'kind': 'choice'}},
+          ],
+        },
+      ],
+    });
+    expect(unsorted.worlds.single.levels.map((level) => level.number), [1, 2, 3]);
+    expect(unsorted.worlds.single.levels.map((level) => level.id), ['level-1', 'level-2', 'level-3']);
+  });
+
   test('every level has a stable id, sequential number and supported engine kind', () {
     for (final world in catalog.worlds) {
       final numbers = world.levels.map((level) => level.number).toList()..sort();
