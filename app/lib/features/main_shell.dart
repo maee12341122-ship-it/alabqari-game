@@ -6,7 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/app_settings.dart';
 import '../core/app_config.dart';
 import '../core/auth_recovery.dart';
-import '../core/theme.dart';
 import 'account_screen.dart';
 import 'achievements_screen.dart';
 import 'engagement_hub_screen.dart';

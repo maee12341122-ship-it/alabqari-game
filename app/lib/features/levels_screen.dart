@@ -253,6 +253,7 @@ class _GameScreenState extends State<GameScreen> {
     }
     if (!mounted) return;
     await AppFeedback.success();
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       barrierDismissible: false,

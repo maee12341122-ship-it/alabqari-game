@@ -132,9 +132,9 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             const _SettingsSectionTitle(title: 'الخصوصية والحساب'),
-            Card(
+            const Card(
               child: Column(
-                children: const [
+                children: [
                   ListTile(
                     leading: Icon(Icons.lock_outline_rounded, color: AbqariColors.purple),
                     title: Text('حماية الحساب'),
