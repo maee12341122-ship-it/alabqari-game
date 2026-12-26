@@ -24,11 +24,20 @@ void main() {
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(find.text('ابدأ اللعب'), findsOneWidget);
 
-    await tester.tap(find.text('ابدأ اللعب'));
-    // The HomeScreen may show an indeterminate loading indicator while its
-    // bundled catalog is being read. Advance the route transition directly
-    // instead of waiting for every ticker in the destination to become idle.
-    await tester.pump(const Duration(milliseconds: 350));
+    final startButton = find.byType(FilledButton);
+    expect(startButton, findsOneWidget);
+    expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+
+    // Do not use pumpAndSettle here: HomeScreen can contain an indeterminate
+    // progress indicator. Pump bounded frames until the replacement route is
+    // installed, so the test checks navigation rather than animation idleness.
+    for (var frame = 0;
+        frame < 10 && find.byType(MainShell).evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
