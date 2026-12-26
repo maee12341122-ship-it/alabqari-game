@@ -25,7 +25,10 @@ void main() {
     expect(find.text('ابدأ اللعب'), findsOneWidget);
 
     await tester.tap(find.text('ابدأ اللعب'));
-    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    // The HomeScreen may show an indeterminate loading indicator while its
+    // bundled catalog is being read. Advance the route transition directly
+    // instead of waiting for every ticker in the destination to become idle.
+    await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);

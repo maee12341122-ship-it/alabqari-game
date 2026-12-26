@@ -426,7 +426,15 @@ test('all maze stages have connected, bounded paths and stable world metadata', 
         .toList();
     final solution = List<int>.from(content['solution'] as List);
     expect(size, inInclusiveRange(5, 9), reason: 'maze ${level.number}');
-    final expectedDifficulty = level.number <= 20 ? 'easy' : level.number <= 40 ? 'medium' : level.number <= 60 ? 'hard' : 'expert';
+    final expectedDifficulty = level.number <= 20
+        ? 'easy'
+        : level.number <= 40
+            ? 'medium'
+            : level.number <= 60
+                ? 'hard'
+                : level.number <= 80
+                    ? 'expert'
+                    : 'master';
     expect(level.difficulty, expectedDifficulty, reason: 'maze ${level.number} difficulty');
     expect(start, 0);
     expect(goal, total - 1);
