@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 
 class LocalProgressStore {
+  static final ValueNotifier<int> activePlayerRevision = ValueNotifier<int>(0);
   static const _progressPrefix = 'alabqari.progress.v1.';
   static const _walletPrefix = 'alabqari.wallet.v1.';
   static const _streakPrefix = 'alabqari.streak.v1.';
@@ -381,11 +383,13 @@ class LocalProgressStore {
   }
 
   Future<void> setActivePlayerId(String? playerId) async {
+    final previous = await _prefs.getString(_activePlayerKey);
     if (playerId == null) {
       await _prefs.remove(_activePlayerKey);
     } else {
       await _prefs.setString(_activePlayerKey, playerId);
     }
+    if (previous != playerId) activePlayerRevision.value++;
   }
 
   Future<String?> activePlayerId() => _prefs.getString(_activePlayerKey);

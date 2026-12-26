@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:audioplayers/audioplayers.dart';
 
 /// Device-only preferences. These settings never contain player progress,
 /// account secrets or wallet balances.
@@ -17,7 +20,7 @@ class AppSettingsController extends ChangeNotifier {
   static const _highContrastKey = 'alabqari.settings.high_contrast.v1';
 
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
-  String _theme = 'system';
+  String _theme = 'light';
   double _textScale = 1;
   bool _soundEnabled = true;
   bool _hapticsEnabled = true;
@@ -42,7 +45,7 @@ class AppSettingsController extends ChangeNotifier {
   Future<void> load() async {
     if (_loaded) return;
     try {
-      final savedTheme = await _preferences.getString(_themeKey) ?? 'system';
+      final savedTheme = await _preferences.getString(_themeKey) ?? 'light';
       final savedTextScale = await _preferences.getDouble(_textScaleKey) ?? 1;
       final savedSound = await _preferences.getBool(_soundKey) ?? true;
       final savedHaptics = await _preferences.getBool(_hapticsKey) ?? true;
@@ -51,7 +54,7 @@ class AppSettingsController extends ChangeNotifier {
       // A user may change settings while a slow platform store is loading.
       // Do not overwrite those newer choices with the older snapshot.
       if (!_changedBeforeLoad) {
-        _theme = {'system', 'light', 'dark'}.contains(savedTheme) ? savedTheme : 'system';
+        _theme = {'system', 'light', 'dark'}.contains(savedTheme) ? savedTheme : 'light';
         _textScale = savedTextScale.clamp(0.9, 1.3).toDouble();
         _soundEnabled = savedSound;
         _hapticsEnabled = savedHaptics;
@@ -60,7 +63,7 @@ class AppSettingsController extends ChangeNotifier {
       }
     } catch (_) {
       // Settings are optional; safe defaults keep the application usable.
-      _theme = 'system';
+      _theme = 'light';
       _textScale = 1;
       _soundEnabled = true;
       _hapticsEnabled = true;
@@ -127,23 +130,62 @@ class AppSettingsController extends ChangeNotifier {
 class AppFeedback {
   AppFeedback._();
 
-  static Future<void> success() async {
-    final settings = AppSettingsController.instance;
-    if (settings.hapticsEnabled) {
-      try { await HapticFeedback.mediumImpact(); } catch (_) { return; }
-    }
-    if (settings.soundEnabled) {
-      try { await SystemSound.play(SystemSoundType.click); } catch (_) { return; }
+  static final Map<String, AudioPlayer> _players = <String, AudioPlayer>{};
+
+  static Future<void> _play(String cue, {double volume = 0.28}) async {
+    if (!AppSettingsController.instance.soundEnabled) return;
+    try {
+      final player = _players.putIfAbsent(cue, () => AudioPlayer());
+      await player.stop();
+      await player.play(AssetSource('audio/$cue.wav'), volume: volume);
+    } catch (_) {
+      // Sound is optional; a playback failure must never interrupt the game.
     }
   }
 
   static Future<void> tap() async {
-    final settings = AppSettingsController.instance;
-    if (settings.hapticsEnabled) {
-      try { await HapticFeedback.selectionClick(); } catch (_) { return; }
+    await _play('tap', volume: 0.20);
+    if (AppSettingsController.instance.hapticsEnabled) {
+      try { await HapticFeedback.selectionClick(); } catch (_) {}
     }
-    if (settings.soundEnabled) {
-      try { await SystemSound.play(SystemSoundType.click); } catch (_) { return; }
+  }
+
+  static Future<void> back() async {
+    await _play('back', volume: 0.24);
+    if (AppSettingsController.instance.hapticsEnabled) {
+      try { await HapticFeedback.lightImpact(); } catch (_) {}
     }
+  }
+
+  static Future<void> match() async {
+    await _play('match', volume: 0.30);
+    if (AppSettingsController.instance.hapticsEnabled) {
+      try { await HapticFeedback.selectionClick(); } catch (_) {}
+    }
+  }
+
+  static Future<void> error() async {
+    await _play('error', volume: 0.22);
+    if (AppSettingsController.instance.hapticsEnabled) {
+      try { await HapticFeedback.lightImpact(); } catch (_) {}
+    }
+  }
+
+  static Future<void> success() async {
+    await _play('success', volume: 0.34);
+    if (AppSettingsController.instance.hapticsEnabled) {
+      try { await HapticFeedback.mediumImpact(); } catch (_) {}
+    }
+  }
+}
+
+
+/// Plays one quiet exit cue whenever the app navigator pops a route.
+/// This also covers Android system-back gestures and modal dismissals.
+class AppFeedbackNavigatorObserver extends NavigatorObserver {
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    super.didPop(route, previousRoute);
+    unawaited(AppFeedback.back());
   }
 }

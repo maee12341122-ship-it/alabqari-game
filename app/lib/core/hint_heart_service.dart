@@ -28,6 +28,15 @@ class HintHeartService {
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
   static Future<void> _operationTail = Future<void>.value();
 
+  SupabaseClient? get _client {
+    if (!AppConfig.supabaseConfigured) return null;
+    try {
+      return Supabase.instance.client;
+    } catch (_) {
+      return null;
+    }
+  }
+
   String _scope(String? playerId) =>
       playerId == null || playerId.trim().isEmpty ? 'guest' : playerId.trim();
   String _key(String scope, String name) => '$_prefix.$scope.$name';
@@ -104,15 +113,15 @@ class HintHeartService {
     final scope = _scope(playerId);
     return _serialize(() async {
       final local = await _readWallet(scope);
-      if (playerId == null || !AppConfig.supabaseConfigured ||
-          Supabase.instance.client.auth.currentUser == null) {
+      final client = _client;
+      if (playerId == null || client == null || client.auth.currentUser == null) {
         return local;
       }
 
       final pending = await _pending(scope);
       if (pending.isNotEmpty) return local;
       try {
-        final raw = await Supabase.instance.client.rpc(
+        final raw = await client.rpc(
           'get_hint_wallet_secure',
           params: {'p_player_id': playerId},
         ).timeout(const Duration(seconds: 3));
@@ -191,12 +200,12 @@ class HintHeartService {
       if (id.isEmpty) return false;
       if ((await _unlocked(scope, 'first')).contains(id)) return true;
 
-      final hasParentSession = playerId != null &&
-          AppConfig.supabaseConfigured &&
-          Supabase.instance.client.auth.currentUser != null;
-      if (hasParentSession) {
+      final client = _client;
+      final hasAccountSession = playerId != null &&
+          client != null && client.auth.currentUser != null;
+      if (hasAccountSession) {
         try {
-          final raw = await Supabase.instance.client.rpc(
+          final raw = await client!.rpc(
             'unlock_first_hint_heart_secure',
             params: {'p_player_id': playerId, 'p_level_id': id},
           ).timeout(const Duration(seconds: 3));
@@ -250,46 +259,45 @@ class HintHeartService {
     });
   }
 
-  /// The second hint requires an explicit parent password confirmation and a
-  /// server-side ownership check. It is not available through child ads.
+  /// Unlocks the second hint after the first hint. The server validates that
+  /// the signed-in account owns the single active player profile. Offline play
+  /// remains available by storing the entitlement locally for this device.
   Future<String?> approveSecondHint({
     required String levelId,
-    required String playerId,
-    required String parentPassword,
+    String? playerId,
   }) async {
     final id = levelId.trim();
-    final password = parentPassword;
-    if (id.isEmpty || playerId.trim().isEmpty || password.isEmpty ||
-        !AppConfig.supabaseConfigured) {
-      return null;
+    final owner = playerId?.trim();
+    if (id.isEmpty) return null;
+    final scope = _scope(owner);
+    if ((await _unlocked(scope, 'first')).contains(id) == false) return null;
+    if ((await _unlocked(scope, 'second')).contains(id)) return '';
+
+    final client = _client;
+    if (owner != null && owner.isNotEmpty && client != null && client.auth.currentUser != null) {
+      try {
+        final raw = await client.rpc(
+          'approve_second_hint_secure',
+          params: {'p_player_id': owner, 'p_level_id': id},
+        ).timeout(const Duration(seconds: 4));
+        final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+        if (data['ok'] != true) return null;
+        await _serialize(() => _addUnlock(scope, 'second', id));
+        return data['hint_text']?.toString() ?? '';
+      } catch (_) {
+        // A temporary network outage must not block local puzzle help.
+      }
     }
 
-    final client = Supabase.instance.client;
-    final email = client.auth.currentUser?.email;
-    if (email == null || email.isEmpty) return null;
-
-    // Re-authenticate the parent immediately before granting the extra hint.
-    await client.auth.signInWithPassword(email: email, password: password);
-    final raw = await client.rpc(
-      'approve_second_hint_secure',
-      params: {'p_player_id': playerId, 'p_level_id': id},
-    ).timeout(const Duration(seconds: 5));
-    final data = raw is Map
-        ? Map<String, dynamic>.from(raw)
-        : <String, dynamic>{};
-    if (data['ok'] != true) return null;
-
-    await _serialize(() => _addUnlock(_scope(playerId), 'second', id));
-    final hint = data['hint_text']?.toString();
-    return hint == null || hint.trim().isEmpty ? null : hint;
+    await _serialize(() => _addUnlock(scope, 'second', id));
+    return '';
   }
 
-  /// Retries locally reserved hearts when a parent account reconnects.
+  /// Retries locally reserved hearts when the account reconnects.
   /// Server replays are safe because the unlock row has a unique key.
   Future<void> syncPendingHints({required String playerId}) async {
-    if (!AppConfig.supabaseConfigured ||
-        Supabase.instance.client.auth.currentUser == null ||
-        playerId.trim().isEmpty) return;
+    final client = _client;
+    if (client == null || client.auth.currentUser == null || playerId.trim().isEmpty) return;
     final scope = _scope(playerId);
     await _serialize(() async {
       final queued = await _pending(scope);
@@ -298,7 +306,7 @@ class HintHeartService {
         final retryAfter = _date(retryRaw);
         if (retryAfter != null && DateTime.now().isBefore(retryAfter)) continue;
         try {
-          final raw = await Supabase.instance.client.rpc(
+          final raw = await client.rpc(
             'unlock_first_hint_heart_secure',
             params: {'p_player_id': playerId, 'p_level_id': levelId},
           ).timeout(const Duration(seconds: 3));

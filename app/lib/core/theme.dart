@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 class AbqariColors {
-  static const navy = Color(0xFF172554);
-  static const purple = Color(0xFF7546C8);
-  static const gold = Color(0xFFF2B84B);
-  static const green = Color(0xFF29A879);
-  static const turquoise = Color(0xFF27B8B0);
+  static const navy = Color(0xFF101D43);
+  static const purple = Color(0xFF673AB7);
+  static const gold = Color(0xFFF4B52E);
+  static const green = Color(0xFF11845B);
+  static const turquoise = Color(0xFF008F91);
   static const background = Color(0xFFF7F8FC);
   static const text = Color(0xFF202B45);
-  static const muted = Color(0xFF71809B);
-  static const border = Color(0xFFE7EAF2);
+  static const muted = Color(0xFF4D5B73);
+  static const border = Color(0xFFD7DEEA);
   static const darkBackground = Color(0xFF0D1733);
   static const darkSurface = Color(0xFF172443);
 }
