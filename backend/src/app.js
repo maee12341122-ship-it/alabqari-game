@@ -17,6 +17,7 @@ const startSchema = z.object({
 const submitSchema = z.object({
   attemptId: z.string().uuid(),
   answer: z.string().max(100).optional(),
+  path: z.array(z.number().int().min(0).max(80)).min(2).max(81).optional(),
   order: z.array(z.string().min(1).max(100)).min(3).max(6).optional(),
   matches: z.array(z.object({
     left: z.string().min(1).max(100),

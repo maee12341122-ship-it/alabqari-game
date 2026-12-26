@@ -14,6 +14,8 @@ function correctSubmission(content) {
       return { matches: content.pairs.map((pair) => ({ left: pair.left, right: pair.right })), mistakes: 0 };
     case 'ordering':
       return { order: [...content.answer] };
+    case 'maze':
+      return { path: [...content.solution] };
     default:
       return { answer: Array.isArray(content.answer) ? content.answer.join('') : content.answer };
   }
@@ -55,8 +57,8 @@ test('all 1,000 bundled stages are accepted by the same server evaluator used on
   assert.deepEqual(failures, []);
 });
 
-test('the final three worlds use existing, tested engines without unsupported content types', () => {
-  const expected = { shapes: 'spatial', classification: 'matching', adventure: 'ordering' };
+test('the final three worlds use the maze, matching and ordering engines', () => {
+  const expected = { maze: 'maze', classification: 'matching', adventure: 'ordering' };
   for (const [slug, kind] of Object.entries(expected)) {
     const world = catalog.worlds.find((item) => item.slug === slug);
     assert.ok(world, `${slug} world exists`);
@@ -70,7 +72,7 @@ test('all additions in the completed catalog carry their own three-stage local h
     (level.worldSlug === 'memory' && level.level_number > 30) ||
     (level.worldSlug === 'math' && level.level_number > 40) ||
     (level.worldSlug === 'words' && level.level_number > 40) ||
-    ['shapes', 'classification', 'adventure'].includes(level.worldSlug));
+    ['maze', 'classification', 'adventure'].includes(level.worldSlug));
   assert.equal(added.length, 490);
   for (const level of added) {
     const hints = level.content.hints;

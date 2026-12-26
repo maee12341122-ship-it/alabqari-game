@@ -412,6 +412,19 @@ class _GameScreenState extends State<GameScreen> {
                   );
                 },
               )
+            else if (kind == 'maze')
+              MazeGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onComplete: (path) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  return _finish(
+                    score: 1000 - min(700, seconds * 5),
+                    stars: _starsByDuration(seconds),
+                    answers: {'path': path},
+                  );
+                },
+              )
             else if (kind == 'spatial')
               SpatialGamePanel(
                 key: ValueKey(widget.level.id),
@@ -1787,3 +1800,205 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
         ),
       ]);
 }
+
+
+class MazeGamePanel extends StatefulWidget {
+  const MazeGamePanel({super.key, required this.content, required this.onComplete});
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(List<int> path) onComplete;
+
+  @override
+  State<MazeGamePanel> createState() => _MazeGamePanelState();
+}
+
+class _MazeGamePanelState extends State<MazeGamePanel> {
+  late final int _size = (widget.content['grid_size'] as num).toInt();
+  late final int _start = (widget.content['start_cell'] as num).toInt();
+  late final int _goal = (widget.content['goal_cell'] as num).toInt();
+  late final Set<String> _walls = (widget.content['blocked_edges'] as List)
+      .map((edge) => _edgeKey((edge as List)[0] as int, edge[1] as int))
+      .toSet();
+  final List<int> _path = [];
+  bool _busy = false;
+  String? _message;
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _path.add(_start);
+  }
+
+  String _edgeKey(int a, int b) => a < b ? '$a-$b' : '$b-$a';
+
+  bool _hasWall(int a, int b) => _walls.contains(_edgeKey(a, b));
+
+  bool _adjacent(int a, int b) {
+    final ar = a ~/ _size, ac = a % _size;
+    final br = b ~/ _size, bc = b % _size;
+    return (ar - br).abs() + (ac - bc).abs() == 1;
+  }
+
+  Future<void> _tapCell(int cell) async {
+    if (_busy) return;
+    unawaited(AppFeedback.tap());
+    if (_path.length > 1 && cell == _path[_path.length - 2]) {
+      setState(() {
+        _path.removeLast();
+        _message = null;
+        _error = false;
+      });
+      return;
+    }
+    if (cell == _path.last || _path.contains(cell)) return;
+    if (!_adjacent(_path.last, cell) || _hasWall(_path.last, cell)) {
+      setState(() {
+        _message = 'هذا الممر مغلق';
+        _error = true;
+      });
+      unawaited(AppFeedback.error());
+      return;
+    }
+    final next = [..._path, cell];
+    setState(() {
+      _path
+        ..clear()
+        ..addAll(next);
+      _message = null;
+      _error = false;
+    });
+    if (cell == _goal) {
+      setState(() => _busy = true);
+      unawaited(AppFeedback.success());
+      await Future<void>.delayed(const Duration(milliseconds: 220));
+      if (mounted) await widget.onComplete(List<int>.unmodifiable(next));
+    }
+  }
+
+  void _reset() {
+    if (_busy) return;
+    setState(() {
+      _path
+        ..clear()
+        ..add(_start);
+      _message = null;
+      _error = false;
+    });
+  }
+
+  BorderSide _side(bool wall) => BorderSide(
+        color: wall ? const Color(0xFF183B62) : const Color(0xFFB9DCCB),
+        width: wall ? 3.0 : 1.0,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final width = MediaQuery.sizeOf(context).width - 64;
+    final cellExtent = (width / _size).clamp(25.0, 54.0).toDouble();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            _MazeLegend(color: const Color(0xFF2DAD74), label: 'بداية'),
+            const SizedBox(width: 14),
+            _MazeLegend(color: const Color(0xFFFFC247), label: 'الكنز'),
+            const Spacer(),
+            Text('${_path.length - 1} خطوة', style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(7),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF5EE),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: const Color(0xFFB5D8C4), width: 2),
+            ),
+            child: SizedBox(
+              width: cellExtent * _size,
+              child: GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _size * _size,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: _size,
+                  mainAxisExtent: cellExtent,
+                ),
+                itemBuilder: (context, index) {
+                  final row = index ~/ _size;
+                  final col = index % _size;
+                  final pathIndex = _path.indexOf(index);
+                  final isStart = index == _start;
+                  final isGoal = index == _goal;
+                  final inPath = pathIndex >= 0;
+                  final topWall = row == 0 || _hasWall(index, index - _size);
+                  final rightWall = col == _size - 1 || _hasWall(index, index + 1);
+                  final bottomWall = row == _size - 1 || _hasWall(index, index + _size);
+                  final leftWall = col == 0 || _hasWall(index, index - 1);
+                  final background = isStart
+                      ? const Color(0xFF2DAD74)
+                      : isGoal
+                          ? const Color(0xFFFFC247)
+                          : inPath
+                              ? const Color(0xFFB9EBD0)
+                              : Colors.white;
+                  return Material(
+                    color: background,
+                    child: InkWell(
+                      onTap: _busy ? null : () => _tapCell(index),
+                      child: Container(
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: _side(topWall),
+                            right: _side(rightWall),
+                            bottom: _side(bottomWall),
+                            left: _side(leftWall),
+                          ),
+                        ),
+                        child: isStart
+                            ? const Icon(Icons.flag_rounded, color: Colors.white, size: 20)
+                            : isGoal
+                                ? const Icon(Icons.workspace_premium_rounded, color: Color(0xFF80510B), size: 21)
+                                : inPath
+                                    ? Icon(Icons.circle, color: const Color(0xFF218A5D), size: cellExtent * .22)
+                                    : null,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (_message != null)
+          Text(_message!, textAlign: TextAlign.center,
+            style: TextStyle(color: _error ? Colors.red.shade700 : AbqariColors.green, fontWeight: FontWeight.w800)),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: _busy ? null : _reset,
+          icon: const Icon(Icons.restart_alt_rounded),
+          label: const Text('إعادة المحاولة'),
+        ),
+      ],
+    );
+  }
+}
+
+class _MazeLegend extends StatelessWidget {
+  const _MazeLegend({required this.color, required this.label});
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    Container(width: 11, height: 11, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+    const SizedBox(width: 5),
+    Text(label, style: const TextStyle(color: AbqariColors.muted, fontSize: 11, fontWeight: FontWeight.w800)),
+  ]);
+}
+

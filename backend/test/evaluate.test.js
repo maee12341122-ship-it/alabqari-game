@@ -377,3 +377,35 @@ test('all vocabulary-world word stages pass the existing server evaluator', () =
   }
   assert.equal(answers.size, 100);
 });
+
+test('maze engine accepts the server-computed route and derives rewards', async () => {
+  const { resolveMazeSolution } = await import('../src/evaluate.js');
+  const size = 5;
+  const content = {
+    kind: 'maze', grid_size: size, start_cell: 0, goal_cell: 24,
+    blocked_edges: [],
+    solution: [0, 1, 2, 3, 4, 9, 14, 19, 24],
+  };
+  const result = evaluateLevel(content, { path: content.solution }, 14);
+  assert.equal(resolveMazeSolution(content).length, content.solution.length);
+  assert.equal(result.accepted, true);
+  assert.equal(result.stars, 3);
+});
+
+test('maze engine rejects paths crossing a wall, revisiting cells or missing the exit', async () => {
+  const content = {
+    kind: 'maze', grid_size: 5, start_cell: 0, goal_cell: 24,
+    blocked_edges: [[0, 1]],
+    solution: [0, 5, 6, 7, 8, 9, 14, 19, 24],
+  };
+  assert.deepEqual(evaluateLevel(content, { path: [0, 1, 2, 3, 4, 9, 14, 19, 24] }, 20), {
+    accepted: false, reason: 'invalid_maze_result',
+  });
+  assert.deepEqual(evaluateLevel(content, { path: [0, 5, 6, 5, 10, 15, 20, 21, 22, 23, 24] }, 20), {
+    accepted: false, reason: 'invalid_maze_result',
+  });
+  assert.deepEqual(evaluateLevel(content, { path: [0, 5, 6, 7] }, 20), {
+    accepted: false, reason: 'invalid_maze_result',
+  });
+});
+

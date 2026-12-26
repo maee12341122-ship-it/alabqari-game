@@ -179,6 +179,61 @@ function greatestCommonDivisor(left, right) {
   return a;
 }
 
+
+function mazeEdgeKey(a, b) {
+  return a < b ? `${a}:${b}` : `${b}:${a}`;
+}
+
+export function resolveMazeSolution(content) {
+  if (!content || typeof content !== 'object' || content.kind !== 'maze') return null;
+  const size = Number(content.grid_size);
+  const total = size * size;
+  const start = Number(content.start_cell);
+  const goal = Number(content.goal_cell);
+  if (!Number.isInteger(size) || size < 5 || size > 9 ||
+      !Number.isInteger(start) || start < 0 || start >= total ||
+      !Number.isInteger(goal) || goal < 0 || goal >= total || start === goal ||
+      !Array.isArray(content.blocked_edges) || content.blocked_edges.length > total * 2) return null;
+
+  const blocked = new Set();
+  for (const edge of content.blocked_edges) {
+    if (!Array.isArray(edge) || edge.length !== 2) return null;
+    const [a, b] = edge;
+    if (!Number.isInteger(a) || !Number.isInteger(b) || a < 0 || b < 0 || a >= total || b >= total) return null;
+    const ar = Math.floor(a / size), ac = a % size;
+    const br = Math.floor(b / size), bc = b % size;
+    if (Math.abs(ar - br) + Math.abs(ac - bc) !== 1) return null;
+    const key = mazeEdgeKey(a, b);
+    if (blocked.has(key)) return null;
+    blocked.add(key);
+  }
+
+  const parent = new Array(total).fill(null);
+  const seen = new Set([start]);
+  const queue = [start];
+  for (let index = 0; index < queue.length; index++) {
+    const cell = queue[index];
+    if (cell === goal) break;
+    const row = Math.floor(cell / size), col = cell % size;
+    const neighbours = [];
+    if (row > 0) neighbours.push(cell - size);
+    if (col < size - 1) neighbours.push(cell + 1);
+    if (row < size - 1) neighbours.push(cell + size);
+    if (col > 0) neighbours.push(cell - 1);
+    for (const next of neighbours) {
+      if (seen.has(next) || blocked.has(mazeEdgeKey(cell, next))) continue;
+      seen.add(next); parent[next] = cell; queue.push(next);
+    }
+  }
+  if (!seen.has(goal)) return null;
+  const path = [];
+  for (let cell = goal; cell !== null; cell = parent[cell]) path.push(cell);
+  path.reverse();
+  if (!Array.isArray(content.solution) || content.solution.length !== path.length ||
+      !content.solution.every((cell, index) => cell === path[index])) return null;
+  return path;
+}
+
 export function resolvePatternAnswer(content) {
   if (!content || typeof content !== 'object' || content.kind !== 'pattern') return null;
   const size = Number(content.grid_size);
@@ -326,6 +381,28 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
       return { accepted: false, reason: 'invalid_deduction_result' };
     }
     correct = submission.answer === content.answer;
+
+  } else if (kind === 'maze') {
+    const expectedPath = resolveMazeSolution(content);
+    if (expectedPath === null) return { accepted: false, reason: 'invalid_maze_content' };
+    const path = submission.path;
+    if (!Array.isArray(path) || path.length < 2 || path.length > content.grid_size * content.grid_size ||
+        path.some((cell) => !Number.isInteger(cell) || cell < 0 || cell >= content.grid_size * content.grid_size) ||
+        new Set(path).size !== path.length ||
+        path[0] !== content.start_cell || path[path.length - 1] !== content.goal_cell) {
+      return { accepted: false, reason: 'invalid_maze_result' };
+    }
+    const blocked = new Set(content.blocked_edges.map(([a, b]) => mazeEdgeKey(a, b)));
+    for (let index = 1; index < path.length; index++) {
+      const previous = path[index - 1], current = path[index];
+      const previousRow = Math.floor(previous / content.grid_size), previousCol = previous % content.grid_size;
+      const currentRow = Math.floor(current / content.grid_size), currentCol = current % content.grid_size;
+      if (Math.abs(previousRow - currentRow) + Math.abs(previousCol - currentCol) !== 1 ||
+          blocked.has(mazeEdgeKey(previous, current))) {
+        return { accepted: false, reason: 'invalid_maze_result' };
+      }
+    }
+    correct = path.length === expectedPath.length && path.every((cell, index) => cell === expectedPath[index]);
   } else if (kind === 'spatial') {
     const gridSize = Number(content.grid_size);
     const validGrid = Number.isInteger(gridSize) && gridSize >= 3 && gridSize <= 4;

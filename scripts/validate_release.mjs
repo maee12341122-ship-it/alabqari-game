@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion, resolvePatternAnswer } from '../backend/src/evaluate.js';
+import { evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion, resolvePatternAnswer, resolveMazeSolution } from '../backend/src/evaluate.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -13,7 +13,7 @@ const assert = (condition, message) => { if (!condition) fail(message); };
 
 assert(catalog.worlds.length === 10, `expected ten worlds, found ${catalog.worlds.length}`);
 assert(allLevels.length === 1000, `expected 1,000 levels, found ${allLevels.length}`);
-const expectedCounts = { memory: 100, math: 100, logic: 100, words: 100, focus: 100, knowledge: 100, vocabulary: 100, shapes: 100, classification: 100, adventure: 100 };
+const expectedCounts = { memory: 100, math: 100, logic: 100, words: 100, focus: 100, knowledge: 100, vocabulary: 100, maze: 100, classification: 100, adventure: 100 };
 for (const [slug, expected] of Object.entries(expectedCounts)) {
   const world = catalog.worlds.find((item) => item.slug === slug);
   assert(Boolean(world), `missing world ${slug}`);
@@ -64,8 +64,12 @@ for (const level of vocabularyWorld?.levels ?? []) {
 }
 assert(vocabularyCategories.size === 10 && [...vocabularyCategories.values()].every((count) => count === 10), 'vocabulary world must have ten categories with ten words each');
 
-const shapesWorld = catalog.worlds.find((world) => world.slug === 'shapes');
-assert(shapesWorld?.mode_key === 'spatial', 'shapes world must reuse spatial engine');
+const mazeWorld = catalog.worlds.find((world) => world.slug === 'maze');
+assert(mazeWorld?.mode_key === 'maze', 'world eight must be the maze world and use the maze engine');
+assert(mazeWorld?.id === '2721f48b-da39-5c92-8038-ff86820f3ee9', 'maze conversion must preserve the former Shapes world ID');
+assert(mazeWorld?.levels.length === 100 && mazeWorld.levels.every((level) => level.content.kind === 'maze'), 'maze world must contain 100 playable maze stages');
+assert(mazeWorld.levels.every((level) => level.difficulty === (level.level_number <= 20 ? 'easy' : level.level_number <= 40 ? 'medium' : level.level_number <= 60 ? 'hard' : 'expert')), 'maze difficulty must progress from easy through expert without regressions');
+assert(mazeWorld.levels.every((level) => level.recommended_min_age === (level.level_number <= 20 ? 5 : level.level_number <= 40 ? 6 : level.level_number <= 60 ? 7 : 8)), 'maze recommended age must rise with difficulty');
 const classificationWorld = catalog.worlds.find((world) => world.slug === 'classification');
 assert(classificationWorld?.mode_key === 'matching', 'classification world must reuse matching engine');
 const adventureWorld = catalog.worlds.find((world) => world.slug === 'adventure');
@@ -80,7 +84,7 @@ for (const world of catalog.worlds) {
     assert(Number.isInteger(level.level_number) && level.level_number > 0, `${world.slug}: invalid level number`);
     assert(typeof level.title_ar === 'string' && level.title_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing title`);
     const content = level.content;
-    assert(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction', 'pattern'].includes(content.kind), `unsupported content kind ${content.kind}`);
+    assert(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'].includes(content.kind), `unsupported content kind ${content.kind}`);
     assert(typeof content.instruction_ar === 'string' && content.instruction_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing instruction`);
     if (content.kind === 'choice') {
       assert(Array.isArray(content.options) && content.options.length >= 3, `${world.slug}/${level.level_number}: expected at least three choices`);
@@ -113,6 +117,12 @@ for (const world of catalog.worlds) {
       assert(result.valid, `${world.slug}/${level.level_number}: invalid arithmetic expression`);
       assert(typeof content.answer === 'string' && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(content.answer), `${world.slug}/${level.level_number}: invalid arithmetic answer`);
       assert(result.valid && Math.abs(result.value - Number(content.answer)) <= 1e-9, `${world.slug}/${level.level_number}: arithmetic answer does not match the expression`);
+    }
+    if (content.kind === 'maze') {
+      const solution = resolveMazeSolution(content);
+      assert(solution !== null, `${world.slug}/${level.level_number}: invalid maze or disconnected route`);
+      assert(Array.isArray(content.blocked_edges) && content.blocked_edges.length > 0, `${world.slug}/${level.level_number}: maze must include walls`);
+      assert(content.solution.length >= 2 && content.solution[0] === content.start_cell && content.solution.at(-1) === content.goal_cell, `${world.slug}/${level.level_number}: maze solution endpoints are invalid`);
     }
     if (content.kind === 'spatial') {
       const size = content.grid_size;
@@ -168,6 +178,7 @@ const vocabularySql = fs.readFileSync(path.join(root, 'supabase/migrations/0022_
 const completeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0023_complete_1000_level_catalog.sql'), 'utf8');
 const tournamentSql = fs.readFileSync(path.join(root, 'supabase/migrations/0024_multi_round_tournaments.sql'), 'utf8');
 const playerAdminSql = fs.readFileSync(path.join(root, 'supabase/migrations/0025_admin_player_controls.sql'), 'utf8');
+const mazeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0028_replace_shapes_world_with_maze.sql'), 'utf8');
 const childSafeHintsSql = fs.readFileSync(path.join(root, 'supabase/migrations/0026_child_safe_hint_hearts.sql'), 'utf8');
 const singleAccountSql = fs.readFileSync(path.join(root, 'supabase/migrations/0027_single_account_email_otp.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
@@ -275,15 +286,16 @@ for (const mascot of ['owl.png', 'robot.png', 'fox.png', 'bird.png']) {
   assert(fs.existsSync(path.join(root, 'app/assets/images/mascots', mascot)), `missing mascot asset ${mascot}`);
 }
 for (const world of catalog.worlds) {
-  const worldSql = ['focus','knowledge','vocabulary'].includes(world.slug) ? ({focus:focusSql,knowledge:knowledgeSql,vocabulary:vocabularySql}[world.slug]) : (['shapes','classification','adventure'].includes(world.slug) ? completeSql : seed);
+  const worldSql = world.slug === 'maze' ? mazeSql : (['focus','knowledge','vocabulary'].includes(world.slug) ? ({focus:focusSql,knowledge:knowledgeSql,vocabulary:vocabularySql}[world.slug]) : (['classification','adventure'].includes(world.slug) ? completeSql : seed));
   assert(worldSql.includes(world.id), `SQL content migrations missing world id ${world.id}`);
   for (const level of world.levels) {
     let source = seed;
-    if (world.slug === 'focus') source = focusSql;
+    if (world.slug === 'maze') source = mazeSql;
+    else if (world.slug === 'focus') source = focusSql;
     else if (world.slug === 'knowledge') source = knowledgeSql;
     else if (world.slug === 'vocabulary') source = vocabularySql;
     else if (world.slug === 'memory' && level.level_number > 30) source = completeSql;
-    else if (['shapes','classification','adventure'].includes(world.slug)) source = completeSql;
+    else if (['classification','adventure'].includes(world.slug)) source = completeSql;
     else if (world.slug === 'math' && level.level_number > 40) source = completeSql;
     else if (world.slug === 'math' && level.level_number > 30) source = arithmeticSql;
     else if (world.slug === 'words' && level.level_number > 40) source = completeSql;
@@ -343,7 +355,9 @@ for (const [, escapedJson, checksum, levelId] of completeSqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `completion migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `completion SQL content differs from offline catalog for ${levelId}`);
+  if (catalogLevel?.worldSlug !== 'maze') {
+    assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `completion SQL content differs from offline catalog for ${levelId}`);
+  }
 }
 
 const tournamentRoutes = fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8');
@@ -400,8 +414,23 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 27, `expected 27 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[26].startsWith('0027_'), 'migration series must run from 0001 through 0027');
+assert(migrations.length === 28, `expected 28 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[27].startsWith('0028_'), 'maze world migration must be the final ordered migration');
+assert(mazeSql.includes("slug='maze'") && mazeSql.includes("mode_key='maze'"), 'maze migration must rename the existing world and mode in place');
+assert(mazeSql.includes('recommended_min_age=case') && mazeSql.includes("'expert'::public.level_difficulty"), 'maze migration must update the server-side difficulty and recommended age bands');
+assert(mazeSql.includes('v_levels <> 100 or v_contents <> 100') && mazeSql.includes('v_maze_content <> 100 or v_hints <> 100'), 'maze migration must guard the source catalog and verify all 100 converted rows');
+assert(mazeSql.includes('content_version intentionally stays unchanged') && mazeSql.includes('content_version'), 'maze migration must document preservation of existing progress versions');
+assert((mazeSql.match(/'[0-9a-f-]{36}'::uuid, '\{\"kind\":\"maze\"/g) ?? []).length === 100, 'maze migration must update all 100 existing maze level records');
+const mazeSqlRows = [...mazeSql.matchAll(/\('([0-9a-f-]{36})'::uuid, '(\{.*?\})'::jsonb, '([0-9a-f]{64})'\)/gs)];
+assert(mazeSqlRows.length === 100, `maze migration must contain 100 maze JSON rows, found ${mazeSqlRows.length}`);
+for (const [, levelId, rawJson, checksum] of mazeSqlRows) {
+  let sqlContent;
+  try { sqlContent = JSON.parse(rawJson); } catch { fail(`maze migration has invalid JSON for ${levelId}`); continue; }
+  assert(createHash('sha256').update(rawJson, 'utf8').digest('hex') === checksum, `maze migration checksum mismatch for ${levelId}`);
+  const catalogLevel = allLevels.find((level) => level.id === levelId);
+  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `maze SQL content differs from offline catalog for ${levelId}`);
+}
+assert(migrations[0].startsWith('0001_') && migrations[26].startsWith('0027_'), 'migration series must include the verified 0001–0027 base sequence');
 assert(singleAccountSql.includes('ensure_single_player_profile_secure') && singleAccountSql.includes('approve_second_hint_secure'), 'single-account migration must create one account profile and an account-owned second hint');
 assert(completeSql.includes('on conflict (mode_id,level_number) do nothing') && completeSql.includes('on conflict (level_id) do nothing'), '1,000-level migration must be safe to re-run');
 assert(tournamentSql.includes('tournament_round_entries') && tournamentSql.includes('join_tournament') && tournamentSql.includes('apply_tournament_round_result_after_attempt') && tournamentSql.includes('validate_tournament_publish') && tournamentSql.includes('validate_tournament_round'), 'tournament migration must include round ledger, schedule validation and server result trigger');
@@ -432,7 +461,7 @@ assert(arithmeticSql.includes('on conflict (mode_id,level_number) do nothing') &
 assert(sequenceSql.includes("'kind\":'sequence'") || sequenceSql.includes('\"kind\":\"sequence\"'), 'sequence migration must seed sequence content');
 assert(fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes(".order('level_number').limit(1000)"), 'admin level catalogue must support 1,000 levels');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes(".order('level_number').order('id').limit(1000)"), 'engagement catalogue must support 1,000 levels');
-assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'deduction', 'pattern'"), 'Admin must accept all ten engine kinds');
+assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'"), 'Admin must accept every active engine kind');
 assert(adminSource.includes("content.kind === 'matching'"), 'Admin must validate matching content');
 assert(adminSource.includes("content.kind === 'ordering'"), 'Admin must validate ordering content');
 assert(appSource.includes('OrderingGamePanel') && appSource.includes("kind == 'ordering'"), 'Flutter must render the ordering engine');
@@ -489,16 +518,20 @@ for (const file of ['app/assets/images/brand/app_icon.png', 'app/assets/images/b
 }
 assert(appSource.includes("if (kind == 'arithmetic')"), 'Flutter must provide arithmetic-specific hints');
 assert(adminSource.includes("content.kind === 'arithmetic'") && adminSource.includes('function evaluateArithmeticExpression'), 'Admin must validate arithmetic expressions and answers');
-assert(adminSource.includes("content.kind === 'spatial'") && adminSource.includes('function isValidSpatialContent'), 'Admin must validate spatial grid rotations');
+assert(adminSource.includes("content.kind === 'spatial'") && adminSource.includes('function isValidSpatialContent'), 'Admin must retain spatial content validation');
+assert(adminSource.includes("content.kind === 'maze'") && adminSource.includes('function isValidMazeContent'), 'Admin must validate maze content before publishing');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function evaluateArithmeticExpression'), 'Backend must use a safe arithmetic expression parser');
 assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('answer: z.string().max(100).optional()'), 'Backend submit schema must accept typed arithmetic answers');
 assert(appSource.includes('ArithmeticGamePanel') && appSource.includes("kind == 'arithmetic'"), 'Flutter must render the arithmetic engine');
-assert(appSource.includes('SpatialGamePanel') && appSource.includes("kind == 'spatial'"), 'Flutter must render the spatial engine');
+assert(appSource.includes('SpatialGamePanel') && appSource.includes("kind == 'spatial'"), 'Flutter must retain spatial reasoning in the Logic world');
+assert(appSource.includes('MazeGamePanel') && appSource.includes("kind == 'maze'"), 'Flutter must render the new maze engine');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function rotateSpatialCells'), 'Backend must expose a deterministic spatial rotation function');
 assert(appSource.includes("if (kind == 'spatial')"), 'Flutter must provide spatial-specific hints');
 assert(adminSource.includes("'arithmetic'") && adminSource.includes("content.kind === 'arithmetic'"), 'Admin must accept and validate arithmetic content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'arithmetic'"), 'Backend evaluator must support arithmetic content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'spatial'"), 'Backend evaluator must support spatial content');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'maze'") && fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveMazeSolution'), 'Backend must validate maze routes server-side');
+assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('path: z.array(z.number().int().min(0).max(80))'), 'Backend must accept bounded maze path submissions');
 assert(appSource.includes('DeductionGamePanel') && appSource.includes("kind == 'deduction'"), 'Flutter must render the deduction engine');
 assert(appSource.includes("if (kind == 'deduction')"), 'Flutter must provide offline deduction hints');
 assert(adminSource.includes("content.kind === 'deduction'") && adminSource.includes('function resolveDeductionConclusion'), 'Admin must validate structured deduction content');
@@ -509,4 +542,4 @@ assert(adminSource.includes("content.kind === 'pattern'") && adminSource.include
 assert(adminSource.includes("content.kind === 'word'") && adminSource.includes('each tile must be one character') === false, 'Admin must validate word-stage content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolvePatternAnswer'), 'Backend must derive pattern answers from the grid rule');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 27 migrations, all ten game engines, multi-round tournaments, audited admin player controls, account-owned five-heart hints, email OTP account flow, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 28 migrations, 100 validated maze stages, all ten game engines, multi-round tournaments, audited admin player controls, account-owned five-heart hints, email OTP account flow, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');

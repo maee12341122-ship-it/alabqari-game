@@ -148,6 +148,13 @@ class _HintAssistantState extends State<HintAssistant> {
         answer.isEmpty ? 'راجع العناصر التي رتبتها وابحث عن موضع البداية الصحيح.' : 'الترتيب الصحيح: $answer',
       ];
     }
+    if (kind == 'maze') {
+      return const [
+        'ابدأ من نقطة البداية الخضراء واتبع الممرات المفتوحة.',
+        'انتقل إلى خانة مجاورة فقط، ويمكنك الرجوع خطوة عند الحاجة.',
+        'واصل حتى تصل إلى الكنز في نهاية المتاهة.',
+      ];
+    }
     if (kind == 'spatial') {
       final steps = (widget.content['rotation_steps'] as num?)?.toInt() ?? 1;
       final degrees = steps * 90;

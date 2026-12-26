@@ -39,7 +39,7 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0027_single_account_email_otp.sql` بالترتيب على مشروع جديد. إذا كانت قاعدة البيانات وصلت إلى `0022_vocabulary_world_levels.sql`، نفّذ `0023_complete_1000_level_catalog.sql` ثم `0024_multi_round_tournaments.sql` ثم `0025_admin_player_controls.sql` ثم `0026_child_safe_hint_hearts.sql` ثم `0027_single_account_email_otp.sql` بالترتيب. إذا كانت وصلت إلى `0024`، نفّذ `0025` ثم `0026` ثم `0027`. إذا كانت وصلت إلى `0025`، نفّذ `0026` ثم `0027`. إذا كانت وصلت إلى `0026`، نفّذ `0027` فقط.
+2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0028_replace_shapes_world_with_maze.sql` بالترتيب على مشروع جديد. إذا كانت قاعدة البيانات وصلت إلى `0022_vocabulary_world_levels.sql`، نفّذ `0023_complete_1000_level_catalog.sql` ثم `0024_multi_round_tournaments.sql` ثم `0025_admin_player_controls.sql` ثم `0026_child_safe_hint_hearts.sql` ثم `0027_single_account_email_otp.sql` ثم `0028_replace_shapes_world_with_maze.sql` بالترتيب. إذا كانت وصلت إلى `0024`، نفّذ `0025` ثم `0026` ثم `0027` ثم `0028`. إذا كانت وصلت إلى `0025`، نفّذ `0026` ثم `0027` ثم `0028`. إذا كانت وصلت إلى `0026`، نفّذ `0027` ثم `0028`. إذا كانت وصلت إلى `0027`، نفّذ `0028` فقط.
 3. تحقق من وجود 10 عوالم و1,000 مرحلة و15 إنجازاً، مع بيانات المحتوى والتلميحات، ثم اختبر RLS بجلسات مختلفة.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. في Authentication → Sign In / Providers → Email، أبقِ تأكيد البريد مفعّلاً.
@@ -148,3 +148,8 @@ node scripts/validate_release.mjs
 ## إعداد Backend السحابي
 
 لإظهار المنافسة السحابية والبطولات وتحديات الأصدقاء، انشر مجلد `backend` على خدمة HTTPS، ثم أضف `API_BASE_URL` إلى مجموعة Codemagic `ALABQARI_SUPABASE` بقيمة عنوان الخدمة دون مسار `/api`. يجب أن تحتوي بيئة استضافة Backend على `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`CORS_ORIGINS`. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في التطبيق أو مجموعة متغيرات Flutter. عند غياب `API_BASE_URL` تظهر للمستخدم رسالة بسيطة بأن المنافسة عبر الإنترنت غير متاحة بدلاً من تفاصيل تقنية.
+
+
+## تحويل عالم الأشكال إلى عالم المتاهات
+
+بعد إكمال الترحيلات حتى `0027_single_account_email_otp.sql`، نفّذ `supabase/migrations/0028_replace_shapes_world_with_maze.sql` مرة واحدة. يحوّل العالم والنمط والمراحل المئة الموجودة في مواضعها، مع الحفاظ على UUIDs وسجلات إكمال اللاعبين والنجوم وcontent_version. لا تنفّذ migration 0028 قبل نسخ احتياطي، وجرّبها على Staging أولاً.
