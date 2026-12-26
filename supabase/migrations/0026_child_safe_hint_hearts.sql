@@ -100,7 +100,6 @@ begin
   );
 end;
 $$;
-
 create or replace function public.unlock_first_hint_heart_secure(
   p_player_id uuid,
   p_level_id uuid
