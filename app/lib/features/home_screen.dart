@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
+import '../core/app_settings.dart';
 import '../core/app_config.dart';
 import '../core/hint_heart_service.dart';
 import '../core/local_progress_store.dart';
@@ -17,7 +18,6 @@ import 'account_screen.dart';
 import 'achievements_screen.dart';
 import 'levels_screen.dart';
 import 'engagement_hub_screen.dart';
-import '../core/ads_service.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -31,6 +31,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final LocalProgressStore _store = ref.read(localProgressProvider);
   final ApiClient _api = ApiClient();
   Timer? _syncTimer;
+  StreamSubscription<AuthState>? _authSubscription;
   bool _syncInFlight = false;
   Map<String, int> _wallet = {'xp': 0, 'coins': 0};
   int _completed = 0;
@@ -138,8 +139,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final wallet = await _store.wallet();
     final progress = await _store.allProgress();
     final streak = await _store.streakDays();
-    final activePlayerId = await _store.activePlayerId();
-    if (activePlayerId != null) unawaited(AdsService.instance.initialize());
     final catalog = await _catalogFuture;
     final currentLevels = catalog.worlds.expand((world) => world.levels);
     final completed = currentLevels.where((level) => _isCompleted(level, progress)).length;
@@ -268,6 +267,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    LocalProgressStore.activePlayerRevision.addListener(_onActivePlayerChanged);
+    if (AppConfig.supabaseConfigured) {
+      try {
+        _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+          if (state.event == AuthChangeEvent.signedIn && mounted) {
+            unawaited(_refreshStats());
+            unawaited(_trySyncPending());
+            unawaited(_syncPendingHintUnlocks());
+          }
+        });
+      } catch (_) {}
+    }
     unawaited(_refreshStats());
     unawaited(_trySyncPending());
     unawaited(_syncPendingHintUnlocks());
@@ -277,9 +288,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
+  void _onActivePlayerChanged() {
+    if (!mounted) return;
+    unawaited(_refreshStats());
+    unawaited(_trySyncPending());
+    unawaited(_syncPendingHintUnlocks());
+  }
+
   @override
   void dispose() {
+    LocalProgressStore.activePlayerRevision.removeListener(_onActivePlayerChanged);
     _syncTimer?.cancel();
+    unawaited(_authSubscription?.cancel());
     _api.close();
     super.dispose();
   }
@@ -315,6 +335,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           coins: _wallet['coins'] ?? 0,
                           streak: _streakDays,
                           onAccount: () async {
+                            unawaited(AppFeedback.tap());
                             await Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => const AccountScreen(),
                             ));
@@ -346,6 +367,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           return _DailyChallengeCard(
                             level: dailyLevel,
                             onTap: () async {
+                              unawaited(AppFeedback.tap());
                               await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(level: dailyLevel)));
                               await _refreshStats();
                             },
@@ -360,6 +382,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           child: _ResumeLevelCard(
                             level: _resumeLevel!,
                             onTap: () async {
+                              unawaited(AppFeedback.tap());
                               await Navigator.of(context).push(MaterialPageRoute(
                                 builder: (_) => GameScreen(level: _resumeLevel!),
                               ));
@@ -373,13 +396,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       sliver: SliverToBoxAdapter(
                         child: FilledButton.icon(
                           onPressed: () async {
+                            unawaited(AppFeedback.tap());
                             await Navigator.of(context).push(
                               MaterialPageRoute(builder: (_) => const EngagementHubScreen()),
                             );
                             await _refreshStats();
                           },
                           icon: const Icon(Icons.emoji_events_rounded),
-                          label: const Text('التحديات والمهام والمنافسة والمتجر'),
+                          label: const Text('المهام والتحديات'),
                           style: FilledButton.styleFrom(
                             backgroundColor: AbqariColors.navy,
                             foregroundColor: Colors.white,
@@ -393,9 +417,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       sliver: SliverToBoxAdapter(
                         child: OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const AchievementsScreen()),
-                          ),
+                          onPressed: () {
+                            unawaited(AppFeedback.tap());
+                            Navigator.of(context).push(
+                              MaterialPageRoute(builder: (_) => const AchievementsScreen()),
+                            );
+                          },
                           icon: const Icon(Icons.emoji_events_rounded, color: Color(0xFFC58A16)),
                           label: const Text('إنجازاتي وميدالياتي'),
                           style: OutlinedButton.styleFrom(
@@ -413,11 +440,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       sliver: SliverToBoxAdapter(
                         child: Row(
                           children: [
-                            const Expanded(
+                            Expanded(
                               child: Text(
-                                'رحلة العوالم',
+                                'العوالم',
                                 style: TextStyle(
-                                  color: AbqariColors.navy,
+                                  color: Theme.of(context).brightness == Brightness.dark ? Colors.white : AbqariColors.navy,
                                   fontSize: 22,
                                   fontWeight: FontWeight.w900,
                                 ),
@@ -478,6 +505,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                         total: world.levels.length,
                                         onTap: unlocked
                                             ? () async {
+                                                unawaited(AppFeedback.tap());
                                                 await Navigator.of(context).push(MaterialPageRoute(
                                                   builder: (_) => WorldLevelsScreen(world: world),
                                                 ));
@@ -492,17 +520,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             );
                           },
                           childCount: catalog.worlds.length,
-                        ),
-                      ),
-                    ),
-                    const SliverPadding(
-                      padding: EdgeInsets.fromLTRB(20, 0, 20, 30),
-                      sliver: SliverToBoxAdapter(
-                        child: _InfoCard(
-                          icon: Icons.cloud_off_rounded,
-                          title: 'العب في أي وقت',
-                          subtitle:
-                              'يمكنك اللعب بالمراحل المحمّلة دون إنترنت. تقدم الضيف محفوظ على هذا الجهاز، ويمكن ربطه بحساب ولي الأمر لاحقاً.',
                         ),
                       ),
                     ),
@@ -523,7 +540,10 @@ class _Header extends StatelessWidget {
   final VoidCallback onAccount;
 
   @override
-  Widget build(BuildContext context) => Row(
+  Widget build(BuildContext context) {
+    final brandColor = Theme.of(context).brightness == Brightness.dark ? Colors.white : AbqariColors.navy;
+    final mutedColor = Theme.of(context).brightness == Brightness.dark ? const Color(0xFFD6DEEF) : AbqariColors.muted;
+    return Row(
         children: [
           Container(
             width: 48,
@@ -535,25 +555,25 @@ class _Header extends StatelessWidget {
             child: ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset('assets/images/brand/app_icon.png', fit: BoxFit.cover)),
           ),
           const SizedBox(width: 10),
-          const Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('العبقري', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
-                Text('AL ABQARI', style: TextStyle(fontSize: 10, letterSpacing: 1.8, color: AbqariColors.muted, fontWeight: FontWeight.w800)),
+                Text('العبقري', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: brandColor)),
+                Text('AL ABQARI', style: TextStyle(fontSize: 10, letterSpacing: 1.8, color: mutedColor, fontWeight: FontWeight.w800)),
               ],
             ),
           ),
-          _CurrencyPill(icon: '⭐', value: xp, color: AbqariColors.gold),
+          _CurrencyPill(icon: 'XP', value: xp, color: const Color(0xFFEDE4FF)),
           const SizedBox(width: 7),
-          _CurrencyPill(icon: '🪙', value: coins, color: AbqariColors.turquoise),
+          _CurrencyPill(icon: '🪙', value: coins, color: const Color(0xFFDDF5F2)),
           const SizedBox(width: 7),
           _StreakPill(days: streak),
           const SizedBox(width: 7),
           IconButton.filledTonal(
             onPressed: onAccount,
             icon: const Icon(Icons.person_rounded),
-            tooltip: 'الحساب وملفات اللاعبين',
+            tooltip: 'الحساب',
           ),
         ],
       );
@@ -576,6 +596,7 @@ class _StreakPill extends StatelessWidget {
           Text('$days', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF9B4827), fontSize: 12)),
         ]),
       );
+  }
 }
 
 class _CurrencyPill extends StatelessWidget {
@@ -602,40 +623,25 @@ class _HeroPanel extends StatelessWidget {
   const _HeroPanel({required this.completed, required this.total});
   final int completed;
   final int total;
+
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topRight,
-            end: Alignment.bottomLeft,
-            colors: [AbqariColors.navy, AbqariColors.purple],
-          ),
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: Row(
-          children: [
-            const Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('جاهز لتحدي جديد؟', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-                  SizedBox(height: 8),
-                  Text('تعلّم، فكّر، واكتشف قدراتك في عوالم مليئة بالمرح.', style: TextStyle(color: Colors.white70, height: 1.6)),
-                ],
-              ),
-            ),
-            const SizedBox(width: 10),
-            Column(
-              children: [
-                const Text('🏆', style: TextStyle(fontSize: 38)),
-                Text('$completed / $total', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                const Text('مكتملة', style: TextStyle(color: Colors.white70, fontSize: 11)),
-              ],
-            ),
-          ],
-        ),
-      );
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [AbqariColors.navy, AbqariColors.purple]),
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Row(children: [
+        const Expanded(child: Text('رحلتك تبدأ الآن', style: TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900))),
+        const SizedBox(width: 12),
+        Column(children: [
+          const Text('🏆', style: TextStyle(fontSize: 34)),
+          Text('$completed / $total', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+        ]),
+      ]),
+    );
+  }
 }
 
 class _WorldCard extends StatelessWidget {
@@ -727,14 +733,7 @@ class _WorldCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: unlocked ? AbqariColors.navy : AbqariColors.muted, fontSize: 16, fontWeight: FontWeight.w900),
               ),
-              const SizedBox(height: 4),
-              Text(
-                unlocked ? world.description : 'أكمل العالم السابق لفتح هذه الرحلة.',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: AbqariColors.muted, height: 1.35, fontSize: 10),
-              ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
@@ -836,27 +835,3 @@ class _DailyChallengeCard extends StatelessWidget {
       );
 }
 
-class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.icon, required this.title, required this.subtitle});
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  @override
-  Widget build(BuildContext context) => Card(
-        child: Padding(
-          padding: const EdgeInsets.all(17),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: AbqariColors.purple, size: 25),
-              const SizedBox(width: 12),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
-                const SizedBox(height: 5),
-                Text(subtitle, style: const TextStyle(color: AbqariColors.muted, height: 1.5, fontSize: 12)),
-              ])),
-            ],
-          ),
-        ),
-      );
-}

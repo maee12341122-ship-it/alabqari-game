@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_settings.dart';
 import '../core/hint_heart_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/theme.dart';
@@ -185,51 +188,6 @@ class _HintAssistantState extends State<HintAssistant> {
     return 'القلب التالي بعد ${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
   }
 
-  Future<String?> _requestParentPassword(BuildContext dialogContext) async {
-    final controller = TextEditingController();
-    try {
-      return await showDialog<String>(
-        context: dialogContext,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          title: const Text('موافقة ولي الأمر'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'لإظهار المساعدة الإضافية، يجب على ولي الأمر تأكيد هويته بكلمة مرور الحساب. لا يتم حفظ كلمة المرور.',
-                style: TextStyle(height: 1.5),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: controller,
-                obscureText: true,
-                autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'كلمة مرور ولي الأمر',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(context).pop(controller.text),
-              child: const Text('تأكيد الموافقة'),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
-  }
-
   Future<void> _openHints() async {
     final playerId = await _store.activePlayerId();
     final wallet = await _heartHints.wallet(playerId: playerId);
@@ -270,7 +228,7 @@ class _HintAssistantState extends State<HintAssistant> {
                 const Icon(Icons.lightbulb_rounded, color: AbqariColors.gold, size: 27),
                 const SizedBox(width: 8),
                 const Expanded(child: Text('مساعد العبقري', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: AbqariColors.navy))),
-                IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
+                IconButton(onPressed: () { Navigator.pop(sheetContext); }, icon: const Icon(Icons.close)),
               ]),
               const SizedBox(height: 8),
               Container(
@@ -298,9 +256,9 @@ class _HintAssistantState extends State<HintAssistant> {
               if (firstUnlocked)
                 _HintCard(title: 'التلميح الأول', value: hints.isNotEmpty ? hints[0] : 'راجع عناصر المرحلة وحاول اكتشاف العلاقة.'),
               if (secondUnlocked)
-                _HintCard(title: 'مساعدة ولي الأمر', value: secondHintText),
+                _HintCard(title: 'التلميح الثاني', value: secondHintText),
               if (!firstUnlocked && !secondUnlocked)
-                const Text('استخدم قلباً واحداً لفتح التلميح الأول. أما المساعدة الإضافية فتحتاج موافقة ولي الأمر.', style: TextStyle(color: AbqariColors.muted, height: 1.5)),
+                const Text('افتح التلميح الأول بقلب واحد، ثم استخدم التلميح الثاني عند الحاجة.', style: TextStyle(color: AbqariColors.muted, height: 1.5)),
               if (_loadingHintState)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
@@ -315,6 +273,7 @@ class _HintAssistantState extends State<HintAssistant> {
                 onPressed: busy || firstUnlocked || _loadingHintState || hearts <= 0
                     ? null
                     : () async {
+                        unawaited(AppFeedback.tap());
                         setSheetState(() { busy = true; message = null; });
                         try {
                           final ok = await _heartHints.unlockFirstHint(
@@ -328,6 +287,7 @@ class _HintAssistantState extends State<HintAssistant> {
                             hearts = updatedWallet.hearts;
                             nextHeartAt = updatedWallet.nextHeartAt;
                             if (ok) {
+                              unawaited(AppFeedback.success());
                               firstUnlocked = true;
                               message = 'تم فتح التلميح لهذا المستوى. لن يُخصم قلب مرة أخرى عند إعادة المرحلة.';
                             } else {
@@ -355,54 +315,41 @@ class _HintAssistantState extends State<HintAssistant> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: busy || secondUnlocked || playerId == null || _loadingHintState || !firstUnlocked
+                onPressed: busy || secondUnlocked || _loadingHintState || !firstUnlocked
                     ? null
                     : () async {
-                        final password = await _requestParentPassword(sheetContext);
-                        if (!sheetContext.mounted || password == null || password.isEmpty) return;
+                        unawaited(AppFeedback.tap());
                         setSheetState(() { busy = true; message = null; });
                         try {
                           final hint = await _heartHints.approveSecondHint(
                             levelId: widget.levelId,
                             playerId: playerId,
-                            parentPassword: password,
                           );
                           if (!sheetContext.mounted) return;
+                          final localHint = hints.length > 1 ? hints[1] : 'راجع المعطيات وابحث عن خطوة إضافية تقودك للحل.';
+                          final resolvedHint = hint == null || hint.isEmpty ? localHint : hint;
                           setSheetState(() {
                             busy = false;
                             if (hint != null) {
+                              unawaited(AppFeedback.success());
                               secondUnlocked = true;
-                              secondHintText = hint;
-                              message = 'تم تأكيد موافقة ولي الأمر وفتح المساعدة الإضافية.';
+                              secondHintText = resolvedHint;
+                              message = 'تم فتح التلميح الثاني.';
                             } else {
-                              message = 'تعذر التحقق من موافقة ولي الأمر أو لم يتوفر نص المساعدة.';
+                              message = 'تعذر فتح التلميح الآن. حاول مرة أخرى.';
                             }
                           });
-                          if (hint != null) _secondHintText = hint;
+                          if (hint != null) _secondHintText = resolvedHint;
                         } catch (_) {
                           if (!sheetContext.mounted) return;
-                          setSheetState(() {
-                            busy = false;
-                            message = 'لم تُفتح المساعدة. تأكد من كلمة مرور ولي الأمر والاتصال.';
-                          });
+                          setSheetState(() { busy = false; message = 'تعذر فتح التلميح الآن.'; });
                         }
                       },
-                icon: const Icon(Icons.family_restroom_rounded),
-                label: Text(
-                  secondUnlocked
-                      ? 'تمت موافقة ولي الأمر'
-                      : firstUnlocked
-                          ? 'المساعدة الإضافية · موافقة ولي الأمر'
-                          : 'افتح التلميح الأول أولاً',
-                ),
+                icon: const Icon(Icons.lightbulb_circle_rounded),
+                label: Text(secondUnlocked ? 'تم فتح التلميح الثاني' : (firstUnlocked ? 'فتح التلميح الثاني' : 'افتح التلميح الأول أولاً')),
               ),
-              if (playerId == null)
-                const Padding(
-                  padding: EdgeInsets.only(top: 6),
-                  child: Text('اربط ملف الطفل بحساب ولي الأمر لطلب المساعدة الإضافية.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted, fontSize: 11)),
-                ),
               const SizedBox(height: 5),
-              const Text('لا توجد إعلانات أو مشتريات لفتح التلميحات. القلوب لا تُخصم مرة ثانية للمستوى نفسه.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted, fontSize: 11)),
+              const Text('القلب لا يُخصم مرة ثانية عند إعادة المرحلة.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted, fontSize: 11)),
             ],
           ),
         ),

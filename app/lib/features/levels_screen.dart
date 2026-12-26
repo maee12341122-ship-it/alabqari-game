@@ -40,7 +40,7 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(widget.world.title)),
+        appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.world.title)),
         body: FutureBuilder<Map<String, LevelProgress>>(
           future: _progressFuture,
           builder: (context, snapshot) {
@@ -277,7 +277,7 @@ class _GameScreenState extends State<GameScreen> {
                     ? 'حُفظ التقدم محلياً. لا تُمنح عملات الحساب عند اللعب دون اتصال؛ تُمنح عند إكمال مرحلة والتحقق منها مباشرة عبر الخادم.'
                     : hasLinkedProfile
                         ? 'حُفظ التقدم على الجهاز لهذا الملف. لم يكتمل التحقق السحابي؛ الرصيد المحلي لا ينتقل إلى المحفظة السحابية.'
-                        : 'حُفظ تقدمك على هذا الجهاز. يمكنك ربط التقدم بحساب ولي الأمر لاحقاً.',
+                        : 'حُفظ تقدمك على هذا الجهاز.',
             textAlign: TextAlign.center,
             style: const TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
           ),
@@ -302,7 +302,7 @@ class _GameScreenState extends State<GameScreen> {
     final content = widget.level.content;
     final kind = content['kind'] as String? ?? 'choice';
     return Scaffold(
-      appBar: AppBar(title: Text(widget.level.title), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text('مرحلة ${widget.level.number}', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800))))]),
+      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.level.title), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text('مرحلة ${widget.level.number}', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800))))]),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
@@ -460,7 +460,9 @@ class _PatternGamePanelState extends State<PatternGamePanel> {
 
   Future<void> _choose(String option) async {
     if (_busy) return;
+    unawaited(AppFeedback.tap());
     if (option != widget.content['answer']) {
+      unawaited(AppFeedback.error());
       setState(() {
         _wrong = true;
         _feedback = 'هذا الرمز لا يكمل القاعدة. راقب انتقال الرموز أفقياً ورأسياً.';
@@ -616,7 +618,9 @@ class _DeductionGamePanelState extends State<DeductionGamePanel> {
 
   Future<void> _choose(String key) async {
     if (_busy) return;
+    unawaited(AppFeedback.tap());
     if (key != widget.content['answer']) {
+      unawaited(AppFeedback.error());
       setState(() {
         _wrong = true;
         _feedback = 'هذه النتيجة لا تلزم من المعطيات. راجع المقدمات وحاول مجدداً.';
@@ -756,6 +760,7 @@ class _SpatialGamePanelState extends State<SpatialGamePanel> {
 
   Future<void> _select(String key) async {
     if (_checking) return;
+    unawaited(AppFeedback.tap());
     if (key != widget.content['answer']) {
       setState(() {
         _wrong = true;
@@ -917,6 +922,7 @@ class _SequenceGamePanelState extends State<SequenceGamePanel> {
 
   Future<void> _select(String option) async {
     if (_checking) return;
+    unawaited(AppFeedback.tap());
     if (option == widget.content['answer']) {
       setState(() {
         _checking = true;
@@ -1036,6 +1042,7 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
 
   void _add(String item) {
     if (_checking || _selected.contains(item)) return;
+    unawaited(AppFeedback.tap());
     setState(() {
       _selected.add(item);
       _message = null;
@@ -1045,6 +1052,7 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
 
   void _remove(String item) {
     if (_checking) return;
+    unawaited(AppFeedback.tap());
     setState(() {
       _selected.remove(item);
       _message = null;
@@ -1054,10 +1062,12 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
 
   Future<void> _verify(List<String> correctOrder) async {
     if (_checking || _selected.length != correctOrder.length) return;
+    unawaited(AppFeedback.tap());
     final isCorrect = _selected.length == correctOrder.length &&
         List<String>.generate(_selected.length, (index) => _selected[index])
             .join('\u0000') == correctOrder.join('\u0000');
     if (!isCorrect) {
+      unawaited(AppFeedback.error());
       setState(() {
         _wrong = true;
         _message = 'الترتيب غير صحيح بعد. اضغط على عنصر من ترتيبك لإزالته ثم حاول مجدداً.';
@@ -1218,6 +1228,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
 
   void _selectLeft(String item) {
     if (_checking || _matches.containsKey(item)) return;
+    unawaited(AppFeedback.tap());
     setState(() {
       _selectedLeft = item;
       _message = 'اختر العنصر المرتبط به من العمود الآخر.';
@@ -1227,6 +1238,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
 
   Future<void> _selectRight(String item) async {
     if (_checking || _matches.containsValue(item)) return;
+    unawaited(AppFeedback.tap());
     final left = _selectedLeft;
     if (left == null) {
       setState(() {
@@ -1237,6 +1249,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
     }
     final expected = _pairs.firstWhere((pair) => pair['left'] == left)['right'];
     if (item != expected) {
+      unawaited(AppFeedback.error());
       setState(() {
         _mistakes++;
         _selectedLeft = null;
@@ -1409,10 +1422,12 @@ class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
 
   Future<void> _submit() async {
     if (_busy) return;
+    unawaited(AppFeedback.tap());
     final submitted = _normalizeDigits(_answerController.text);
     final value = double.tryParse(submitted);
     final expected = double.tryParse(widget.content['answer']?.toString() ?? '');
     if (value == null || expected == null || !value.isFinite) {
+      unawaited(AppFeedback.error());
       setState(() {
         _wrong = true;
         _feedback = 'اكتب الناتج بالأرقام ثم تحقق من الإجابة.';
@@ -1420,6 +1435,7 @@ class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
       return;
     }
     if ((value - expected).abs() > 1e-9) {
+      unawaited(AppFeedback.error());
       setState(() {
         _wrong = true;
         _feedback = 'الناتج غير صحيح. راجع ترتيب العمليات وحاول مرة أخرى.';
@@ -1577,12 +1593,14 @@ class _WordGamePanelState extends State<WordGamePanel> {
 
   Future<void> _submitIfReady() async {
     final correctAnswer = widget.content['answer'] as String;
+    unawaited(AppFeedback.tap());
     if (_selected.length != correctAnswer.length) return;
     if (_answer == correctAnswer) {
       setState(() { _busy = true; _feedback = 'أحسنت، الكلمة صحيحة!'; });
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (mounted) await widget.onComplete(_answer);
     } else {
+      unawaited(AppFeedback.error());
       setState(() => _feedback = 'ترتيب الحروف غير صحيح. جرّب مرة أخرى.');
     }
   }
@@ -1658,8 +1676,11 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
   final Set<int> _matched = {};
   final List<int> _open = [];
   int _mistakes = 0;
+  int _previewRemaining = 4;
+  bool _previewing = true;
   bool _waiting = false;
   bool _completed = false;
+  Timer? _previewTimer;
 
   @override
   void initState() {
@@ -1671,29 +1692,52 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
     }
     cards.shuffle(Random(widget.pairs.length * 713 + DateTime.now().microsecond));
     _cards = cards;
+    _previewRemaining = widget.pairs.length <= 3 ? 3 : (widget.pairs.length <= 5 ? 4 : 5);
+    _previewTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) { timer.cancel(); return; }
+      if (_previewRemaining <= 1) {
+        timer.cancel();
+        setState(() { _previewRemaining = 0; _previewing = false; });
+        unawaited(AppFeedback.tap());
+      } else {
+        setState(() => _previewRemaining--);
+      }
+    });
   }
 
   Future<void> _tap(int index) async {
-    if (_waiting || _completed || _matched.contains(index) || _open.contains(index)) return;
+    if (_previewing || _waiting || _completed || _matched.contains(index) || _open.contains(index)) return;
+    unawaited(AppFeedback.tap());
     setState(() => _open.add(index));
     if (_open.length == 2) {
       final first = _cards[_open[0]];
       final second = _cards[_open[1]];
       if (first.pair == second.pair) {
+        unawaited(AppFeedback.match());
         setState(() {
           _matched.addAll(_open);
           _open.clear();
           if (_matched.length == _cards.length) _completed = true;
         });
-        if (_completed) await widget.onComplete(widget.pairs.length, _mistakes);
+        if (_completed) {
+          unawaited(AppFeedback.success());
+          await widget.onComplete(widget.pairs.length, _mistakes);
+        }
       } else {
         _mistakes++;
+        unawaited(AppFeedback.error());
         setState(() => _waiting = true);
-        await Future<void>.delayed(const Duration(milliseconds: 700));
+        await Future<void>.delayed(const Duration(milliseconds: 780));
         if (!mounted) return;
         setState(() { _open.clear(); _waiting = false; });
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _previewTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -1702,26 +1746,44 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
           Text('الأزواج: ${_matched.length ~/ 2} / ${widget.pairs.length}', style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
           Text('الأخطاء: $_mistakes', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
+        if (_previewing)
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(color: const Color(0xFFECE6FF), borderRadius: BorderRadius.circular(14)),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.visibility_rounded, color: AbqariColors.purple, size: 18),
+              const SizedBox(width: 8),
+              Text('احفظ أماكن الأزواج  •  $_previewRemaining', style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
+            ]),
+          ),
         GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
           itemCount: _cards.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 0.86),
           itemBuilder: (context, index) {
-            final revealed = _open.contains(index) || _matched.contains(index);
-            return Material(
-              color: revealed ? const Color(0xFFECE6FF) : AbqariColors.purple,
-              borderRadius: BorderRadius.circular(17),
-              child: InkWell(
-                onTap: () => _tap(index),
+            final revealed = _previewing || _open.contains(index) || _matched.contains(index);
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              decoration: BoxDecoration(
+                gradient: revealed ? const LinearGradient(colors: [Color(0xFFFFF7E5), Color(0xFFECE6FF)]) : const LinearGradient(colors: [Color(0xFF7250D1), Color(0xFF4C35A8)]),
                 borderRadius: BorderRadius.circular(17),
-                child: Center(child: Text(revealed ? _cards[index].value : '؟', style: TextStyle(fontSize: revealed ? 28 : 25, fontWeight: FontWeight.w900, color: revealed ? AbqariColors.navy : Colors.white))),
+                border: Border.all(color: revealed ? const Color(0xFFBCA9ED) : const Color(0xFF9E8AE3), width: 1.5),
+                boxShadow: const [BoxShadow(color: Color(0x140D1733), blurRadius: 6, offset: Offset(0, 3))],
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: _previewing ? null : () => _tap(index),
+                  borderRadius: BorderRadius.circular(17),
+                  child: Center(child: Text(revealed ? _cards[index].value : '؟', style: TextStyle(fontSize: revealed ? 28 : 25, fontWeight: FontWeight.w900, color: revealed ? AbqariColors.navy : Colors.white))),
+                ),
               ),
             );
           },
         ),
-        const SizedBox(height: 10),
-        const Text('اقلب بطاقتين في كل مرة، واجمع كل الأزواج المتشابهة.', style: TextStyle(color: AbqariColors.muted, fontSize: 12)),
       ]);
 }

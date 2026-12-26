@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_config.dart';
+import '../core/app_settings.dart';
 import '../core/engagement_api.dart';
 import '../core/local_progress_store.dart';
 import '../core/models.dart';
@@ -40,7 +42,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     setState(() { _loading = true; _error = null; });
     try {
       if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured) {
-        throw Exception('اربط حساب اللاعب واضبط API_BASE_URL لعرض المنافسة السحابية.');
+        throw StateError('المنافسة عبر الإنترنت غير متاحة الآن.');
       }
       _token = Supabase.instance.client.auth.currentSession?.accessToken;
       _playerId = await _store.activePlayerId();
@@ -73,11 +75,18 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       data['tournaments'] = tournaments['tournaments'] ?? [];
       if (mounted) setState(() { _snapshot = data; _loading = false; });
     } catch (error) {
-      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+      if (mounted) setState(() {
+        final message = error.toString();
+        _error = message.contains('API_BASE_URL') || message.contains('المنافسة عبر الإنترنت')
+            ? 'المنافسة عبر الإنترنت غير متاحة الآن.'
+            : 'تعذر تحميل المنافسة. تحقق من الاتصال وحاول مجدداً.';
+        _loading = false;
+      });
     }
   }
 
   Future<void> _claimTask(Map<String, dynamic> task) async {
+    unawaited(AppFeedback.tap());
     final progressId = task['progressId']?.toString();
     if (progressId == null || _playerId == null || _token == null) return;
     try {
@@ -95,6 +104,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<void> _buy(Map<String, dynamic> product) async {
+    unawaited(AppFeedback.tap());
     final id = product['id']?.toString();
     if (id == null || _playerId == null || _token == null) return;
     final grants = Map<String, dynamic>.from(product['grants'] as Map? ?? {});
@@ -105,8 +115,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         title: Text(product['title_ar']?.toString() ?? 'شراء عنصر'),
         content: Text('سيتم خصم $cost عملة من رصيدك. هل تريد المتابعة؟'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('شراء')),
+          TextButton(onPressed: () { Navigator.pop(context, false); }, child: const Text('إلغاء')),
+          FilledButton(onPressed: () { unawaited(AppFeedback.tap()); Navigator.pop(context, true); }, child: const Text('شراء')),
         ],
       ),
     );
@@ -126,6 +136,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<void> _equip(Map<String, dynamic> product) async {
+    unawaited(AppFeedback.tap());
     final id = product['id']?.toString();
     if (id == null || _playerId == null || _token == null) return;
     try {
@@ -338,6 +349,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<void> _createFriendChallenge() async {
+    unawaited(AppFeedback.tap());
     if (_playerId == null || _token == null || _catalogLevels.isEmpty) return;
     String selectedLevel = _catalogLevels.first.id;
     final levelId = await showDialog<String>(
@@ -358,8 +370,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             },
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(context, selectedLevel), child: const Text('إنشاء رمز')),
+            TextButton(onPressed: () { Navigator.pop(context); }, child: const Text('إلغاء')),
+            FilledButton(onPressed: () { unawaited(AppFeedback.tap()); Navigator.pop(context, selectedLevel); }, child: const Text('إنشاء رمز')),
           ],
         ),
       ),
@@ -393,13 +405,14 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       final socialDisabled = error.toString().contains('social_features_disabled_by_parent');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(socialDisabled
-          ? 'تحديات الأصدقاء معطلة في إعدادات ولي الأمر لهذا الملف.'
+          ? 'تحديات الأصدقاء غير متاحة لهذا الحساب حالياً.'
           : 'تعذر إنشاء التحدي. تحقق من اتصالك ثم حاول مجدداً.'),
       ));
     }
   }
 
   Future<void> _joinFriendChallenge() async {
+    unawaited(AppFeedback.tap());
     if (_playerId == null || _token == null) return;
     final controller = TextEditingController();
     final code = await showDialog<String>(
@@ -413,7 +426,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           decoration: const InputDecoration(labelText: 'رمز التحدي', hintText: 'مثال: 9F21A7BC'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+          TextButton(onPressed: () { Navigator.pop(context); }, child: const Text('إلغاء')),
           FilledButton(onPressed: () => Navigator.pop(context, controller.text.trim().toUpperCase()), child: const Text('انضمام')),
         ],
       ),
@@ -431,7 +444,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       final socialDisabled = error.toString().contains('social_features_disabled_by_parent');
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(socialDisabled
-          ? 'تحديات الأصدقاء معطلة في إعدادات ولي الأمر لهذا الملف.'
+          ? 'تحديات الأصدقاء غير متاحة لهذا الحساب حالياً.'
           : 'الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'),
       ));
     }
@@ -531,6 +544,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<void> _joinTournament(String tournamentId) async {
+    unawaited(AppFeedback.tap());
     if (_playerId == null || _token == null) return;
     try {
       await _api.joinTournament(
@@ -548,7 +562,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       if (!mounted) return;
       final message = error.toString();
       final text = message.contains('social_features_disabled_by_parent')
-          ? 'البطولات الاجتماعية معطلة في إعدادات ولي الأمر.'
+          ? 'البطولات الاجتماعية غير متاحة لهذا الحساب حالياً.'
           : message.contains('tournament_full')
               ? 'اكتمل عدد المشاركين في هذه البطولة.'
               : 'تعذر الانضمام. قد يكون التسجيل مغلقاً أو انتهى موعده.';

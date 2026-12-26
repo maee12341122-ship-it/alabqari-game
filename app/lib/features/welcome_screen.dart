@@ -1,0 +1,157 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/app_config.dart';
+import '../core/app_settings.dart';
+import '../core/theme.dart';
+import 'main_shell.dart';
+
+class WelcomeScreen extends StatelessWidget {
+  const WelcomeScreen({super.key});
+
+  void _openGame(BuildContext context) {
+    unawaited(AppFeedback.tap());
+    var tab = 0;
+    if (AppConfig.supabaseConfigured) {
+      try {
+        tab = Supabase.instance.client.auth.currentSession == null ? 3 : 0;
+      } catch (_) {
+        tab = 0; // Continue offline if Supabase has not initialized.
+      }
+    }
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<void>(
+        pageBuilder: (_, __, ___) => MainShell(initialIndex: tab),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(
+          opacity: animation,
+          child: child,
+        ),
+        transitionDuration: const Duration(milliseconds: 280),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final letters = 'العبقري'.split('');
+    final tileColors = <Color>[
+      const Color(0xFFFFC94F), const Color(0xFFFFD66B),
+      const Color(0xFFFFB84D), const Color(0xFFFFD66B),
+      const Color(0xFFFFC94F), const Color(0xFFFFB84D),
+      const Color(0xFFFFD66B),
+    ];
+    return Scaffold(
+      body: Container(
+        width: double.infinity,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF071B3B), Color(0xFF0E5970), Color(0xFF102B59)],
+          ),
+        ),
+        child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned(top: -70, left: -55, child: _GlowCircle(size: 240, color: Color(0xFF17B7B0))),
+              Positioned(bottom: 100, right: -90, child: _GlowCircle(size: 260, color: Color(0xFF714BD4))),
+              Positioned(top: 78, right: 25, child: _Sparkle(color: Color(0xFFFFD36A), size: 22)),
+              Positioned(top: 250, left: 36, child: _Sparkle(color: Color(0xFF76E7DF), size: 16)),
+              Positioned(bottom: 180, right: 52, child: _Sparkle(color: Color(0xFFFFD36A), size: 18)),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 22),
+                child: Column(
+                  children: [
+                    const Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Text('AL ABQARI', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, letterSpacing: 2.4, fontSize: 12)),
+                    ),
+                    const Spacer(flex: 2),
+                    const Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFD36A), size: 34),
+                    const SizedBox(height: 18),
+                    Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 5,
+                        children: List<Widget>.generate(letters.length, (index) {
+                          return Transform.rotate(
+                            angle: (index.isEven ? -1 : 1) * (index % 3 + 1) * .018,
+                            child: Container(
+                              width: 43,
+                              height: 62,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: tileColors[index],
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFFFE9A6), width: 1.5),
+                                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 7))],
+                              ),
+                              child: Text(letters[index], style: const TextStyle(color: Color(0xFF4B2A12), fontSize: 34, fontWeight: FontWeight.w900)),
+                            ),
+                          );
+                        }),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const Text('العبقري', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: .3)),
+                    const SizedBox(height: 8),
+                    const Text('ألغاز • ذاكرة • تحديات', style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 15, fontWeight: FontWeight.w700)),
+                    const Spacer(flex: 3),
+                    Container(
+                      width: 116,
+                      height: 116,
+                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), shape: BoxShape.circle, border: Border.all(color: Colors.white24, width: 2)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(15),
+                        child: Image.asset('assets/images/mascots/owl.png', fit: BoxFit.contain),
+                      ),
+                    ),
+                    const Spacer(flex: 2),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 66,
+                      child: FilledButton(
+                        onPressed: () => _openGame(context),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF20B979),
+                          foregroundColor: Colors.white,
+                          elevation: 8,
+                          shadowColor: const Color(0xAA031B34),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: Color(0xFFB7F1D6), width: 2)),
+                        ),
+                        child: const Text('ابدأ اللعب', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _GlowCircle extends StatelessWidget {
+  const _GlowCircle({required this.size, required this.color});
+  final double size;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size, height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, color: color.withValues(alpha: .13), boxShadow: [BoxShadow(color: color.withValues(alpha: .20), blurRadius: 55, spreadRadius: 18)]),
+  );
+}
+
+class _Sparkle extends StatelessWidget {
+  const _Sparkle({required this.color, required this.size});
+  final Color color;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Icon(Icons.auto_awesome_rounded, color: color, size: size);
+}

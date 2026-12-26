@@ -14,7 +14,16 @@ class SettingsScreen extends StatelessWidget {
     return AnimatedBuilder(
       animation: settings,
       builder: (context, _) => Scaffold(
-        appBar: AppBar(title: const Text('الإعدادات')),
+        appBar: AppBar(
+          title: const Text('الإعدادات'),
+          leading: IconButton(
+            tooltip: 'رجوع',
+            icon: const Icon(Icons.arrow_back_rounded),
+            onPressed: () {
+              Navigator.of(context).maybePop();
+            },
+          ),
+        ),
         body: ListView(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
           children: [
@@ -36,9 +45,9 @@ class SettingsScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('اجعل العبقري مناسباً لك', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                        Text('إعدادات اللعب', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
                         SizedBox(height: 5),
-                        Text('تُحفظ هذه الخيارات على جهازك ولا تؤثر في تقدمك أو حسابك.', style: TextStyle(color: Colors.white70, height: 1.5)),
+                        Text('الألوان والصوت والحركة', style: TextStyle(color: Colors.white70, height: 1.5)),
                       ],
                     ),
                   ),
@@ -64,6 +73,7 @@ class SettingsScreen extends StatelessWidget {
                         DropdownMenuItem(value: 'dark', child: Text('داكن')),
                       ],
                       onChanged: (value) {
+                        unawaited(AppFeedback.tap());
                         if (value != null) unawaited(settings.setThemePreference(value));
                       },
                     ),
@@ -91,7 +101,7 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   SwitchListTile(
                     value: settings.highContrast,
-                    onChanged: (value) => unawaited(settings.setHighContrast(value)),
+                    onChanged: (value) { unawaited(AppFeedback.tap()); unawaited(settings.setHighContrast(value)); },
                     secondary: const Icon(Icons.contrast_rounded, color: AbqariColors.purple),
                     title: const Text('تباين أوضح'),
                     subtitle: const Text('تقوية تباين الألوان وحدود العناصر.'),
@@ -99,7 +109,7 @@ class SettingsScreen extends StatelessWidget {
                   const Divider(height: 1),
                   SwitchListTile(
                     value: settings.reduceMotion,
-                    onChanged: (value) => unawaited(settings.setReduceMotion(value)),
+                    onChanged: (value) { unawaited(AppFeedback.tap()); unawaited(settings.setReduceMotion(value)); },
                     secondary: const Icon(Icons.motion_photos_off_rounded, color: AbqariColors.purple),
                     title: const Text('تقليل الحركة'),
                     subtitle: const Text('تقليل الاهتزازات والتأثيرات الحركية غير الضرورية.'),
@@ -114,45 +124,21 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   SwitchListTile(
                     value: settings.soundEnabled,
-                    onChanged: (value) => unawaited(settings.setSoundEnabled(value)),
+                    onChanged: (value) { unawaited(settings.setSoundEnabled(value)); if (value) unawaited(AppFeedback.tap()); },
                     secondary: const Icon(Icons.volume_up_rounded, color: AbqariColors.turquoise),
-                    title: const Text('أصوات الواجهة'),
-                    subtitle: const Text('تشغيل نقرات النظام عند التفاعل والنجاح.'),
+                    title: const Text('الأصوات'),
+                    subtitle: const Text('نغمات خفيفة أثناء اللعب.'),
                   ),
                   const Divider(height: 1),
                   SwitchListTile(
                     value: settings.hapticsEnabled,
-                    onChanged: (value) => unawaited(settings.setHapticsEnabled(value)),
+                    onChanged: (value) { unawaited(AppFeedback.tap()); unawaited(settings.setHapticsEnabled(value)); },
                     secondary: const Icon(Icons.vibration_rounded, color: AbqariColors.turquoise),
                     title: const Text('الاهتزاز اللمسي'),
                     subtitle: const Text('استجابة لمسية عند الاختيار وإكمال المرحلة.'),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 18),
-            const _SettingsSectionTitle(title: 'الخصوصية والحساب'),
-            const Card(
-              child: Column(
-                children: [
-                  ListTile(
-                    leading: Icon(Icons.lock_outline_rounded, color: AbqariColors.purple),
-                    title: Text('حماية الحساب'),
-                    subtitle: Text('تُدار ملفات الأطفال من حساب ولي الأمر.'),
-                  ),
-                  Divider(height: 1),
-                  ListTile(
-                    leading: Icon(Icons.cloud_off_rounded, color: AbqariColors.purple),
-                    title: Text('العمل دون إنترنت'),
-                    subtitle: Text('تظل المراحل والتقدم المحلي متاحين عند انقطاع الاتصال.'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text(
-              'خيارات الخصوصية المتقدمة وحذف الحساب وتصدير البيانات تُستكمل بعد ربط مساراتها الخادمية واختبارها على بيئة Staging.',
-              style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.6),
             ),
           ],
         ),
