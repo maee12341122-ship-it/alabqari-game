@@ -48,10 +48,14 @@ class GameWorld {
         title: json['title_ar'] as String,
         description: json['description_ar'] as String,
         modeKey: json['mode_key'] as String,
-        levels: (json['levels'] as List)
-            .map((item) => GameLevel.fromJson(
-                Map<String, dynamic>.from(item as Map)))
-            .toList(growable: false),
+        levels: ((json['levels'] as List)
+              .map((item) => GameLevel.fromJson(
+                  Map<String, dynamic>.from(item as Map)))
+              .toList()
+            ..sort((a, b) {
+              final byNumber = a.number.compareTo(b.number);
+              return byNumber != 0 ? byNumber : a.id.compareTo(b.id);
+            })),
       );
 }
 

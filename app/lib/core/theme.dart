@@ -8,8 +8,8 @@ class AbqariColors {
   static const turquoise = Color(0xFF008F91);
   static const background = Color(0xFFF7F8FC);
   static const text = Color(0xFF202B45);
-  static const muted = Color(0xFF4D5B73);
-  static const border = Color(0xFFD7DEEA);
+  static const muted = Color(0xFF34435E);
+  static const border = Color(0xFFBCC7D8);
   static const darkBackground = Color(0xFF0D1733);
   static const darkSurface = Color(0xFF172443);
 }
@@ -27,8 +27,17 @@ ThemeData buildAbqariTheme({bool highContrast = false}) {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: AbqariColors.background,
-    fontFamily: 'Arial',
     visualDensity: VisualDensity.standard,
+    textTheme: ThemeData.light().textTheme.apply(
+      bodyColor: AbqariColors.navy,
+      displayColor: AbqariColors.navy,
+    ),
+    listTileTheme: const ListTileThemeData(
+      textColor: AbqariColors.navy,
+      iconColor: AbqariColors.purple,
+      subtitleTextStyle: TextStyle(color: AbqariColors.muted, height: 1.4),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    ),
     appBarTheme: const AppBarThemeData(
       backgroundColor: AbqariColors.background,
       foregroundColor: AbqariColors.navy,
@@ -102,7 +111,19 @@ ThemeData buildAbqariDarkTheme({bool highContrast = false}) {
     useMaterial3: true,
     colorScheme: scheme,
     scaffoldBackgroundColor: AbqariColors.darkBackground,
-    fontFamily: 'Arial',
+    // The dark shell still uses deliberately light content cards. Keep the
+    // default card typography dark and readable; dark-surface headings set
+    // their white color explicitly in the screen widgets.
+    textTheme: ThemeData.light().textTheme.apply(
+      bodyColor: AbqariColors.navy,
+      displayColor: AbqariColors.navy,
+    ),
+    listTileTheme: const ListTileThemeData(
+      textColor: AbqariColors.navy,
+      iconColor: AbqariColors.purple,
+      subtitleTextStyle: TextStyle(color: AbqariColors.muted, height: 1.4),
+      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+    ),
     appBarTheme: const AppBarThemeData(backgroundColor: AbqariColors.darkBackground, foregroundColor: Colors.white, elevation: 0),
     cardTheme: CardThemeData(
       // Existing game cards intentionally stay light so fixed brand text
@@ -116,6 +137,8 @@ ThemeData buildAbqariDarkTheme({bool highContrast = false}) {
       filled: true,
       fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      labelStyle: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700),
+      hintStyle: const TextStyle(color: AbqariColors.muted),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF394A70))),
       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFF394A70))),
       focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: const BorderSide(color: Color(0xFFB69AF3), width: 1.8)),

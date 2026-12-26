@@ -32,13 +32,36 @@ class EngagementApi {
     };
     final response = method == 'GET'
         ? await _client.get(uri, headers: headers).timeout(const Duration(seconds: 12))
-        : await _client.post(uri, headers: headers, body: jsonEncode(body),)
+        : await _client
+            .post(uri, headers: headers, body: jsonEncode(body))
             .timeout(const Duration(seconds: 12));
-    final payload = response.body.isEmpty
-        ? <String, dynamic>{}
-        : Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+
+    Map<String, dynamic> payload = <String, dynamic>{};
+    if (response.body.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map) payload = Map<String, dynamic>.from(decoded);
+      } on FormatException {
+        throw const FormatException('استجابة الخادم غير صالحة.');
+      }
+    }
+
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(payload['error'] ?? 'تعذر الاتصال بالخادم.');
+      final code = payload['error']?.toString();
+      switch (response.statusCode) {
+        case 401:
+          throw StateError('انتهت جلسة الدخول. سجّل الدخول مرة أخرى.');
+        case 403:
+          throw StateError('الحساب الحالي لا يملك صلاحية تنفيذ هذه العملية.');
+        case 404:
+          throw StateError('المحتوى المطلوب غير متاح حالياً.');
+        case 429:
+          throw StateError('طلبات كثيرة خلال وقت قصير. حاول بعد قليل.');
+        case >= 500:
+          throw StateError('الخادم غير متاح مؤقتاً. حاول مرة أخرى.');
+        default:
+          throw StateError(code ?? 'تعذر إكمال الطلب.');
+      }
     }
     return payload;
   }
