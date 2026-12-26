@@ -39,7 +39,7 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0032_account_deletion_purchase_retention.sql` بالترتيب على مشروع جديد. إذا كانت قاعدة البيانات وصلت إلى `0022_vocabulary_world_levels.sql`، نفّذ `0023` ثم `0024` ثم `0025` ثم `0026` ثم `0027` ثم `0028` ثم `0029` ثم `0030` ثم `0031` ثم `0032` بالترتيب. إذا كانت وصلت إلى `0028_replace_shapes_world_with_maze.sql`، نفّذ `0029_level_attempt_cooldowns.sql` ثم `0030_add_master_difficulty.sql` ثم `0031_assign_master_difficulty.sql` ثم `0032_account_deletion_purchase_retention.sql`. إذا كانت وصلت إلى `0029`، نفّذ `0030` ثم `0031` ثم `0032`؛ وإذا كانت عند `0030`، نفّذ `0031` ثم `0032`؛ وإذا كانت عند `0031`، نفّذ `0032` فقط. لا تعِد تطبيق migration سبق نجاحه. يجب اعتماد `0030` قبل `0031` لأن الأولى تضيف قيمة enum والثانية تستعملها.
+2. نفّذ ملفات `supabase/migrations/0001_...sql` حتى `0033_idempotent_attempt_failure_events.sql` بالترتيب على مشروع جديد. إذا كانت قاعدة البيانات وصلت إلى `0022_vocabulary_world_levels.sql`، نفّذ `0023` إلى `0033` بالترتيب. إذا كانت وصلت إلى `0028_replace_shapes_world_with_maze.sql`، نفّذ `0029_level_attempt_cooldowns.sql` ثم `0030_add_master_difficulty.sql` ثم `0031_assign_master_difficulty.sql` ثم `0032_account_deletion_purchase_retention.sql` ثم `0033_idempotent_attempt_failure_events.sql`. إذا كانت وصلت إلى `0029`، نفّذ `0030` ثم `0031` ثم `0032` ثم `0033`؛ وإذا كانت عند `0030`، نفّذ `0031` ثم `0032` ثم `0033`؛ وإذا كانت عند `0031`، نفّذ `0032` ثم `0033`؛ وإذا كانت عند `0032`، نفّذ `0033` فقط. لا تعِد تطبيق migration سبق نجاحه. يجب اعتماد `0030` قبل `0031` لأن الأولى تضيف قيمة enum والثانية تستعملها.
 3. تحقق من وجود 10 عوالم و1,000 مرحلة و15 إنجازاً، مع بيانات المحتوى والتلميحات، ثم اختبر RLS بجلسات مختلفة.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. في Authentication → Sign In / Providers → Email، أبقِ تأكيد البريد مفعّلاً.
@@ -153,3 +153,8 @@ node scripts/validate_release.mjs
 ## تحويل عالم الأشكال إلى عالم المتاهات
 
 بعد إكمال الترحيلات حتى `0027_single_account_email_otp.sql`، نفّذ `supabase/migrations/0028_replace_shapes_world_with_maze.sql` مرة واحدة. يحوّل العالم والنمط والمراحل المئة الموجودة في مواضعها، مع الحفاظ على UUIDs وسجلات إكمال اللاعبين والنجوم وcontent_version. لا تنفّذ migration 0028 قبل نسخ احتياطي، وجرّبها على Staging أولاً.
+
+
+### Offline failed-answer reconciliation (Migration 0033)
+
+Apply `supabase/migrations/0033_idempotent_attempt_failure_events.sql` after `0032`. The API endpoint `POST /api/v1/attempts/failure` requires a verified user token, an owned active player profile, an existing repository level ID, and a unique `requestId`. The client should reuse the same request ID for retries. The migration restricts the event table and RPC to `service_role`; never grant direct client writes to the cooldown tables. Test repeated requests with the same ID and delayed offline replay on a staging database before public release.

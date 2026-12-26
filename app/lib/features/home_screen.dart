@@ -10,6 +10,7 @@ import '../core/admin_access.dart';
 import '../core/api_client.dart';
 import '../core/app_settings.dart';
 import '../core/app_config.dart';
+import '../core/attempt_cooldown_service.dart';
 import '../core/hint_heart_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/models.dart';
@@ -227,6 +228,35 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> _syncPendingAttemptFailures({
+    required String accessToken,
+    required String playerId,
+  }) async {
+    final guard = AttemptCooldownService.instance;
+    final pending = await guard.pendingEventsFor(playerId);
+    for (final event in pending) {
+      final requestId = event['request_id']?.toString();
+      final levelId = event['level_id']?.toString();
+      final occurredAt = event['created_at']?.toString();
+      if (requestId == null || levelId == null || occurredAt == null) continue;
+      try {
+        await _api.registerFailedAttempt(
+          accessToken: accessToken,
+          requestId: requestId,
+          playerId: playerId,
+          levelId: levelId,
+          occurredAt: occurredAt,
+        );
+        await guard.markEventSynced(requestId);
+      } catch (_) {
+        await guard.markEventRetry(requestId);
+        // Preserve chronological order. Replaying later events first could
+        // change the two-mistake window after an intermittent network failure.
+        break;
+      }
+    }
+  }
+
   Future<void> _trySyncPending() async {
     if (_syncInFlight || !mounted || !AppConfig.supabaseConfigured || !AppConfig.apiConfigured) return;
     _syncInFlight = true;
@@ -234,7 +264,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       final client = Supabase.instance.client;
       final token = client.auth.currentSession?.accessToken;
       final playerId = await _store.activePlayerId();
-      if (token == null || playerId == null || !(await _store.hasPendingSync())) return;
+      if (token == null || playerId == null) return;
+      await _syncPendingAttemptFailures(accessToken: token, playerId: playerId);
+      if (!(await _store.hasPendingSync())) return;
       final syncedRevision = await _store.pendingSyncRevision();
       final rows = await _store.exportSyncProgress();
       if (rows.isEmpty) {

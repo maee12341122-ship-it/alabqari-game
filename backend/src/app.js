@@ -14,6 +14,13 @@ const startSchema = z.object({
   tournamentRoundId: z.string().uuid().optional(),
 }).refine((value) => [value.friendChallengeId, value.dailyChallengeId, value.tournamentRoundId].filter(Boolean).length <= 1);
 
+const failedAttemptSchema = z.object({
+  requestId: z.string().uuid(),
+  playerId: z.string().uuid(),
+  levelId: z.string().uuid(),
+  occurredAt: z.string().datetime({ offset: true }).optional(),
+}).strict();
+
 const submitSchema = z.object({
   attemptId: z.string().uuid(),
   answer: z.string().max(100).optional(),
@@ -181,6 +188,20 @@ export function createApp({ supabase, allowedOrigins = [] }) {
       if (levelError) throw levelError;
       if (!level) return res.status(404).json({ error: 'published_level_not_found' });
 
+      const { data: cooldown, error: cooldownError } = await supabase.rpc(
+        'get_level_attempt_cooldown',
+        { p_player_id: playerId, p_level_id: levelId },
+      );
+      if (cooldownError) throw cooldownError;
+      const cooldownSeconds = Math.max(0, Number(cooldown?.cooldown_seconds ?? 0));
+      if (cooldownSeconds > 0) {
+        return res.status(429).json({
+          error: 'level_cooldown_active',
+          cooldown_seconds: cooldownSeconds,
+          cooldown_until: cooldown?.cooldown_until ?? null,
+        });
+      }
+
       if (friendChallengeId) {
         const { data: challenge, error: challengeError } = await supabase
           .from('friend_challenges')
@@ -273,6 +294,40 @@ export function createApp({ supabase, allowedOrigins = [] }) {
     }
   });
 
+  // Failed answers are owned by the signed-in player and recorded through an
+  // idempotent service-role RPC. The client never writes cooldown rows directly.
+  app.post('/api/v1/attempts/failure', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = failedAttemptSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
+      }
+      const { requestId, playerId, levelId, occurredAt } = parsed.data;
+      if (!(await ownedPlayer(req.user.id, playerId))) {
+        return res.status(403).json({ error: 'player_not_owned' });
+      }
+      const { data: level, error: levelError } = await supabase
+        .from('game_levels')
+        .select('id')
+        .eq('id', levelId)
+        .maybeSingle();
+      if (levelError) throw levelError;
+      if (!level) return res.status(404).json({ error: 'level_not_found' });
+
+      const { data, error } = await supabase.rpc('record_level_attempt_failure_idempotent', {
+        p_request_id: requestId,
+        p_player_id: playerId,
+        p_level_id: levelId,
+        p_occurred_at: occurredAt ?? new Date().toISOString(),
+      });
+      if (error) throw error;
+      const result = data && typeof data === 'object' ? data : {};
+      res.json({ ok: true, ...result });
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.post('/api/v1/attempts/submit', actionLimiter, requireUser, async (req, res, next) => {
     try {
       const parsed = submitSchema.safeParse(req.body);
@@ -294,6 +349,19 @@ export function createApp({ supabase, allowedOrigins = [] }) {
         return res.status(422).json({ error: 'attempt_session_expired_or_too_fast' });
       }
       if (!(await ownedPlayer(req.user.id, session.player_id))) return res.status(403).json({ error: 'player_not_owned' });
+      const { data: activeCooldown, error: activeCooldownError } = await supabase.rpc(
+        'get_level_attempt_cooldown',
+        { p_player_id: session.player_id, p_level_id: session.level_id },
+      );
+      if (activeCooldownError) throw activeCooldownError;
+      const activeCooldownSeconds = Math.max(0, Number(activeCooldown?.cooldown_seconds ?? 0));
+      if (activeCooldownSeconds > 0) {
+        return res.status(429).json({
+          error: 'level_cooldown_active',
+          cooldown_seconds: activeCooldownSeconds,
+          cooldown_until: activeCooldown?.cooldown_until ?? null,
+        });
+      }
 
       const { data: level, error: levelError } = await supabase
         .from('game_levels')
@@ -339,6 +407,15 @@ export function createApp({ supabase, allowedOrigins = [] }) {
         .eq('id', attemptId)
         .is('completed_at', null);
       if (updateError) throw updateError;
+      const { error: cooldownResetError } = await supabase.rpc('reset_level_attempt_failures', {
+        p_player_id: session.player_id,
+        p_level_id: session.level_id,
+      });
+      if (cooldownResetError) {
+        // The score and wallet transaction has already committed. Keep the
+        // successful result visible while recording the reset failure safely.
+        console.error('Could not reset completed-level cooldown:', cooldownResetError.message);
+      }
       res.json({ ok: true, evaluation, result });
     } catch (error) {
       next(error);

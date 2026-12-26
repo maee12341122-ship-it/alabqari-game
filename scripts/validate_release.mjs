@@ -185,6 +185,7 @@ const cooldownSql = fs.readFileSync(path.join(root, 'supabase/migrations/0029_le
 const masterTypeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0030_add_master_difficulty.sql'), 'utf8');
 const masterDataSql = fs.readFileSync(path.join(root, 'supabase/migrations/0031_assign_master_difficulty.sql'), 'utf8');
 const accountDeletionSql = fs.readFileSync(path.join(root, 'supabase/migrations/0032_account_deletion_purchase_retention.sql'), 'utf8');
+const idempotentFailuresSql = fs.readFileSync(path.join(root, 'supabase/migrations/0033_idempotent_attempt_failure_events.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -418,10 +419,10 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 32, `expected 32 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 33, `expected 33 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
-assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_'), 'cooldown, fifth-difficulty, and account-deletion migrations must be the final ordered migrations');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0032');
+assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_'), 'cooldown, fifth-difficulty, account-deletion, and idempotent failure-event migrations must be the final ordered migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0033');
 assert(mazeSql.includes("slug='maze'") && mazeSql.includes("mode_key='maze'"), 'maze migration must rename the existing world and mode in place');
 assert(mazeSql.includes('recommended_min_age=case') && mazeSql.includes("'expert'::public.level_difficulty"), 'maze migration must update the server-side difficulty and recommended age bands');
 assert(mazeSql.includes('v_levels <> 100 or v_contents <> 100') && mazeSql.includes('v_maze_content <> 100 or v_hints <> 100'), 'maze migration must guard the source catalog and verify all 100 converted rows');
@@ -438,6 +439,9 @@ for (const [, levelId, rawJson, checksum] of mazeSqlRows) {
 }
 assert(migrations[0].startsWith('0001_') && migrations[26].startsWith('0027_'), 'migration series must include the verified 0001–0027 base sequence');
 assert(cooldownSql.includes('get_level_attempt_cooldown') && cooldownSql.includes('record_level_attempt_failure') && cooldownSql.includes("interval '30 seconds'"), 'attempt cooldown migration must use a protected 30-second server lock');
+assert(idempotentFailuresSql.includes('level_attempt_failure_events') && idempotentFailuresSql.includes('request_id uuid primary key'), 'offline failed-answer outbox must have unique server idempotency keys');
+assert(idempotentFailuresSql.includes('record_level_attempt_failure_idempotent') && idempotentFailuresSql.includes('service_role'), 'failed-answer events must be applied through a protected idempotent RPC');
+assert(idempotentFailuresSql.includes('s.completed_at >= v_occurred_at'), 'late offline failure events must not re-lock a level after a successful completion');
 assert(masterTypeSql.includes("add value if not exists 'master'"), 'difficulty migration must safely add the fifth tier');
 assert(masterDataSql.includes('level_number between 81 and 100') && masterDataSql.includes("'master'::public.level_difficulty"), 'master tier migration must update the final 20 stages in every world');
 for (const world of catalog.worlds) {
@@ -560,7 +564,8 @@ const oceanTheme = fs.readFileSync(path.join(root, 'app/lib/core/theme.dart'), '
 const appSettings = fs.readFileSync(path.join(root, 'app/lib/core/app_settings.dart'), 'utf8');
 const accountScreen = fs.readFileSync(path.join(root, 'app/lib/features/account_screen.dart'), 'utf8');
 const adminMain = fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8');
-assert(oceanTheme.includes('static const purple = turquoise') && oceanTheme.includes('static const green = success'), 'Ocean palette must retain compatibility aliases used by existing widgets');
+assert(oceanTheme.includes('static const purple = Color(0xFF7050B5)') && oceanTheme.includes('static const green = success'), 'Ocean palette must retain rare-item purple and compatibility aliases used by existing widgets');
+for (const token of ['0xFF0D2938', '0xFF153B4B', '0xFF16495B', '0xFF39C5BE', '0xFF80E5DA', '0xFFF3F9F8', '0xFF123443', '0xFFF5FBFC', '0xFF7050B5', '0xFFF5C65B', '0xFFFF936B']) assert(oceanTheme.includes(token), `Ocean palette is missing approved token ${token}`);
 assert(appSettings.includes("String _theme = 'system'") && appSettings.includes("?? 'system'"), 'new installs and invalid theme preferences must default to system theme');
 for (const metric of ['_store.allProgress()', "_store.wallet()", '_store.streakDays()', '_store.hasPendingSync()']) {
   assert(accountScreen.includes(metric), `account dashboard must derive ${metric} from the local progress store`);
@@ -570,6 +575,12 @@ assert(adminMain.includes('ADMIN_TABS_BY_ROLE') && adminMain.includes('allowedTa
 assert(adminMain.includes("analyst: ['overview', 'players', 'audit']"), 'analyst role must remain read-only and limited to overview, players, and audit tabs');
 const backendApp = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
 assert(backendApp.includes("app.delete('/api/v1/account'") && backendApp.includes('email_verification_required'), 'backend must implement verified-email self-service account deletion');
+assert(backendApp.includes("app.post('/api/v1/attempts/failure'") && backendApp.includes('record_level_attempt_failure_idempotent'), 'backend must authorize and idempotently record failed answers');
+assert(backendApp.includes("'get_level_attempt_cooldown'") && backendApp.includes('level_cooldown_active'), 'backend must enforce active level cooldowns at attempt start and submit');
+const attemptGuard = fs.readFileSync(path.join(root, 'app/lib/core/attempt_cooldown_service.dart'), 'utf8');
+assert(attemptGuard.includes('registerMistakeWithReceipt') && attemptGuard.includes('pendingEventsFor') && attemptGuard.includes('markEventSynced'), 'Flutter must persist and reconcile offline failed-answer events');
+assert(appSource.includes('onMistake: _registerWrongAnswer') && appSource.includes('استراحة قصيرة'), 'all puzzle panels must use the shared two-mistake cooldown overlay');
+assert(appSource.includes('_submitRemoteResultWhenReady') && appSource.includes('pushReplacement'), 'level completion must show local results before background verification and support next-level navigation');
 assert(backendApp.includes('transfer_owner_role_before_deleting_account') && backendApp.includes("action: 'account.self_delete_requested'"), 'account deletion must protect the last active owner and write an audit event');
 assert(backendApp.includes("Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS'"), 'CORS must support the account deletion method');
 assert(backendApp.includes('recent_authentication_required') && backendApp.includes('10 * 60'), 'account deletion must require a fresh authentication event');
@@ -577,4 +588,4 @@ assert(accountDeletionSql.includes('alter column parent_user_id drop not null') 
 assert(accountDeletionSql.includes('before delete on auth.users') && accountDeletionSql.includes("provider_payload = '{}'::jsonb"), 'account deletion must anonymize retained purchase records and remove raw provider payloads');
 assert(accountDeletionSql.includes('pg_advisory_xact_lock') && accountDeletionSql.includes('v_active_owner_count <= 1'), 'database must serialize concurrent owner deletions and protect the final active owner');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 32 migrations, 100 validated maze stages, all ten game engines, multi-round tournaments, audited admin player controls, account-owned five-heart hints, email OTP account flow, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 33 migrations, 100 validated maze stages, all ten game engines, multi-round tournaments, audited admin player controls, account-owned five-heart hints, email OTP account flow, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');

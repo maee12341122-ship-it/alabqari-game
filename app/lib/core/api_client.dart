@@ -76,13 +76,15 @@ class ApiClient {
 
   Future<Map<String, dynamic>> registerFailedAttempt({
     required String accessToken,
-    required String attemptId,
+    required String requestId,
     required String playerId,
     required String levelId,
+    required String occurredAt,
   }) => _post('/api/v1/attempts/failure', {
-        'attemptId': attemptId,
+        'requestId': requestId,
         'playerId': playerId,
         'levelId': levelId,
+        'occurredAt': occurredAt,
       }, accessToken);
 
   Future<Map<String, dynamic>> submitAttempt({

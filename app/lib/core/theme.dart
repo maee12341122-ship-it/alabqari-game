@@ -2,32 +2,31 @@ import 'package:material_ui/material_ui.dart';
 
 /// Ocean Adventure design tokens shared by Android and Web.
 class AbqariColors {
-  static const navy = Color(0xFF14324A);
-  static const turquoise = Color(0xFF087F8C);
-  // Compatibility aliases used by existing game widgets. Both now map to
-  // the approved Ocean Adventure palette rather than the retired purple/green.
-  static const purple = turquoise;
-  static const coral = Color(0xFFF47F62);
-  static const gold = Color(0xFFF6C85F);
-  static const sky = Color(0xFFDCEFF2);
-  static const background = Color(0xFFF7FAFC);
+  // Ocean Adventure palette shared by every Flutter screen.
+  static const navy = Color(0xFF16495B);
+  static const turquoise = Color(0xFF39C5BE);
+  static const purple = Color(0xFF7050B5);
+  static const coral = Color(0xFFFF936B);
+  static const gold = Color(0xFFF5C65B);
+  static const sky = Color(0xFF80E5DA);
+  static const background = Color(0xFFF3F9F8);
   static const surface = Color(0xFFFFFFFF);
-  static const text = Color(0xFF183447);
-  static const muted = Color(0xFF526875);
-  static const border = Color(0xFFD6E3E8);
-  static const success = Color(0xFF21845B);
+  static const text = Color(0xFF123443);
+  static const muted = Color(0xFF4F6974);
+  static const border = Color(0xFFD5E4E3);
+  static const success = Color(0xFF237F68);
   static const green = success;
   static const danger = Color(0xFFB94343);
 
-  static const darkBackground = Color(0xFF102A3A);
-  static const darkSurface = Color(0xFF193B4D);
-  static const darkCard = Color(0xFF20485A);
-  static const darkText = Color(0xFFF3F8FA);
-  static const darkMuted = Color(0xFFBED0D8);
-  static const darkBorder = Color(0xFF365D6D);
-  static const darkTurquoise = Color(0xFF53C5C5);
-  static const darkCoral = Color(0xFFFF9B82);
-  static const darkGold = Color(0xFFFFD978);
+  static const darkBackground = Color(0xFF0D2938);
+  static const darkSurface = Color(0xFF153B4B);
+  static const darkCard = Color(0xFF16495B);
+  static const darkText = Color(0xFFF5FBFC);
+  static const darkMuted = Color(0xFFC4D9DD);
+  static const darkBorder = Color(0xFF315A67);
+  static const darkTurquoise = Color(0xFF80E5DA);
+  static const darkCoral = Color(0xFFFF936B);
+  static const darkGold = Color(0xFFF5C65B);
 }
 
 ThemeData buildAbqariTheme({bool highContrast = false}) {
@@ -35,7 +34,7 @@ ThemeData buildAbqariTheme({bool highContrast = false}) {
     seedColor: AbqariColors.turquoise,
     brightness: Brightness.light,
     primary: AbqariColors.turquoise,
-    onPrimary: Colors.white,
+    onPrimary: AbqariColors.navy,
     secondary: AbqariColors.coral,
     onSecondary: AbqariColors.navy,
     tertiary: AbqariColors.gold,
@@ -115,7 +114,7 @@ ThemeData buildAbqariTheme({bool highContrast = false}) {
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 52),
         backgroundColor: AbqariColors.turquoise,
-        foregroundColor: Colors.white,
+        foregroundColor: AbqariColors.navy,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(17),
         ),
@@ -135,7 +134,7 @@ ThemeData buildAbqariTheme({bool highContrast = false}) {
     ),
     navigationBarTheme: NavigationBarThemeData(
       height: 70,
-      backgroundColor: Colors.white,
+      backgroundColor: AbqariColors.surface,
       indicatorColor: AbqariColors.sky,
       labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
         fontSize: 11,
