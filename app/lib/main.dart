@@ -8,7 +8,7 @@ import 'core/app_config.dart';
 import 'core/auth_recovery.dart';
 import 'core/app_settings.dart';
 import 'core/theme.dart';
-import 'features/main_shell.dart';
+import 'features/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -55,6 +55,7 @@ class AbqariApp extends StatelessWidget {
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
+        navigatorObservers: [AppFeedbackNavigatorObserver()],
         theme: buildAbqariTheme(highContrast: settings.highContrast),
         darkTheme: buildAbqariDarkTheme(highContrast: settings.highContrast),
         themeMode: settings.themeMode,
@@ -65,7 +66,7 @@ class AbqariApp extends StatelessWidget {
             child: child ?? const SizedBox.shrink(),
           );
         },
-        home: const MainShell(),
+        home: const WelcomeScreen(),
       ),
     );
   }

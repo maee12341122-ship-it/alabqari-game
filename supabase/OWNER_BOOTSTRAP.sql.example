@@ -1,13 +1,13 @@
--- Run once in the Supabase SQL Editor using the exact email of the owner account.
--- Replace the value below. Keep this script private and delete the placeholder.
+-- AL ABQARI | bootstrap the project owner after this email exists in Supabase Auth.
+-- Run once in Supabase SQL Editor as the project owner. This grants owner permissions.
+-- The query matches auth.users.id; it never trusts a client-supplied user id.
 insert into public.admin_members (user_id, role, is_active)
 select id, 'owner'::public.admin_role, true
 from auth.users
-where lower(email) = lower('OWNER_EMAIL@example.com')
+where lower(email) = lower('maeenheshamabdo@gmail.com')
 on conflict (user_id) do update set role = 'owner', is_active = true;
 
--- Confirm exactly one expected owner row exists:
 select a.user_id, u.email, a.role, a.is_active
 from public.admin_members a
 join auth.users u on u.id = a.user_id
-where lower(u.email) = lower('OWNER_EMAIL@example.com');
+where lower(u.email) = lower('maeenheshamabdo@gmail.com');

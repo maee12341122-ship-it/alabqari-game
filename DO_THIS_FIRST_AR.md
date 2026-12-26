@@ -10,11 +10,11 @@
 
 لا تنفذ Migration قبل التأكد من آخر Migration مطبقة فعلياً في مشروع Supabase:
 
-- إذا كانت القاعدة عند `0025_admin_player_controls.sql`: نفّذ `0026_child_safe_hint_hearts.sql` ثم `0027_single_account_email_otp.sql` ثم `0028_replace_shapes_world_with_maze.sql`.
-- إذا كانت عند `0026_child_safe_hint_hearts.sql`: نفّذ `0027_single_account_email_otp.sql` ثم `0028_replace_shapes_world_with_maze.sql`.
-- إذا كانت القاعدة عند `0027_single_account_email_otp.sql`: نفّذ `0028_replace_shapes_world_with_maze.sql` فقط.
-- إذا كانت قاعدة جديدة: نفّذ `0001` إلى `0028` بالترتيب.
-- إذا كانت القاعدة عند `0022_vocabulary_world_levels.sql`: نفّذ `0023` ثم `0024` ثم `0025` ثم `0026` ثم `0027` ثم `0028` بالترتيب.
+- إذا كانت القاعدة عند `0025_admin_player_controls.sql`: نفّذ `0026_child_safe_hint_hearts.sql` ثم `0027_single_account_email_otp.sql` ثم `0028_replace_shapes_world_with_maze.sql` ثم `0029_level_attempt_cooldowns.sql` ثم `0030_add_master_difficulty.sql` ثم `0031_assign_master_difficulty.sql`.
+- إذا كانت عند `0026_child_safe_hint_hearts.sql`: نفّذ `0027_single_account_email_otp.sql` ثم `0028_replace_shapes_world_with_maze.sql` ثم `0029_level_attempt_cooldowns.sql` ثم `0030_add_master_difficulty.sql` ثم `0031_assign_master_difficulty.sql`.
+- إذا كانت القاعدة عند `0027_single_account_email_otp.sql`: نفّذ `0028_replace_shapes_world_with_maze.sql` ثم `0029_level_attempt_cooldowns.sql` ثم `0030_add_master_difficulty.sql` ثم `0031_assign_master_difficulty.sql`.
+- إذا كانت قاعدة جديدة: نفّذ `0001` إلى `0031` بالترتيب.
+- إذا كانت القاعدة عند `0022_vocabulary_world_levels.sql`: نفّذ `0023` ثم `0024` ثم `0025` ثم `0026` ثم `0027` ثم `0028` ثم `0029` ثم `0030` ثم `0031` بالترتيب.
 
 لا تعِد تشغيل Migration سبق نجاحها، وخذ نسخة احتياطية واختبر على Staging أولاً. لا تحذف جداول `player_profiles` أو `parental_settings` أو أعمدة الملكية القديمة؛ تبقى مطلوبة لحماية RLS والتوافق مع سجلات التقدم القديمة، حتى مع إخفاء واجهة ولي الأمر.
 
@@ -52,11 +52,11 @@
 - سكربت التحقق من المحتوى وSQL.
 - فحوصات Backend والاختبارات.
 - بناء Admin.
-- Flutter analyze وFlutter tests.
+- Flutter analyze وFlutter tests (لم تُشغّل في بيئة إعداد هذه الحزمة لعدم توفر Flutter SDK).
 - Android APK/Release وFlutter Web.
 
 لن ينتج AAB صالح للنشر على Google Play إلا بعد إعداد Keystore دائم في Codemagic. لا تعتبر الحزمة جاهزة للنشر العام قبل اختبار OTP وSMTP وMigration على Supabase Staging وبناء Android وWeb فعلياً.
 
 ## 6) اعتماد عالم المتاهات
 
-تم استبدال عالم الأشكال بعالم المتاهات بمحرك مسارات حقيقي و100 مرحلة متدرجة. حافظنا على UUID العالم والنمط وكل مرحلة كما هي، ولم نرفع `content_version` حتى لا تُمسح حالات الإكمال والنجوم المحفوظة. بعد Migration 0027 نفّذ `supabase/migrations/0028_replace_shapes_world_with_maze.sql` مرة واحدة.
+تم استبدال عالم الأشكال بعالم المتاهات بمحرك مسارات حقيقي و100 مرحلة متدرجة. حافظنا على UUID العالم والنمط وكل مرحلة كما هي، ولم نرفع `content_version` حتى لا تُمسح حالات الإكمال والنجوم المحفوظة. بعد Migration 0027 نفّذ 0028 ثم 0029 ثم 0030 ثم 0031 بالترتيب، وكل ترحيل مرة واحدة فقط.

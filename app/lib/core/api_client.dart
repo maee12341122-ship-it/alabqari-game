@@ -4,6 +4,14 @@ import 'package:http/http.dart' as http;
 
 import 'app_config.dart';
 
+class ApiException implements Exception {
+  const ApiException({required this.statusCode, required this.payload});
+  final int statusCode;
+  final Map<String, dynamic> payload;
+  @override
+  String toString() => payload['error']?.toString() ?? 'API request failed ($statusCode).';
+}
+
 class ApiClient {
   ApiClient({http.Client? client}) : _client = client ?? http.Client();
   final http.Client _client;
@@ -35,7 +43,7 @@ class ApiClient {
         ? <String, dynamic>{}
         : jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(payload['error'] ?? 'API request failed (${response.statusCode}).');
+      throw ApiException(statusCode: response.statusCode, payload: payload);
     }
     return payload;
   }
@@ -65,6 +73,18 @@ class ApiClient {
     return result['attemptId'] as String?;
   }
 
+
+  Future<Map<String, dynamic>> registerFailedAttempt({
+    required String accessToken,
+    required String attemptId,
+    required String playerId,
+    required String levelId,
+  }) => _post('/api/v1/attempts/failure', {
+        'attemptId': attemptId,
+        'playerId': playerId,
+        'levelId': levelId,
+      }, accessToken);
+
   Future<Map<String, dynamic>> submitAttempt({
     required String accessToken,
     required String attemptId,
@@ -86,7 +106,7 @@ class ApiClient {
         ? <String, dynamic>{}
         : jsonDecode(response.body) as Map<String, dynamic>;
     if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw Exception(payload['error'] ?? 'API request failed (${response.statusCode}).');
+      throw ApiException(statusCode: response.statusCode, payload: payload);
     }
     return payload;
   }
@@ -101,6 +121,20 @@ class ApiClient {
         'claimId': claimId,
         'progress': progress,
       }, accessToken);
+
+
+  Future<void> deleteAccount({required String accessToken}) async {
+    final response = await _client.delete(
+      _uri('/api/v1/account'),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    ).timeout(const Duration(seconds: 20));
+    final payload = response.body.isEmpty
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(statusCode: response.statusCode, payload: payload);
+    }
+  }
 
   void close() => _client.close();
 }

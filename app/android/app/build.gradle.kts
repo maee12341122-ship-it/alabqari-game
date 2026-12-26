@@ -14,7 +14,7 @@ val hasReleaseSigning = !cmKeystorePath.isNullOrBlank() &&
 
 android {
     namespace = "com.alabqari.alabqari"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = maxOf(flutter.compileSdkVersion, 36)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

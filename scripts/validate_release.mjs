@@ -68,7 +68,7 @@ const mazeWorld = catalog.worlds.find((world) => world.slug === 'maze');
 assert(mazeWorld?.mode_key === 'maze', 'world eight must be the maze world and use the maze engine');
 assert(mazeWorld?.id === '2721f48b-da39-5c92-8038-ff86820f3ee9', 'maze conversion must preserve the former Shapes world ID');
 assert(mazeWorld?.levels.length === 100 && mazeWorld.levels.every((level) => level.content.kind === 'maze'), 'maze world must contain 100 playable maze stages');
-assert(mazeWorld.levels.every((level) => level.difficulty === (level.level_number <= 20 ? 'easy' : level.level_number <= 40 ? 'medium' : level.level_number <= 60 ? 'hard' : 'expert')), 'maze difficulty must progress from easy through expert without regressions');
+assert(mazeWorld.levels.every((level) => level.difficulty === (level.level_number <= 20 ? 'easy' : level.level_number <= 40 ? 'medium' : level.level_number <= 60 ? 'hard' : level.level_number <= 80 ? 'expert' : 'master')), 'maze difficulty must progress from easy through master without regressions');
 assert(mazeWorld.levels.every((level) => level.recommended_min_age === (level.level_number <= 20 ? 5 : level.level_number <= 40 ? 6 : level.level_number <= 60 ? 7 : 8)), 'maze recommended age must rise with difficulty');
 const classificationWorld = catalog.worlds.find((world) => world.slug === 'classification');
 assert(classificationWorld?.mode_key === 'matching', 'classification world must reuse matching engine');

@@ -29,7 +29,7 @@ workflows:
       - name: Validate content, Android versions, and project links
         script: |
           set -euo pipefail
-          node scripts/validate_release.mjs
+          node scripts/validate_release_extended.mjs
       - name: Install and test trusted Node.js API
         script: |
           set -euo pipefail

@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#101d43" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="description" content="طلب حذف حساب العبقري وبيانات اللعب المرتبطة به" />
+    <title>حذف الحساب والبيانات | العبقري</title>
+    <style>
+      :root{font-family:system-ui,"Noto Sans Arabic",Tahoma,sans-serif;color:#17223d;background:#f4f6fb;font-synthesis:none;text-rendering:optimizeLegibility}
+      *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:22px}
+      main{width:min(100%,560px);background:#fff;border:1px solid #d9e0ed;border-radius:26px;padding:clamp(22px,5vw,38px);box-shadow:0 18px 55px #15264a14}
+      .brand{display:flex;align-items:center;gap:12px;margin-bottom:26px}.mark{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:#673ab7;color:#fff;font-size:25px}
+      h1{font-size:clamp(24px,5vw,32px);margin:0 0 10px;color:#101d43}.lead{line-height:1.8;color:#465570;margin:0 0 22px}
+      label{display:block;font-weight:800;margin:15px 0 7px}input{width:100%;padding:14px;border:1px solid #b9c4d7;border-radius:13px;font:inherit;font-size:17px;color:#15213a;background:#fff}input:focus{outline:3px solid #d9cafa;border-color:#673ab7}
+      button{width:100%;border:0;border-radius:14px;padding:15px 18px;margin-top:14px;background:#673ab7;color:white;font:inherit;font-weight:900;font-size:16px;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+      .danger{background:#a82b39}.notice{padding:13px 15px;border-radius:13px;background:#edf5ff;color:#24446e;margin-top:16px;line-height:1.7;white-space:pre-wrap}.notice.error{background:#fff0f0;color:#922a38}.notice.success{background:#eaf8f0;color:#176445}
+      .warning{padding:14px;border-radius:13px;background:#fff5dc;color:#654b16;line-height:1.8;margin:18px 0}.muted{color:#65718a;font-size:13px;line-height:1.8;margin-top:18px}
+      [hidden]{display:none!important}
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand"><div class="mark">🧠</div><div><strong>العبقري</strong><div class="muted" style="margin:0">AL ABQARI · ACCOUNT DATA</div></div></div>
+      <h1>حذف الحساب والبيانات</h1>
+      <p class="lead">استخدم هذه الصفحة لطلب حذف حساب العبقري والبيانات المرتبطة به. نرسل رمز تحقق إلى بريدك المسجل، وبعد تأكيد الرمز تستطيع تنفيذ الحذف النهائي.</p>
+      <div class="warning">الحذف نهائي: سيُحذف حساب تسجيل الدخول وملف اللاعب والتقدم والإنجازات والبيانات التابعة وفق علاقات قاعدة البيانات. لا ترسل رمز التحقق لأي شخص. إذا كانت لديك بيانات يلزم الاحتفاظ بها قانونياً، فسيتم التعامل معها وفق سياسة الخصوصية المنشورة.</div>
+      <form id="email-form">
+        <label for="email">البريد الإلكتروني المرتبط بحسابك</label>
+        <input id="email" name="email" type="email" autocomplete="email" required maxlength="254" placeholder="name@example.com" />
+        <button id="send" type="submit">إرسال رمز التحقق</button>
+      </form>
+      <form id="verify-form" hidden>
+        <label for="token">رمز التحقق المكوّن من 6 أرقام</label>
+        <input id="token" name="token" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" minlength="6" maxlength="6" required />
+        <button id="verify" type="submit">التحقق من البريد</button>
+      </form>
+      <section id="delete-section" hidden>
+        <p id="verified-email" class="notice success"></p>
+        <label><input id="confirm" type="checkbox" style="width:auto;vertical-align:middle;margin-left:8px" /> أفهم أن حذف الحساب نهائي ولا يمكن التراجع عنه.</label>
+        <button id="delete" class="danger" type="button" disabled>حذف الحساب نهائياً</button>
+      </section>
+      <div id="notice" class="notice" role="status" aria-live="polite" hidden></div>
+      <p class="muted">إذا لم تستطع الوصول إلى بريدك الإلكتروني، تواصل مع دعم العبقري من خلال بيانات التواصل المنشورة في سياسة الخصوصية. لن يتم حذف حساب عبر إدخال بريد شخص آخر دون التحقق من ملكية البريد.</p>
+    </main>
+    <script type="module" src="/src/account_deletion.js"></script>
+  </body>
+</html>

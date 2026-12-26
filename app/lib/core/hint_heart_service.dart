@@ -201,9 +201,11 @@ class HintHeartService {
       if ((await _unlocked(scope, 'first')).contains(id)) return true;
 
       final client = _client;
-      if (playerId != null && client != null && client.auth.currentUser != null) {
+      final hasAccountSession = playerId != null &&
+          client != null && client.auth.currentUser != null;
+      if (hasAccountSession) {
         try {
-          final raw = await client.rpc(
+          final raw = await client!.rpc(
             'unlock_first_hint_heart_secure',
             params: {'p_player_id': playerId, 'p_level_id': id},
           ).timeout(const Duration(seconds: 3));
