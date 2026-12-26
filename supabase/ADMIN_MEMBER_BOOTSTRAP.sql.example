@@ -1,0 +1,38 @@
+-- AL ABQARI | Admin account bootstrap
+-- Run in Supabase SQL Editor only after the user has signed up and exists in auth.users.
+-- Replace ADMIN_EMAIL@example.com with the exact, verified email address.
+-- Run as the project owner. Never put service_role credentials in the app.
+
+do $$
+declare
+  v_admin_email text := lower(trim('ADMIN_EMAIL@example.com'));
+  v_admin_user_id uuid;
+begin
+  select u.id
+    into v_admin_user_id
+  from auth.users as u
+  where lower(u.email) = v_admin_email
+  limit 1;
+
+  if v_admin_user_id is null then
+    raise exception 'auth_user_not_found: create the account in Authentication > Users first';
+  end if;
+
+  insert into public.admin_members (user_id, role, is_active)
+  values (v_admin_user_id, 'admin'::public.admin_role, true)
+  on conflict (user_id) do update
+    set role = excluded.role,
+        is_active = true
+    where public.admin_members.role <> 'owner'::public.admin_role;
+end;
+$$;
+
+-- Verify that the selected Auth user is linked to the active admin record.
+select
+  u.id as auth_user_id,
+  u.email,
+  a.role,
+  a.is_active
+from auth.users as u
+join public.admin_members as a on a.user_id = u.id
+where lower(u.email) = lower('ADMIN_EMAIL@example.com');
