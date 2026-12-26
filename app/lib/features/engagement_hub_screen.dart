@@ -70,7 +70,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final allLevels = catalog.worlds
         .expand((world) => world.levels)
         .toList(growable: false);
-    if (allLevels.isEmpty) return {
+    if (allLevels.isEmpty) {
+      return {
       'challenge': null,
       'tasks': <dynamic>[],
       'leaderboard': <dynamic>[],
@@ -79,7 +80,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       'tournaments': <dynamic>[],
       'ownedProductIds': <String>[],
       'publishedLevels': <dynamic>[],
-    };
+      };
+    }
     final day = DateTime.now().difference(DateTime(2020, 1, 1)).inDays;
     final level = allLevels[day % allLevels.length];
     return {
@@ -411,8 +413,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('تحدي العبقري اليومي', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-          SizedBox(height: 8),
-          Text(_offlineSnapshot ? 'تدرب على لغز من المحتوى المحفوظ على جهازك.' : 'نفس اللغز لجميع اللاعبين. أكمله لتحصل على المكافأة وتدخل نتيجتك في المنافسة.', style: TextStyle(color: Colors.white70, height: 1.5)),
+          const SizedBox(height: 8),
+          Text(_offlineSnapshot ? 'تدرب على لغز من المحتوى المحفوظ على جهازك.' : 'نفس اللغز لجميع اللاعبين. أكمله لتحصل على المكافأة وتدخل نتيجتك في المنافسة.', style: const TextStyle(color: Colors.white70, height: 1.5)),
         ]),
       ),
       const SizedBox(height: 16),
@@ -455,14 +457,16 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final tasks = List<Map<String, dynamic>>.from(
       (_snapshot?['tasks'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
     );
-    if (tasks.isEmpty) return Center(child: Padding(
+    if (tasks.isEmpty) {
+      return Center(child: Padding(
       padding: const EdgeInsets.all(24),
       child: Text(_offlineSnapshot
           ? 'ستظهر مهامك ومكافآتها عند الاتصال بالخادم. يمكنك متابعة اللعب دون اتصال.'
           : 'لا توجد مهام منشورة حالياً.',
           textAlign: TextAlign.center,
           style: const TextStyle(color: AbqariColors.muted, height: 1.5, fontWeight: FontWeight.w700)),
-    ));
+      ));
+    }
     return ListView(padding: const EdgeInsets.all(16), children: tasks.map((task) {
       final progress = (task['progressCount'] as num?)?.toInt() ?? 0;
       final target = (task['target_count'] as num?)?.toInt() ?? 1;

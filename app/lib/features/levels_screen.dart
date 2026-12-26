@@ -1324,7 +1324,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
     }
     _selectedLeft = null;
     _wrong = false;
-    _message = 'كشف المساعد ${revealCount} من المطابقات الصحيحة.';
+    _message = 'كشف المساعد $revealCount من المطابقات الصحيحة.';
   }
 
   void _selectLeft(String item) {
