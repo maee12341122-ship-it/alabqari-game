@@ -168,6 +168,7 @@ const vocabularySql = fs.readFileSync(path.join(root, 'supabase/migrations/0022_
 const completeSql = fs.readFileSync(path.join(root, 'supabase/migrations/0023_complete_1000_level_catalog.sql'), 'utf8');
 const tournamentSql = fs.readFileSync(path.join(root, 'supabase/migrations/0024_multi_round_tournaments.sql'), 'utf8');
 const playerAdminSql = fs.readFileSync(path.join(root, 'supabase/migrations/0025_admin_player_controls.sql'), 'utf8');
+const childSafeHintsSql = fs.readFileSync(path.join(root, 'supabase/migrations/0026_child_safe_hint_hearts.sql'), 'utf8');
 const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
@@ -398,14 +399,20 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 25, `expected 25 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[0].startsWith('0001_') && migrations[24].startsWith('0025_'), 'migration series must run from 0001 through 0025');
+assert(migrations.length === 26, `expected 26 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[0].startsWith('0001_') && migrations[25].startsWith('0026_'), 'migration series must run from 0001 through 0026');
 assert(completeSql.includes('on conflict (mode_id,level_number) do nothing') && completeSql.includes('on conflict (level_id) do nothing'), '1,000-level migration must be safe to re-run');
 assert(tournamentSql.includes('tournament_round_entries') && tournamentSql.includes('join_tournament') && tournamentSql.includes('apply_tournament_round_result_after_attempt') && tournamentSql.includes('validate_tournament_publish') && tournamentSql.includes('validate_tournament_round'), 'tournament migration must include round ledger, schedule validation and server result trigger');
 assert(tournamentSql.includes('v_session.player_id <> new.player_id') && tournamentSql.includes('participant_disqualified'), 'tournament result must bind the attempt session to its player and prevent disqualified re-entry');
 assert(tournamentSql.includes('grant insert, update, delete on public.tournaments, public.tournament_rounds to authenticated'), 'Admin must have table privileges required by tournament RLS write policies');
 assert(playerAdminSql.includes('admin_set_player_active') && playerAdminSql.includes('admin_permission_required'), 'player controls must verify owner/admin role');
 assert(playerAdminSql.includes('admin_audit_logs') && playerAdminSql.includes('char_length(v_reason) < 3'), 'player controls must require a reason and write an audit record');
+assert(childSafeHintsSql.includes('player_hint_wallets') && childSafeHintsSql.includes('hearts between 0 and 5'), 'hint wallet must enforce a five-heart server-side limit');
+assert(childSafeHintsSql.includes("interval '30 minutes'") && childSafeHintsSql.includes('unlock_first_hint_heart_secure'), 'first hint must use a server-controlled 30-minute heart regeneration');
+assert(childSafeHintsSql.includes('get_hint_wallet_secure') && childSafeHintsSql.includes('for update'), 'heart wallet reads must calculate regeneration under a server row lock');
+assert(childSafeHintsSql.includes('approve_second_hint_secure') && childSafeHintsSql.includes('values (p_player_id, p_level_id, 2)'), 'second hint must require the parent-owned server RPC');
+assert(childSafeHintsSql.includes("v_auth_time is null or to_timestamp(v_auth_time) < v_now - interval '5 minutes'"), 'second hint must require recent server-verified parent reauthentication');
+assert(childSafeHintsSql.includes('first_hint_required'), 'second hint must not bypass the first hint entitlement');
 assert(playerAdminSql.includes('revoke all on function public.admin_set_player_active') && playerAdminSql.includes('to service_role'), 'player status RPC must be service-role only');
 for (const contract of ['public.level_hints', 'public.task_definitions', 'public.player_task_progress', 'public.leaderboard_seasons', 'public.season_player_scores', 'public.friend_challenges', 'public.ad_reward_sessions', 'unlock_level_hint_with_coins', 'claim_player_task', 'purchase_player_cosmetic']) {
   assert(engagementSql.includes(contract), `engagement migration missing ${contract}`);
@@ -426,6 +433,8 @@ assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering',
 assert(adminSource.includes("content.kind === 'matching'"), 'Admin must validate matching content');
 assert(adminSource.includes("content.kind === 'ordering'"), 'Admin must validate ordering content');
 assert(appSource.includes('OrderingGamePanel') && appSource.includes("kind == 'ordering'"), 'Flutter must render the ordering engine');
+assert(appSource.includes('HintHeartService.instance') && appSource.includes('approveSecondHint'), 'Flutter must use the heart-based first hint and parent-confirmed second hint');
+assert(appSource.includes('saveActiveLevel') && appSource.includes('clearActiveLevel'), 'Flutter must persist and clear the active stage pointer');
 assert(appSource.includes('MatchingGamePanel') && appSource.includes("kind == 'matching'"), 'Flutter must render the matching engine');
 assert(adminSource.includes("content.kind === 'sequence'"), 'Admin must validate sequence content');
 const homeSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
@@ -486,4 +495,4 @@ assert(adminSource.includes("content.kind === 'pattern'") && adminSource.include
 assert(adminSource.includes("content.kind === 'word'") && adminSource.includes('each tile must be one character') === false, 'Admin must validate word-stage content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolvePatternAnswer'), 'Backend must derive pattern answers from the grid rule');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 25 migrations, all ten game engines, multi-round tournaments, audited admin player controls, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 26 migrations, all ten game engines, multi-round tournaments, audited admin player controls, child-safe five-heart hints, parent-approved second hints, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
