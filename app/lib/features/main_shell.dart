@@ -37,8 +37,8 @@ class _MainShellState extends State<MainShell> {
         _authSubscription = client.auth.onAuthStateChange.listen((state) {
           if (state.event == AuthChangeEvent.signedIn && mounted) _select(3);
         });
-        // A deep-link callback may be processed before this widget subscribes.
-        if (client.auth.currentUser != null) _select(3);
+        // Keep returning players on Home. Active sign-in events and password
+        // recovery links still open the account tab when user action is needed.
       } catch (_) {
         // Supabase initialization may have timed out; guest play remains available.
         debugPrint('Supabase auth listener is unavailable; guest mode remains active.');
