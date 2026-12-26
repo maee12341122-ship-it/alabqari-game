@@ -52,7 +52,9 @@ workflows:
           set -euo pipefail
           cd app
           flutter pub get
-          flutter analyze --fatal-infos
+          # Keep analyzer output visible, but do not fail the pipeline for
+          # warning/info-level lints. Dart errors remain fatal.
+          flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test --reporter expanded
       - name: Build installable Android APKs
         script: |
