@@ -21,6 +21,7 @@ class LocalProgressStore {
   static const _pendingSyncOperationKey = 'alabqari.pending_sync_operation.v1';
   static const _pendingSyncTargetPlayerKey = 'alabqari.pending_sync_target_player.v1';
   static const _pendingSyncRevisionKey = 'alabqari.pending_sync_revision.v1';
+  static const _activeLevelPrefix = 'alabqari.active_level.v1.';
 
   Future<String> installationId() async {
     final existing = await _prefs.getString(_installKey);
@@ -388,4 +389,28 @@ class LocalProgressStore {
   }
 
   Future<String?> activePlayerId() => _prefs.getString(_activePlayerKey);
+
+  /// Remembers the last stage opened by this local player. This is a safe
+  /// resume pointer; individual puzzle-board drafts are stored separately by
+  /// each engine when that engine exposes resumable state.
+  Future<void> saveActiveLevel(String levelId) async {
+    final id = levelId.trim();
+    if (id.isEmpty) return;
+    final scope = await _scope();
+    await _prefs.setString('$_activeLevelPrefix$scope', id);
+  }
+
+  Future<String?> activeLevelId() async {
+    final scope = await _scope();
+    return _prefs.getString('$_activeLevelPrefix$scope');
+  }
+
+  Future<void> clearActiveLevel({String? expectedLevelId}) async {
+    final scope = await _scope();
+    final key = '$_activeLevelPrefix$scope';
+    if (expectedLevelId != null && await _prefs.getString(key) != expectedLevelId) {
+      return;
+    }
+    await _prefs.remove(key);
+  }
 }
