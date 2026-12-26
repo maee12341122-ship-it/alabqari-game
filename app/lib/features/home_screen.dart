@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/hint_heart_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/models.dart';
 import '../core/providers.dart';
@@ -34,6 +35,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Map<String, int> _wallet = {'xp': 0, 'coins': 0};
   int _completed = 0;
   int _streakDays = 0;
+  Map<String, LevelProgress> _progressCache = {};
+  GameLevel? _resumeLevel;
 
   Future<GameCatalog> _loadCatalog() async {
     final raw = await rootBundle.loadString('assets/content/levels.json');
@@ -139,16 +142,86 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (activePlayerId != null) unawaited(AdsService.instance.initialize());
     final catalog = await _catalogFuture;
     final currentLevels = catalog.worlds.expand((world) => world.levels);
-    final completed = currentLevels.where((level) {
-      final saved = progress[level.id];
-      return saved?.completed == true && saved?.contentVersion == level.contentVersion;
-    }).length;
+    final completed = currentLevels.where((level) => _isCompleted(level, progress)).length;
+    final activeLevelId = await _store.activeLevelId();
+    GameLevel? resume;
+    if (activeLevelId != null) {
+      for (final level in currentLevels) {
+        if (level.id == activeLevelId) {
+          resume = level;
+          break;
+        }
+      }
+    }
+    final resumeLevel = resume != null && !_isCompleted(resume, progress) ? resume : null;
+    if (resume != null && resumeLevel == null) {
+      await _store.clearActiveLevel(expectedLevelId: resume.id);
+    }
     if (!mounted) return;
     setState(() {
       _wallet = wallet;
       _completed = completed;
       _streakDays = streak;
+      _progressCache = progress;
+      _resumeLevel = resumeLevel;
     });
+  }
+
+  bool _isCompleted(GameLevel level, Map<String, LevelProgress> progress) {
+    final saved = progress[level.id];
+    return saved?.completed == true && saved?.contentVersion == level.contentVersion;
+  }
+
+  List<GameWorld> _unlockedWorlds(GameCatalog catalog) {
+    final unlocked = <GameWorld>[];
+    for (var index = 0; index < catalog.worlds.length; index++) {
+      final world = catalog.worlds[index];
+      final hasExistingProgress = world.levels.any((level) => _isCompleted(level, _progressCache));
+      final previousComplete = index == 0 || catalog.worlds[index - 1].levels
+          .every((level) => _isCompleted(level, _progressCache));
+      if (index == 0 || hasExistingProgress || previousComplete) {
+        unlocked.add(world);
+      }
+    }
+    return unlocked;
+  }
+
+  bool _isWorldUnlocked(GameCatalog catalog, int index) {
+    if (index <= 0) return true;
+    final world = catalog.worlds[index];
+    final hasExistingProgress = world.levels.any((level) => _isCompleted(level, _progressCache));
+    final previousComplete = catalog.worlds[index - 1].levels
+        .every((level) => _isCompleted(level, _progressCache));
+    return hasExistingProgress || previousComplete;
+  }
+
+  List<GameLevel> _playableLevels(GameWorld world) {
+    final playable = <GameLevel>[];
+    for (var index = 0; index < world.levels.length; index++) {
+      final level = world.levels[index];
+      final completed = _isCompleted(level, _progressCache);
+      final nextInSequence = index == 0 ||
+          _isCompleted(world.levels[index - 1], _progressCache);
+      if (completed || nextInSequence) {
+        playable.add(level);
+      } else {
+        break;
+      }
+    }
+    return playable;
+  }
+
+  Future<void> _syncPendingHintUnlocks() async {
+    if (!AppConfig.supabaseConfigured) return;
+    try {
+      final client = Supabase.instance.client;
+      if (client.auth.currentSession == null) return;
+      final playerId = await _store.activePlayerId();
+      if (playerId == null) return;
+      await HintHeartService.instance.syncPendingHints(playerId: playerId);
+    } catch (_) {
+      // Pending hint reservations remain local and retry on the next resume.
+    }
   }
 
   Future<void> _trySyncPending() async {
@@ -197,7 +270,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     unawaited(_refreshStats());
     unawaited(_trySyncPending());
-    _syncTimer = Timer.periodic(const Duration(seconds: 20), (_) => unawaited(_trySyncPending()));
+    unawaited(_syncPendingHintUnlocks());
+    _syncTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      unawaited(_trySyncPending());
+      unawaited(_syncPendingHintUnlocks());
+    });
   }
 
   @override
@@ -262,7 +339,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       sliver: SliverToBoxAdapter(
                         child: Builder(builder: (context) {
-                          final dailyLevels = catalog.worlds.expand((world) => world.levels).toList(growable: false);
+                          final availableWorlds = _unlockedWorlds(catalog);
+                          final dailyLevels = availableWorlds.expand(_playableLevels).toList(growable: false);
                           final dayOfYear = DateTime.now().difference(DateTime(DateTime.now().year, 1, 1)).inDays;
                           final dailyLevel = dailyLevels[dayOfYear % dailyLevels.length];
                           return _DailyChallengeCard(
@@ -275,6 +353,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         }),
                       ),
                     ),
+                    if (_resumeLevel != null)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: _ResumeLevelCard(
+                            level: _resumeLevel!,
+                            onTap: () async {
+                              await Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => GameScreen(level: _resumeLevel!),
+                              ));
+                              await _refreshStats();
+                            },
+                          ),
+                        ),
+                      ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       sliver: SliverToBoxAdapter(
@@ -322,7 +415,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           children: [
                             const Expanded(
                               child: Text(
-                                'اختر عالمك',
+                                'رحلة العوالم',
                                 style: TextStyle(
                                   color: AbqariColors.navy,
                                   fontSize: 22,
@@ -343,27 +436,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                      sliver: SliverGrid(
+                      sliver: SliverList(
                         delegate: SliverChildBuilderDelegate(
-                          (context, index) => _WorldCard(
-                            world: catalog.worlds[index],
-                            index: index,
-                            onTap: () async {
-                              await Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => WorldLevelsScreen(
-                                  world: catalog.worlds[index],
-                                ),
-                              ));
-                              await _refreshStats();
-                            },
-                          ),
+                          (context, index) {
+                            final world = catalog.worlds[index];
+                            final completedInWorld = world.levels
+                                .where((level) => _isCompleted(level, _progressCache))
+                                .length;
+                            final unlocked = _isWorldUnlocked(catalog, index);
+                            final alignRight = index.isEven;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Column(
+                                children: [
+                                  if (index > 0)
+                                    Align(
+                                      alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
+                                      child: Container(
+                                        margin: EdgeInsets.only(
+                                          right: alignRight ? 38 : 0,
+                                          left: alignRight ? 0 : 38,
+                                        ),
+                                        width: 4,
+                                        height: 24,
+                                        decoration: BoxDecoration(
+                                          color: unlocked ? AbqariColors.purple.withValues(alpha: 0.45) : AbqariColors.border,
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                      ),
+                                    ),
+                                  Align(
+                                    alignment: alignRight ? Alignment.centerRight : Alignment.centerLeft,
+                                    child: SizedBox(
+                                      width: MediaQuery.of(context).size.width * 0.82,
+                                      height: 190,
+                                      child: _WorldCard(
+                                        world: world,
+                                        index: index,
+                                        unlocked: unlocked,
+                                        completed: completedInWorld,
+                                        total: world.levels.length,
+                                        onTap: unlocked
+                                            ? () async {
+                                                await Navigator.of(context).push(MaterialPageRoute(
+                                                  builder: (_) => WorldLevelsScreen(world: world),
+                                                ));
+                                                await _refreshStats();
+                                              }
+                                            : null,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
                           childCount: catalog.worlds.length,
-                        ),
-                        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          mainAxisSpacing: 14,
-                          crossAxisSpacing: 14,
-                          childAspectRatio: 0.92,
                         ),
                       ),
                     ),
@@ -511,10 +639,22 @@ class _HeroPanel extends StatelessWidget {
 }
 
 class _WorldCard extends StatelessWidget {
-  const _WorldCard({required this.world, required this.index, required this.onTap});
+  const _WorldCard({
+    required this.world,
+    required this.index,
+    required this.unlocked,
+    required this.completed,
+    required this.total,
+    required this.onTap,
+  });
+
   final GameWorld world;
   final int index;
-  final VoidCallback onTap;
+  final bool unlocked;
+  final int completed;
+  final int total;
+  final VoidCallback? onTap;
+
   static const _items = [
     (Color(0xFFECE6FF), AbqariColors.purple, 'assets/images/mascots/owl.png'),
     (Color(0xFFE0F5F2), AbqariColors.turquoise, 'assets/images/mascots/robot.png'),
@@ -527,40 +667,92 @@ class _WorldCard extends StatelessWidget {
     (Color(0xFFE8F1FF), Color(0xFF2866A6), 'assets/images/mascots/robot.png'),
     (Color(0xFFE8F4E8), Color(0xFF397D55), 'assets/images/mascots/bird.png'),
   ];
+
   @override
   Widget build(BuildContext context) {
     final style = _items[index % _items.length];
+    final progress = total == 0 ? 0.0 : (completed / total).clamp(0.0, 1.0).toDouble();
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(24),
         child: Ink(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(15),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: unlocked ? Colors.white : const Color(0xFFF0F1F5),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: AbqariColors.border),
+            border: Border.all(
+              color: completed == total && total > 0
+                  ? const Color(0xFFB9E5CD)
+                  : AbqariColors.border,
+            ),
+            boxShadow: unlocked
+                ? [BoxShadow(color: style.$2.withValues(alpha: 0.08), blurRadius: 14, offset: const Offset(0, 5))]
+                : const [],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(color: style.$1, borderRadius: BorderRadius.circular(19)),
-                child: Padding(padding: const EdgeInsets.all(3), child: Image.asset(style.$3, fit: BoxFit.contain)),
-              ),
-              const Spacer(),
-              Text(world.title, style: const TextStyle(color: AbqariColors.navy, fontSize: 16, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 5),
-              Text(world.description, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AbqariColors.muted, height: 1.4, fontSize: 11)),
-              const SizedBox(height: 10),
               Row(
                 children: [
-                  Text('${world.levels.length} مرحلة', style: TextStyle(color: style.$2, fontWeight: FontWeight.w900, fontSize: 12)),
+                  Container(
+                    width: 56,
+                    height: 56,
+                    decoration: BoxDecoration(color: style.$1, borderRadius: BorderRadius.circular(18)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Image.asset(style.$3, fit: BoxFit.contain),
+                    ),
+                  ),
                   const Spacer(),
-                  Icon(Icons.arrow_forward_rounded, color: style.$2, size: 18),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: unlocked ? style.$1 : const Color(0xFFE3E5EB),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      !unlocked ? Icons.lock_rounded : (completed == total ? Icons.check_circle_rounded : Icons.route_rounded),
+                      color: unlocked ? style.$2 : AbqariColors.muted,
+                      size: 19,
+                    ),
+                  ),
+                ],
+              ),
+              const Spacer(),
+              Text(
+                world.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: unlocked ? AbqariColors.navy : AbqariColors.muted, fontSize: 16, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                unlocked ? world.description : 'أكمل العالم السابق لفتح هذه الرحلة.',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: AbqariColors.muted, height: 1.35, fontSize: 10),
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: const Color(0xFFE9ECF3),
+                  color: style.$2,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Text('${completed}/$total مرحلة', style: TextStyle(color: style.$2, fontWeight: FontWeight.w900, fontSize: 11)),
+                  const Spacer(),
+                  Text(
+                    unlocked ? 'العالم ${index + 1}' : 'مقفل',
+                    style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800, fontSize: 10),
+                  ),
                 ],
               ),
             ],
@@ -569,6 +761,36 @@ class _WorldCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _ResumeLevelCard extends StatelessWidget {
+  const _ResumeLevelCard({required this.level, required this.onTap});
+
+  final GameLevel level;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: AbqariColors.navy,
+        borderRadius: BorderRadius.circular(20),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(15),
+            child: Row(children: [
+              const Icon(Icons.play_circle_fill_rounded, color: AbqariColors.gold, size: 38),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('العودة إلى مرحلتك الأخيرة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 4),
+                Text(level.title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              ])),
+              const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white70, size: 16),
+            ]),
+          ),
+        ),
+      );
 }
 
 class _DailyChallengeCard extends StatelessWidget {

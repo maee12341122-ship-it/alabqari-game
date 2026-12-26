@@ -1,10 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../core/ads_service.dart';
-import '../core/app_config.dart';
-import '../core/engagement_api.dart';
+import '../core/hint_heart_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/theme.dart';
 
@@ -22,41 +18,56 @@ class HintAssistant extends StatefulWidget {
   State<HintAssistant> createState() => _HintAssistantState();
 }
 
+class _HintCard extends StatelessWidget {
+  const _HintCard({required this.title, required this.value});
+
+  final String title;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFF8E8),
+          borderRadius: BorderRadius.circular(15),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 5),
+            Text(value, style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w700, height: 1.6)),
+          ],
+        ),
+      );
+}
+
 class _HintAssistantState extends State<HintAssistant> {
   final _store = LocalProgressStore();
-  final _api = EngagementApi();
-  List<String>? _serverHints;
-  bool _hintTwoUnlocked = false;
-  String? _hintThreeUnlocked;
+  final _heartHints = HintHeartService.instance;
+  bool _loadingHintState = true;
+  String? _secondHintText;
 
   @override
   void initState() {
     super.initState();
-    _loadServerHints();
+    _loadHintState();
   }
 
-  Future<void> _loadServerHints() async {
+  Future<void> _loadHintState() async {
     try {
-      if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured) return;
-      final token = Supabase.instance.client.auth.currentSession?.accessToken;
       final playerId = await _store.activePlayerId();
-      if (token == null || playerId == null) return;
-      final response = await _api.hints(
-        playerId: playerId,
-        levelId: widget.levelId,
-        accessToken: token,
-      );
-      final first = response['hintOne']?.toString();
-      final second = response['hintTwo']?.toString();
-      if (!mounted || first == null || second == null) return;
-      setState(() => _serverHints = [first, second, _hints[2]]);
+      await _heartHints.wallet(playerId: playerId);
+      if (!mounted) return;
+      setState(() => _loadingHintState = false);
     } catch (_) {
-      // The bundled/offline hint copy remains available.
+      if (!mounted) return;
+      setState(() => _loadingHintState = false);
     }
   }
 
   List<String> get _hints {
-    if (_serverHints != null) return _serverHints!;
     final supplied = widget.content['hints'];
     if (supplied is List && supplied.length >= 3) {
       return supplied.take(3).map((value) => value.toString()).toList();
@@ -164,15 +175,80 @@ class _HintAssistantState extends State<HintAssistant> {
     ];
   }
 
+  String _heartCountdown(DateTime? nextHeartAt, int hearts) {
+    if (hearts >= HintHeartService.maxHearts) return 'مخزون القلوب مكتمل';
+    if (nextHeartAt == null) return 'القلب التالي سيُستعاد بعد 30 دقيقة';
+    final remaining = nextHeartAt.difference(DateTime.now());
+    if (remaining <= Duration.zero) return 'قلب جديد متاح الآن';
+    final minutes = remaining.inMinutes;
+    final seconds = remaining.inSeconds % 60;
+    return 'القلب التالي بعد ${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+  }
+
+  Future<String?> _requestParentPassword(BuildContext dialogContext) async {
+    final controller = TextEditingController();
+    try {
+      return await showDialog<String>(
+        context: dialogContext,
+        barrierDismissible: false,
+        builder: (context) => AlertDialog(
+          title: const Text('موافقة ولي الأمر'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'لإظهار المساعدة الإضافية، يجب على ولي الأمر تأكيد هويته بكلمة مرور الحساب. لا يتم حفظ كلمة المرور.',
+                style: TextStyle(height: 1.5),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: controller,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'كلمة مرور ولي الأمر',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(context).pop(controller.text),
+              child: const Text('تأكيد الموافقة'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<void> _openHints() async {
-    var unlocked = _hintThreeUnlocked != null
-        ? 3
-        : (_hintTwoUnlocked ? 2 : 0);
+    final playerId = await _store.activePlayerId();
+    final wallet = await _heartHints.wallet(playerId: playerId);
+    var firstUnlocked = await _heartHints.hasFirstHint(
+      widget.levelId,
+      playerId: playerId,
+    );
+    var secondUnlocked = await _heartHints.hasSecondHint(
+      widget.levelId,
+      playerId: playerId,
+    );
+    var hearts = wallet.hearts;
+    var nextHeartAt = wallet.nextHeartAt;
     var busy = false;
     String? message;
-    String? thirdHintText = _hintThreeUnlocked;
+    var secondHintText = _secondHintText ?? (_hints.length > 1 ? _hints[1] : '');
     final hints = _hints;
 
+    if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -197,190 +273,136 @@ class _HintAssistantState extends State<HintAssistant> {
                 IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close)),
               ]),
               const SizedBox(height: 8),
-              if (unlocked > 0)
-                Container(
-                  padding: const EdgeInsets.all(15),
-                  decoration: BoxDecoration(color: const Color(0xFFFFF8E8), borderRadius: BorderRadius.circular(16)),
-                  child: Text(
-                    unlocked >= 3 ? (thirdHintText ?? hints[2]) : hints[unlocked - 1],
-                    style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w700, height: 1.6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF8E8),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Row(children: [
+                  const Icon(Icons.favorite_rounded, color: Color(0xFFE45B70)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('$hearts من ${HintHeartService.maxHearts} قلوب', style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
+                        Text(_heartCountdown(nextHeartAt, hearts), style: const TextStyle(color: AbqariColors.muted, fontSize: 11)),
+                      ],
+                    ),
                   ),
-                )
-              else
-                const Text('ابدأ بتلميح بسيط، ثم اختر مساعدة إضافية عند الحاجة.', style: TextStyle(color: AbqariColors.muted)),
+                  Text('❤️' * hearts + '♡' * (HintHeartService.maxHearts - hearts), style: const TextStyle(fontSize: 15)),
+                ]),
+              ),
+              const SizedBox(height: 12),
+              if (firstUnlocked)
+                _HintCard(title: 'التلميح الأول', value: hints.isNotEmpty ? hints[0] : 'راجع عناصر المرحلة وحاول اكتشاف العلاقة.'),
+              if (secondUnlocked)
+                _HintCard(title: 'مساعدة ولي الأمر', value: secondHintText),
+              if (!firstUnlocked && !secondUnlocked)
+                const Text('استخدم قلباً واحداً لفتح التلميح الأول. أما المساعدة الإضافية فتحتاج موافقة ولي الأمر.', style: TextStyle(color: AbqariColors.muted, height: 1.5)),
+              if (_loadingHintState)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: LinearProgressIndicator(minHeight: 2),
+                ),
               if (message != null) Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(message!, style: const TextStyle(color: AbqariColors.muted, fontSize: 12)),
+                child: Text(message!, style: const TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5)),
               ),
               const SizedBox(height: 14),
               FilledButton.icon(
-                onPressed: busy || unlocked >= 1 ? null : () => setSheetState(() { unlocked = 1; message = null; }),
-                icon: const Icon(Icons.lightbulb_outline),
-                label: const Text('التلميح الأول · مجاني'),
+                onPressed: busy || firstUnlocked || _loadingHintState || hearts <= 0
+                    ? null
+                    : () async {
+                        setSheetState(() { busy = true; message = null; });
+                        try {
+                          final ok = await _heartHints.unlockFirstHint(
+                            levelId: widget.levelId,
+                            playerId: playerId,
+                          );
+                          final updatedWallet = await _heartHints.wallet(playerId: playerId);
+                          if (!sheetContext.mounted) return;
+                          setSheetState(() {
+                            busy = false;
+                            hearts = updatedWallet.hearts;
+                            nextHeartAt = updatedWallet.nextHeartAt;
+                            if (ok) {
+                              firstUnlocked = true;
+                              message = 'تم فتح التلميح لهذا المستوى. لن يُخصم قلب مرة أخرى عند إعادة المرحلة.';
+                            } else {
+                              message = hearts <= 0
+                                  ? 'لا توجد قلوب متاحة الآن. سيُستعاد قلب كل 30 دقيقة.'
+                                  : 'تعذر فتح التلميح الآن. حاول مرة أخرى عند توفر الاتصال.';
+                            }
+                          });
+                        } catch (_) {
+                          if (!sheetContext.mounted) return;
+                          setSheetState(() {
+                            busy = false;
+                            message = 'تعذر استخدام القلب. لم يتم خصم أي قلب عند فشل العملية.';
+                          });
+                        }
+                      },
+                icon: const Icon(Icons.favorite_border_rounded),
+                label: Text(
+                  firstUnlocked
+                      ? 'تم استخدام التلميح الأول'
+                      : hearts <= 0
+                          ? 'لا توجد قلوب متاحة الآن'
+                          : 'استخدم قلباً واحداً للتلميح الأول',
+                ),
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: busy || unlocked >= 2 || kIsWeb ? null : () async {
-                  setSheetState(() { busy = true; message = null; });
-                  String? rewardSessionId;
-                  String? accessToken;
-                  final playerId = await _store.activePlayerId();
-                  if (kReleaseMode) {
-                    if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured ||
-                        playerId == null) {
-                      if (!sheetContext.mounted) return;
-                      setSheetState(() {
-                        busy = false;
-                        message = 'يتطلب التلميح الإعلاني حساباً متصلاً بالخادم.';
-                      });
-                      return;
-                    }
-                    accessToken = Supabase.instance.client.auth.currentSession?.accessToken;
-                    if (accessToken == null) {
-                      if (!sheetContext.mounted) return;
-                      setSheetState(() {
-                        busy = false;
-                        message = 'سجّل الدخول أولاً لاستخدام التلميح الإعلاني.';
-                      });
-                      return;
-                    }
-                    try {
-                      final session = await _api.createAdRewardSession(
-                        playerId: playerId,
-                        levelId: widget.levelId,
-                        accessToken: accessToken,
-                      );
-                      rewardSessionId = session['sessionId']?.toString();
-                      if (rewardSessionId == null || rewardSessionId.isEmpty) {
-                        throw StateError('ad_reward_session_not_created');
-                      }
-                    } catch (error) {
-                      if (!sheetContext.mounted) return;
-                      setSheetState(() {
-                        busy = false;
-                        message = error.toString().contains('ads_disabled_for_child_profiles')
-                            ? 'الإعلانات غير متاحة لملفات الأطفال.'
-                            : 'تعذر تجهيز جلسة الإعلان. تحقق من الاتصال وإعداد AdMob.';
-                      });
-                      return;
-                    }
-                  }
-
-                  final shown = await AdsService.instance.showRewardedHint(
-                    ssvCustomData: rewardSessionId,
-                  );
-                  var earned = shown;
-                  if (kReleaseMode && shown &&
-                      rewardSessionId != null && playerId != null &&
-                      accessToken != null) {
-                    earned = false;
-                    // Google SSV callbacks can arrive shortly after the video closes.
-                    for (var attempt = 0; attempt < 15; attempt++) {
-                      await Future.delayed(const Duration(seconds: 2));
-                      try {
-                        earned = await _api.isAdRewardConfirmed(
-                          playerId: playerId,
-                          sessionId: rewardSessionId,
-                          accessToken: accessToken,
-                        );
-                        if (earned) break;
-                      } catch (_) {
-                        // Keep polling within the bounded confirmation window.
-                      }
-                      if (!sheetContext.mounted) return;
-                    }
-                  }
-                  if (!sheetContext.mounted) return;
-                  setSheetState(() {
-                    busy = false;
-                    if (earned) {
-                      unlocked = 2;
-                      _hintTwoUnlocked = true;
-                    } else {
-                      message = kReleaseMode
-                          ? 'لم يصل تأكيد المكافأة من خادم الإعلانات بعد. لم يُفتح التلميح؛ يمكنك المتابعة أو استخدام التلميح الثالث بالعملات.'
-                          : 'لا يتوفر إعلان مكافأة الآن. يمكنك المتابعة دون التلميح أو استخدام التلميح الثالث بالعملات.';
-                    }
-                  });
-                },
-                icon: const Icon(Icons.play_circle_outline),
-                label: const Text(kIsWeb
-                    ? 'التلميح الثاني · غير متاح عبر الويب'
-                    : 'التلميح الثاني · شاهد إعلاناً اختيارياً'),
+                onPressed: busy || secondUnlocked || playerId == null || _loadingHintState || !firstUnlocked
+                    ? null
+                    : () async {
+                        final password = await _requestParentPassword(sheetContext);
+                        if (!sheetContext.mounted || password == null || password.isEmpty) return;
+                        setSheetState(() { busy = true; message = null; });
+                        try {
+                          final hint = await _heartHints.approveSecondHint(
+                            levelId: widget.levelId,
+                            playerId: playerId,
+                            parentPassword: password,
+                          );
+                          if (!sheetContext.mounted) return;
+                          setSheetState(() {
+                            busy = false;
+                            if (hint != null) {
+                              secondUnlocked = true;
+                              secondHintText = hint;
+                              message = 'تم تأكيد موافقة ولي الأمر وفتح المساعدة الإضافية.';
+                            } else {
+                              message = 'تعذر التحقق من موافقة ولي الأمر أو لم يتوفر نص المساعدة.';
+                            }
+                          });
+                          if (hint != null) _secondHintText = hint;
+                        } catch (_) {
+                          if (!sheetContext.mounted) return;
+                          setSheetState(() {
+                            busy = false;
+                            message = 'لم تُفتح المساعدة. تأكد من كلمة مرور ولي الأمر والاتصال.';
+                          });
+                        }
+                      },
+                icon: const Icon(Icons.family_restroom_rounded),
+                label: Text(
+                  secondUnlocked
+                      ? 'تمت موافقة ولي الأمر'
+                      : firstUnlocked
+                          ? 'المساعدة الإضافية · موافقة ولي الأمر'
+                          : 'افتح التلميح الأول أولاً',
+                ),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: busy || unlocked >= 3 ? null : () async {
-                  setSheetState(() { busy = true; message = null; });
-                  final user = AppConfig.supabaseConfigured
-                      ? Supabase.instance.client.auth.currentUser
-                      : null;
-                  final token = AppConfig.supabaseConfigured
-                      ? Supabase.instance.client.auth.currentSession?.accessToken
-                      : null;
-                  final playerId = await _store.activePlayerId();
-                  if (playerId == null) {
-                    final spent = await _store.unlockGuestThirdHint(widget.levelId, 40);
-                    if (!sheetContext.mounted) return;
-                    setSheetState(() {
-                      busy = false;
-                      if (spent) {
-                        unlocked = 3;
-                        thirdHintText = hints[2];
-                        _hintThreeUnlocked = hints[2];
-                        message = 'تم فتح التلميح الثالث لهذا المستوى.';
-                      } else {
-                        message = 'رصيدك لا يكفي. تحتاج إلى 40 عملة.';
-                      }
-                    });
-                    return;
-                  }
-                  if (user == null || token == null || !AppConfig.apiConfigured) {
-                    setSheetState(() {
-                      busy = false;
-                      message = 'التلميح الثالث لهذا الحساب يتطلب اتصالاً بالخادم.';
-                    });
-                    return;
-                  }
-                  try {
-                    final response = await _api.unlockThirdHint(
-                      playerId: playerId,
-                      levelId: widget.levelId,
-                      accessToken: token,
-                    );
-                    final wallet = await _store.wallet();
-                    await _store.setCloudWallet(
-                      coins: (response['coins_balance'] as num?)?.toInt() ?? wallet['coins'] ?? 0,
-                      xp: wallet['xp'] ?? 0,
-                    );
-                    if (!sheetContext.mounted) return;
-                    final hint = response['hint_text']?.toString();
-                    setSheetState(() {
-                      busy = false;
-                      if (hint != null && hint.isNotEmpty) {
-                        unlocked = 3;
-                        thirdHintText = hint;
-                        _hintThreeUnlocked = hint;
-                        message = 'تم فتح التلميح الثالث.';
-                      } else {
-                        message = 'تم فتح التلميح، لكن لم يصل نصه.';
-                      }
-                    });
-                  } catch (error) {
-                    if (!sheetContext.mounted) return;
-                    setSheetState(() {
-                      busy = false;
-                      message = error.toString().contains('insufficient_coins')
-                          ? 'رصيدك لا يكفي. تحتاج إلى 40 عملة.'
-                          : 'تعذر فتح التلميح. تحقق من اتصالك ورصيدك.';
-                    });
-                  }
-                },
-                icon: const Icon(Icons.monetization_on_outlined),
-                label: const Text('التلميح الثالث · 40 عملة'),
-              ),
-              const SizedBox(height: 4),
-              const Text('الإعلان اختياري. لن يتوقف تقدمك إذا لم يتوفر إعلان.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted, fontSize: 11)),
+              if (playerId == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('اربط ملف الطفل بحساب ولي الأمر لطلب المساعدة الإضافية.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted, fontSize: 11)),
+                ),
+              const SizedBox(height: 5),
+              const Text('لا توجد إعلانات أو مشتريات لفتح التلميحات. القلوب لا تُخصم مرة ثانية للمستوى نفسه.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted, fontSize: 11)),
             ],
           ),
         ),
@@ -390,7 +412,6 @@ class _HintAssistantState extends State<HintAssistant> {
 
   @override
   void dispose() {
-    _api.close();
     super.dispose();
   }
 

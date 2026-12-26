@@ -159,10 +159,12 @@ class _GameScreenState extends State<GameScreen> {
   late final Future<void> _remoteAttemptFuture;
   bool _finished = false;
   bool _remoteSaved = false;
+  late Future<void> _activeLevelSave;
 
   @override
   void initState() {
     super.initState();
+    _activeLevelSave = _store.saveActiveLevel(widget.level.id).catchError((_) {});
     _remoteAttemptFuture = _startRemoteAttempt();
   }
 
@@ -205,6 +207,8 @@ class _GameScreenState extends State<GameScreen> {
       stars: stars,
       awardLocalCurrency: !isCloudPlayer,
     );
+    await _activeLevelSave;
+    await _store.clearActiveLevel(expectedLevelId: widget.level.id);
     var displayedXpEarned = (localReward['xp_earned'] as num?)?.toInt() ?? 0;
     var displayedCoinsEarned = (localReward['coins_earned'] as num?)?.toInt() ?? 0;
 
