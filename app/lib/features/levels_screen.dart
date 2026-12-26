@@ -15,6 +15,17 @@ import '../core/theme.dart';
 import '../game_engine/abqari_ambient_game.dart';
 import 'hint_assistant.dart';
 
+Set<String> _hintEliminatedKeys(
+  Iterable<String> optionKeys,
+  String correctKey,
+  int hintStage,
+) {
+  if (hintStage <= 0) return <String>{};
+  final wrong = optionKeys.where((key) => key != correctKey).toList();
+  final count = min(hintStage, wrong.length);
+  return wrong.take(count).toSet();
+}
+
 class WorldLevelsScreen extends StatefulWidget {
   const WorldLevelsScreen({super.key, required this.world});
   final GameWorld world;
@@ -159,7 +170,13 @@ class _GameScreenState extends State<GameScreen> {
   late final Future<void> _remoteAttemptFuture;
   bool _finished = false;
   bool _remoteSaved = false;
+  int _hintStage = 0;
   late Future<void> _activeLevelSave;
+
+  void _applyHintStage(int stage) {
+    if (!mounted || stage <= _hintStage) return;
+    setState(() => _hintStage = stage.clamp(0, 2).toInt());
+  }
 
   @override
   void initState() {
@@ -318,13 +335,18 @@ class _GameScreenState extends State<GameScreen> {
             const SizedBox(height: 16),
             Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
-            HintAssistant(levelId: widget.level.id, content: content),
+            HintAssistant(
+              levelId: widget.level.id,
+              content: content,
+              onHintApplied: _applyHintStage,
+            ),
             const SizedBox(height: 14),
             const SizedBox(height: 20),
             if (kind == 'memory')
               MemoryGamePanel(
                 key: ValueKey(widget.level.id),
                 pairs: List<String>.from(content['pairs'] as List),
+                hintStage: _hintStage,
                 onComplete: (pairs, mistakes) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   final stars = mistakes == 0 && seconds <= 60 ? 3 : (mistakes <= 2 ? 2 : 1);
@@ -335,6 +357,7 @@ class _GameScreenState extends State<GameScreen> {
               WordGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'answer': answer});
@@ -344,6 +367,7 @@ class _GameScreenState extends State<GameScreen> {
               SequenceGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'answer': answer});
@@ -353,6 +377,7 @@ class _GameScreenState extends State<GameScreen> {
               OrderingGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (order) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'order': order});
@@ -362,6 +387,7 @@ class _GameScreenState extends State<GameScreen> {
               ArithmeticGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(
@@ -375,6 +401,7 @@ class _GameScreenState extends State<GameScreen> {
               MatchingGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (matches, mistakes) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   final pairs = matches.length;
@@ -390,6 +417,7 @@ class _GameScreenState extends State<GameScreen> {
               DeductionGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(
@@ -403,6 +431,7 @@ class _GameScreenState extends State<GameScreen> {
               PatternGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(
@@ -416,6 +445,7 @@ class _GameScreenState extends State<GameScreen> {
               MazeGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (path) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(
@@ -429,6 +459,7 @@ class _GameScreenState extends State<GameScreen> {
               SpatialGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(
@@ -442,6 +473,7 @@ class _GameScreenState extends State<GameScreen> {
               ChoiceGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(score: 1000 - min(700, seconds * 5), stars: _starsByDuration(seconds), answers: {'answer': answer});
@@ -457,9 +489,10 @@ class _GameScreenState extends State<GameScreen> {
 
 
 class PatternGamePanel extends StatefulWidget {
-  const PatternGamePanel({super.key, required this.content, required this.onComplete});
+  const PatternGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
 
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(String answer) onComplete;
 
   @override
@@ -500,6 +533,7 @@ class _PatternGamePanelState extends State<PatternGamePanel> {
     final missingRow = (missing['row'] as num).toInt();
     final missingColumn = (missing['column'] as num).toInt();
     final options = List<String>.from(widget.content['options'] as List);
+    final eliminated = _hintEliminatedKeys(options, widget.content['answer']?.toString() ?? '', widget.hintStage);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -586,15 +620,16 @@ class _PatternGamePanelState extends State<PatternGamePanel> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(17),
                   child: InkWell(
-                    onTap: _busy ? null : () => _choose(option),
+                    onTap: _busy || eliminated.contains(option) ? null : () => _choose(option),
                     borderRadius: BorderRadius.circular(17),
                     child: Container(
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(17),
-                        border: Border.all(color: AbqariColors.border, width: 1.2),
+                        color: eliminated.contains(option) ? const Color(0xFFF0F1F4) : Colors.white,
+                        border: Border.all(color: eliminated.contains(option) ? const Color(0xFFD9DEE7) : AbqariColors.border, width: 1.2),
                       ),
                       alignment: Alignment.center,
-                      child: Text(option, style: const TextStyle(fontSize: 30)),
+                      child: Text(option, style: TextStyle(fontSize: 30, color: eliminated.contains(option) ? AbqariColors.muted : AbqariColors.navy, decoration: eliminated.contains(option) ? TextDecoration.lineThrough : TextDecoration.none)),
                     ),
                   ),
                 ),
@@ -615,9 +650,10 @@ class _PatternGamePanelState extends State<PatternGamePanel> {
 
 
 class DeductionGamePanel extends StatefulWidget {
-  const DeductionGamePanel({super.key, required this.content, required this.onComplete});
+  const DeductionGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
 
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(String answer) onComplete;
 
   @override
@@ -655,6 +691,11 @@ class _DeductionGamePanelState extends State<DeductionGamePanel> {
     final options = (widget.content['options'] as List)
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
+    final eliminated = _hintEliminatedKeys(
+      options.map((option) => option['key'].toString()),
+      widget.content['answer']?.toString() ?? '',
+      widget.hintStage,
+    );
     final question = widget.content['question_ar']?.toString() ?? 'ما النتيجة الصحيحة؟';
 
     return Column(
@@ -719,10 +760,10 @@ class _DeductionGamePanelState extends State<DeductionGamePanel> {
           Padding(
             padding: const EdgeInsets.only(bottom: 9),
             child: Material(
-              color: Colors.white,
+              color: eliminated.contains(option['key'].toString()) ? const Color(0xFFF0F1F4) : Colors.white,
               borderRadius: BorderRadius.circular(16),
               child: InkWell(
-                onTap: _busy ? null : () => _choose(option['key'].toString()),
+                onTap: _busy || eliminated.contains(option['key'].toString()) ? null : () => _choose(option['key'].toString()),
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
@@ -738,8 +779,8 @@ class _DeductionGamePanelState extends State<DeductionGamePanel> {
                         child: Text(option['key'].toString(), style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900)),
                       ),
                       const SizedBox(width: 11),
-                      Expanded(child: Text(option['text'].toString(), textAlign: TextAlign.start, style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w800, height: 1.45))),
-                      const Icon(Icons.chevron_left_rounded, color: AbqariColors.muted),
+                      Expanded(child: Text(option['text'].toString(), textAlign: TextAlign.start, style: TextStyle(color: eliminated.contains(option['key'].toString()) ? AbqariColors.muted : AbqariColors.navy, fontWeight: FontWeight.w800, height: 1.45, decoration: eliminated.contains(option['key'].toString()) ? TextDecoration.lineThrough : TextDecoration.none))),
+                      Icon(eliminated.contains(option['key'].toString()) ? Icons.block_rounded : Icons.chevron_left_rounded, color: AbqariColors.muted),
                     ],
                   ),
                 ),
@@ -757,9 +798,10 @@ class _DeductionGamePanelState extends State<DeductionGamePanel> {
 }
 
 class SpatialGamePanel extends StatefulWidget {
-  const SpatialGamePanel({super.key, required this.content, required this.onComplete});
+  const SpatialGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
 
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(String answer) onComplete;
 
   @override
@@ -799,6 +841,11 @@ class _SpatialGamePanelState extends State<SpatialGamePanel> {
     final options = (widget.content['options'] as List)
         .map((item) => Map<String, dynamic>.from(item as Map))
         .toList();
+    final eliminated = _hintEliminatedKeys(
+      options.map((option) => option['key'].toString()),
+      widget.content['answer']?.toString() ?? '',
+      widget.hintStage,
+    );
     final optionWidth = (MediaQuery.sizeOf(context).width - 58) / 2;
 
     return Column(
@@ -845,19 +892,20 @@ class _SpatialGamePanelState extends State<SpatialGamePanel> {
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(17),
                   child: InkWell(
-                    onTap: _checking ? null : () => _select(option['key'].toString()),
+                    onTap: _checking || eliminated.contains(option['key'].toString()) ? null : () => _select(option['key'].toString()),
                     borderRadius: BorderRadius.circular(17),
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(17),
-                        border: Border.all(color: AbqariColors.border, width: 1.3),
+                        color: eliminated.contains(option['key'].toString()) ? const Color(0xFFF0F1F4) : Colors.white,
+                      border: Border.all(color: eliminated.contains(option['key'].toString()) ? const Color(0xFFD9DEE7) : AbqariColors.border, width: 1.3),
                       ),
                       child: Column(
                         children: [
                           CircleAvatar(
                             radius: 13,
-                            backgroundColor: const Color(0xFFECE6FF),
+                            backgroundColor: eliminated.contains(option['key'].toString()) ? const Color(0xFFD9DEE7) : const Color(0xFFECE6FF),
                             child: Text(option['key'].toString(),
                                 style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 12)),
                           ),
@@ -920,8 +968,9 @@ class _SpatialCellGrid extends StatelessWidget {
 }
 
 class SequenceGamePanel extends StatefulWidget {
-  const SequenceGamePanel({super.key, required this.content, required this.onComplete});
+  const SequenceGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(String answer) onComplete;
 
   @override
@@ -956,6 +1005,7 @@ class _SequenceGamePanelState extends State<SequenceGamePanel> {
   Widget build(BuildContext context) {
     final sequence = List<String>.from(widget.content['sequence'] as List);
     final options = List<String>.from(widget.content['options'] as List);
+    final eliminated = _hintEliminatedKeys(options, widget.content['answer']?.toString() ?? '', widget.hintStage);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1015,14 +1065,15 @@ class _SequenceGamePanelState extends State<SequenceGamePanel> {
               SizedBox(
                 width: (MediaQuery.sizeOf(context).width - 56) / 2,
                 child: OutlinedButton(
-                  onPressed: _checking ? null : () => _select(option),
+                  onPressed: _checking || eliminated.contains(option) ? null : () => _select(option),
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: AbqariColors.border, width: 1.4),
+                    backgroundColor: eliminated.contains(option) ? const Color(0xFFF0F1F4) : Colors.white,
+                    foregroundColor: eliminated.contains(option) ? AbqariColors.muted : AbqariColors.navy,
+                    side: BorderSide(color: eliminated.contains(option) ? const Color(0xFFD9DEE7) : AbqariColors.border, width: 1.4),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
                     padding: const EdgeInsets.symmetric(vertical: 17),
                   ),
-                  child: Text(option, style: const TextStyle(color: AbqariColors.navy, fontSize: 21, fontWeight: FontWeight.w900)),
+                  child: Text(option, style: TextStyle(color: eliminated.contains(option) ? AbqariColors.muted : AbqariColors.navy, fontSize: 21, fontWeight: FontWeight.w900, decoration: eliminated.contains(option) ? TextDecoration.lineThrough : TextDecoration.none)),
                 ),
               ),
           ],
@@ -1038,9 +1089,10 @@ class _SequenceGamePanelState extends State<SequenceGamePanel> {
 }
 
 class OrderingGamePanel extends StatefulWidget {
-  const OrderingGamePanel({super.key, required this.content, required this.onComplete});
+  const OrderingGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
 
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(List<String> order) onComplete;
 
   @override
@@ -1052,6 +1104,27 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
   bool _checking = false;
   bool _wrong = false;
   String? _message;
+
+  @override
+  void didUpdateWidget(covariant OrderingGamePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintStage <= oldWidget.hintStage) return;
+    final answer = List<String>.from(widget.content['answer'] as List);
+    final revealCount = min(widget.hintStage, max(0, answer.length - 1));
+    final preservedCorrectNextSteps = <String>[];
+    for (final selected in _selected) {
+      final expectedIndex = revealCount + preservedCorrectNextSteps.length;
+      if (expectedIndex < answer.length && selected == answer[expectedIndex]) {
+        preservedCorrectNextSteps.add(selected);
+      }
+    }
+    _selected
+      ..clear()
+      ..addAll(answer.take(revealCount))
+      ..addAll(preservedCorrectNextSteps);
+    _message = 'ثبّت المساعد أول $revealCount خطوة صحيحة في ترتيبك.';
+    _wrong = false;
+  }
 
   void _add(String item) {
     if (_checking || _selected.contains(item)) return;
@@ -1204,9 +1277,10 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
 }
 
 class MatchingGamePanel extends StatefulWidget {
-  const MatchingGamePanel({super.key, required this.content, required this.onComplete});
+  const MatchingGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
 
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(List<Map<String, String>> matches, int mistakes) onComplete;
 
   @override
@@ -1237,6 +1311,20 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
     _leftItems = _pairs.map((pair) => pair['left']!).toList(growable: false);
     _rightItems = _pairs.map((pair) => pair['right']!).toList()
       ..shuffle(Random((widget.content['level_number'] as num?)?.toInt() ?? 1));
+  }
+
+  @override
+  void didUpdateWidget(covariant MatchingGamePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintStage <= oldWidget.hintStage) return;
+    final revealCount = min(widget.hintStage, max(0, _pairs.length - 1));
+    for (var index = 0; index < revealCount; index++) {
+      final pair = _pairs[index];
+      _matches.putIfAbsent(pair['left']!, () => pair['right']!);
+    }
+    _selectedLeft = null;
+    _wrong = false;
+    _message = 'كشف المساعد ${revealCount} من المطابقات الصحيحة.';
   }
 
   void _selectLeft(String item) {
@@ -1404,9 +1492,10 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
 }
 
 class ArithmeticGamePanel extends StatefulWidget {
-  const ArithmeticGamePanel({super.key, required this.content, required this.onComplete});
+  const ArithmeticGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
 
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(String answer) onComplete;
 
   @override
@@ -1417,7 +1506,27 @@ class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
   final TextEditingController _answerController = TextEditingController();
   bool _busy = false;
   bool _wrong = false;
+  int _hintedPrefixLength = 0;
   String? _feedback;
+
+  @override
+  void didUpdateWidget(covariant ArithmeticGamePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintStage <= oldWidget.hintStage) return;
+    final answer = widget.content['answer']?.toString() ?? '';
+    final units = answer.runes.toList();
+    final count = min(widget.hintStage, max(0, units.length - 1));
+    final oldHintedPrefix = String.fromCharCodes(units.take(_hintedPrefixLength));
+    final currentText = _answerController.text;
+    final untouchedHint = _hintedPrefixLength > 0 && currentText == oldHintedPrefix;
+    if (count > 0 && (currentText.isEmpty || untouchedHint)) {
+      _answerController.text = String.fromCharCodes(units.take(count));
+      _answerController.selection = TextSelection.collapsed(offset: _answerController.text.length);
+      _hintedPrefixLength = count;
+      _feedback = 'كشف المساعد بداية الناتج؛ أكمل بقية الأرقام.';
+      _wrong = false;
+    }
+  }
 
   String _normalizeDigits(String value) {
     const digits = <String, String>{
@@ -1535,8 +1644,9 @@ class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
 }
 
 class ChoiceGamePanel extends StatefulWidget {
-  const ChoiceGamePanel({super.key, required this.content, required this.onComplete});
+  const ChoiceGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(String answer) onComplete;
   @override
   State<ChoiceGamePanel> createState() => _ChoiceGamePanelState();
@@ -1549,6 +1659,7 @@ class _ChoiceGamePanelState extends State<ChoiceGamePanel> {
   @override
   Widget build(BuildContext context) {
     final options = List<String>.from(widget.content['options'] as List);
+    final eliminated = _hintEliminatedKeys(options, widget.content['answer']?.toString() ?? '', widget.hintStage);
     return Column(children: [
       Container(
         width: double.infinity,
@@ -1562,7 +1673,7 @@ class _ChoiceGamePanelState extends State<ChoiceGamePanel> {
             child: SizedBox(
               width: double.infinity,
               child: OutlinedButton(
-                onPressed: _checking ? null : () async {
+                onPressed: _checking || eliminated.contains(option) ? null : () async {
                   final correct = option == widget.content['answer'];
                   if (correct) {
                     setState(() { _checking = true; _message = 'إجابة صحيحة!'; _wrong = false; });
@@ -1573,12 +1684,13 @@ class _ChoiceGamePanelState extends State<ChoiceGamePanel> {
                   }
                 },
                 style: OutlinedButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  side: const BorderSide(color: AbqariColors.border, width: 1.4),
+                  backgroundColor: eliminated.contains(option) ? const Color(0xFFF0F1F4) : Colors.white,
+                  foregroundColor: eliminated.contains(option) ? AbqariColors.muted : AbqariColors.navy,
+                  side: BorderSide(color: eliminated.contains(option) ? const Color(0xFFD9DEE7) : AbqariColors.border, width: 1.4),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(17)),
                   padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 18),
                 ),
-                child: Text(option, style: const TextStyle(color: AbqariColors.navy, fontSize: 20, fontWeight: FontWeight.w900)),
+                child: Text(option, style: TextStyle(color: eliminated.contains(option) ? AbqariColors.muted : AbqariColors.navy, fontSize: 20, fontWeight: FontWeight.w900, decoration: eliminated.contains(option) ? TextDecoration.lineThrough : TextDecoration.none)),
               ),
             ),
           )),
@@ -1590,8 +1702,9 @@ class _ChoiceGamePanelState extends State<ChoiceGamePanel> {
 }
 
 class WordGamePanel extends StatefulWidget {
-  const WordGamePanel({super.key, required this.content, required this.onComplete});
+  const WordGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(String answer) onComplete;
   @override
   State<WordGamePanel> createState() => _WordGamePanelState();
@@ -1603,6 +1716,52 @@ class _WordGamePanelState extends State<WordGamePanel> {
   String? _feedback;
   bool _busy = false;
   String get _answer => _selected.map((index) => _letters[index]).join();
+
+  @override
+  void didUpdateWidget(covariant WordGamePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintStage <= oldWidget.hintStage) return;
+    final target = (widget.content['answer'] as String).runes.toList();
+    final revealCount = min(widget.hintStage, max(0, min(target.length, _letters.length) - 1));
+    for (var position = 0; position < revealCount; position++) {
+      final letter = String.fromCharCode(target[position]);
+      final existingIndex = position < _selected.length ? _selected[position] : null;
+      if (existingIndex != null && _letters[existingIndex] == letter) continue;
+
+      final used = _selected.toSet();
+      if (existingIndex != null) used.remove(existingIndex);
+      var replacementIndex = -1;
+      for (var candidateIndex = 0; candidateIndex < _letters.length; candidateIndex++) {
+        if (_letters[candidateIndex] == letter && !used.contains(candidateIndex)) {
+          replacementIndex = candidateIndex;
+          break;
+        }
+      }
+      if (replacementIndex >= 0) {
+        if (position < _selected.length) {
+          _selected[position] = replacementIndex;
+        } else {
+          _selected.add(replacementIndex);
+        }
+        continue;
+      }
+
+      // The required letter may already be selected in a later slot. Swap it
+      // into the revealed position rather than silently skipping the hint.
+      if (position < _selected.length) {
+        final laterPosition = _selected.indexWhere(
+          (index) => _letters[index] == letter,
+          position + 1,
+        );
+        if (laterPosition >= 0) {
+          final displacedIndex = _selected[position];
+          _selected[position] = _selected[laterPosition];
+          _selected[laterPosition] = displacedIndex;
+        }
+      }
+    }
+    _feedback = 'كشف المساعد $revealCount من حروف الكلمة في الخانات.';
+  }
 
   Future<void> _submitIfReady() async {
     final correctAnswer = widget.content['answer'] as String;
@@ -1671,8 +1830,9 @@ class _WordGamePanelState extends State<WordGamePanel> {
 }
 
 class MemoryGamePanel extends StatefulWidget {
-  const MemoryGamePanel({super.key, required this.pairs, required this.onComplete});
+  const MemoryGamePanel({super.key, required this.pairs, required this.onComplete, this.hintStage = 0});
   final List<String> pairs;
+  final int hintStage;
   final Future<void> Function(int pairs, int mistakes) onComplete;
   @override
   State<MemoryGamePanel> createState() => _MemoryGamePanelState();
@@ -1687,6 +1847,7 @@ class _MemoryCard {
 class _MemoryGamePanelState extends State<MemoryGamePanel> {
   late final List<_MemoryCard> _cards;
   final Set<int> _matched = {};
+  final Set<int> _hintRevealed = {};
   final List<int> _open = [];
   int _mistakes = 0;
   int _previewRemaining = 4;
@@ -1716,6 +1877,18 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
         setState(() => _previewRemaining--);
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant MemoryGamePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintStage <= oldWidget.hintStage) return;
+    final pairCount = min(widget.hintStage, widget.pairs.length);
+    for (var pair = 0; pair < pairCount; pair++) {
+      for (var index = 0; index < _cards.length; index++) {
+        if (_cards[index].pair == pair) _hintRevealed.add(index);
+      }
+    }
   }
 
   Future<void> _tap(int index) async {
@@ -1778,7 +1951,7 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
           itemCount: _cards.length,
           gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 4, crossAxisSpacing: 9, mainAxisSpacing: 9, childAspectRatio: 0.86),
           itemBuilder: (context, index) {
-            final revealed = _previewing || _open.contains(index) || _matched.contains(index);
+            final revealed = _previewing || _open.contains(index) || _matched.contains(index) || _hintRevealed.contains(index);
             return AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               decoration: BoxDecoration(
@@ -1803,9 +1976,10 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
 
 
 class MazeGamePanel extends StatefulWidget {
-  const MazeGamePanel({super.key, required this.content, required this.onComplete});
+  const MazeGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
 
   final Map<String, dynamic> content;
+  final int hintStage;
   final Future<void> Function(List<int> path) onComplete;
 
   @override
@@ -1820,6 +1994,7 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
       .map((edge) => _edgeKey((edge as List)[0] as int, edge[1] as int))
       .toSet();
   final List<int> _path = [];
+  final Set<int> _hintPathCells = {};
   bool _busy = false;
   String? _message;
   bool _error = false;
@@ -1874,6 +2049,19 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
       await Future<void>.delayed(const Duration(milliseconds: 220));
       if (mounted) await widget.onComplete(List<int>.unmodifiable(next));
     }
+  }
+
+  @override
+  void didUpdateWidget(covariant MazeGamePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintStage <= oldWidget.hintStage) return;
+    final solution = List<int>.from(widget.content['solution'] as List? ?? const <int>[]);
+    final revealCount = min(solution.length, widget.hintStage + 1);
+    _hintPathCells
+      ..clear()
+      ..addAll(solution.take(revealCount));
+    _message = 'أضيء لك جزء من المسار الصحيح. اتبعه بنفسك حتى الكنز.';
+    _error = false;
   }
 
   void _reset() {
@@ -1934,6 +2122,7 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
                   final isStart = index == _start;
                   final isGoal = index == _goal;
                   final inPath = pathIndex >= 0;
+                  final hintedPath = _hintPathCells.contains(index) && !inPath;
                   final topWall = row == 0 || _hasWall(index, index - _size);
                   final rightWall = col == _size - 1 || _hasWall(index, index + 1);
                   final bottomWall = row == _size - 1 || _hasWall(index, index + _size);
@@ -1944,7 +2133,9 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
                           ? const Color(0xFFFFC247)
                           : inPath
                               ? const Color(0xFFB9EBD0)
-                              : Colors.white;
+                              : hintedPath
+                                  ? const Color(0xFFFFE4A8)
+                                  : Colors.white;
                   return Material(
                     color: background,
                     child: InkWell(
@@ -1965,7 +2156,9 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
                                 ? const Icon(Icons.workspace_premium_rounded, color: Color(0xFF80510B), size: 21)
                                 : inPath
                                     ? Icon(Icons.circle, color: const Color(0xFF218A5D), size: cellExtent * .22)
-                                    : null,
+                                    : hintedPath
+                                        ? Icon(Icons.arrow_forward_rounded, color: const Color(0xFF8A5B08), size: cellExtent * .30)
+                                        : null,
                       ),
                     ),
                   );

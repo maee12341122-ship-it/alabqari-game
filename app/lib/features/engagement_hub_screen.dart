@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
@@ -24,6 +25,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     with SingleTickerProviderStateMixin {
   final _store = LocalProgressStore();
   final _api = EngagementApi();
+  final _preferences = SharedPreferencesAsync();
+  static const _snapshotPrefix = 'alabqari.engagement.snapshot.v1';
   late final TabController _tabs = TabController(length: 6, vsync: this);
   Map<String, dynamic>? _snapshot;
   String? _error;
@@ -31,6 +34,11 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   String? _playerId;
   String? _token;
   List<GameLevel> _catalogLevels = [];
+  bool _offlineSnapshot = false;
+  bool _partialSnapshot = false;
+
+  String get _cacheKey => '$_snapshotPrefix.${_playerId ?? 'guest'}';
+  bool get _onlineActionsAvailable => !_offlineSnapshot && _token != null;
 
   @override
   void initState() {
@@ -38,23 +46,120 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     _load();
   }
 
-  Future<void> _load() async {
-    setState(() { _loading = true; _error = null; });
+  Future<Map<String, dynamic>?> _readCachedSnapshot() async {
     try {
-      if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured) {
-        throw StateError('المنافسة عبر الإنترنت غير متاحة الآن.');
-      }
-      _token = Supabase.instance.client.auth.currentSession?.accessToken;
-      _playerId = await _store.activePlayerId();
-      if (_token == null || _playerId == null) {
-        throw Exception('سجّل الدخول واختر ملف لاعب من صفحة الحساب أولاً.');
-      }
+      final raw = await _preferences.getString(_cacheKey);
+      if (raw == null || raw.isEmpty) return null;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeCachedSnapshot(Map<String, dynamic> snapshot) async {
+    try {
+      await _preferences.setString(_cacheKey, jsonEncode(snapshot));
+    } catch (_) {
+      // The in-memory screen remains usable when local cache storage is full.
+    }
+  }
+
+  Map<String, dynamic> _buildOfflineSnapshot(GameCatalog catalog) {
+    final allLevels = catalog.worlds
+        .expand((world) => world.levels)
+        .toList(growable: false);
+    if (allLevels.isEmpty) return {
+      'challenge': null,
+      'tasks': <dynamic>[],
+      'leaderboard': <dynamic>[],
+      'products': <dynamic>[],
+      'friendChallenges': <dynamic>[],
+      'tournaments': <dynamic>[],
+      'ownedProductIds': <String>[],
+      'publishedLevels': <dynamic>[],
+    };
+    final day = DateTime.now().difference(DateTime(2020, 1, 1)).inDays;
+    final level = allLevels[day % allLevels.length];
+    return {
+      'challenge': {
+        'id': null,
+        'title_ar': 'تدريب العبقري',
+        'reward_coins': 0,
+        'completed': false,
+        'level': {
+          'id': level.id,
+          'number': level.number,
+          'title': level.title,
+          'difficulty': level.difficulty,
+          'contentVersion': level.contentVersion,
+          'content': level.content,
+        },
+      },
+      'tasks': <dynamic>[],
+      'leaderboard': <dynamic>[],
+      'season': null,
+      'playerRank': null,
+      'products': <dynamic>[],
+      'activeCosmeticKey': null,
+      'friendChallenges': <dynamic>[],
+      'tournaments': <dynamic>[],
+      'ownedProductIds': <String>[],
+      'publishedLevels': allLevels.map((item) => {
+        'id': item.id,
+        'number': item.number,
+        'title': item.title,
+        'difficulty': item.difficulty,
+        'contentVersion': item.contentVersion,
+        'content': item.content,
+      }).toList(growable: false),
+    };
+  }
+
+  Future<void> _load() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
       final rawCatalog = await rootBundle.loadString('assets/content/levels.json');
       final catalog = GameCatalog.fromJson(
         Map<String, dynamic>.from(jsonDecode(rawCatalog) as Map),
       );
-      _catalogLevels = catalog.worlds.expand((world) => world.levels).toList(growable: false);
-      final data = await _api.snapshot(playerId: _playerId!, accessToken: _token!);
+      _catalogLevels = catalog.worlds
+          .expand((world) => world.levels)
+          .toList(growable: false);
+      _playerId = await _store.activePlayerId();
+      _token = AppConfig.supabaseConfigured
+          ? Supabase.instance.client.auth.currentSession?.accessToken
+          : null;
+      final cached = await _readCachedSnapshot();
+
+      if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured ||
+          _token == null || _playerId == null) {
+        final localSnapshot = _buildOfflineSnapshot(catalog);
+        if (cached != null) {
+          for (final key in const [
+            'tasks', 'leaderboard', 'season', 'playerRank', 'products',
+            'activeCosmeticKey', 'friendChallenges', 'tournaments', 'ownedProductIds',
+          ]) {
+            if (cached[key] != null) localSnapshot[key] = cached[key];
+          }
+        } else {
+          await _writeCachedSnapshot(localSnapshot);
+        }
+        if (!mounted) return;
+        setState(() {
+          _snapshot = localSnapshot;
+          _offlineSnapshot = true;
+          _partialSnapshot = false;
+          _loading = false;
+        });
+        return;
+      }
+
+      final data = await _api.snapshot(
+        playerId: _playerId!,
+        accessToken: _token!,
+      );
       final remoteLevels = data['publishedLevels'];
       if (remoteLevels is List && remoteLevels.isNotEmpty) {
         _catalogLevels = remoteLevels.map((raw) {
@@ -67,23 +172,59 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             content: Map<String, dynamic>.from(row['content'] as Map? ?? {}),
             contentVersion: (row['contentVersion'] as num?)?.toInt() ?? 1,
           );
-        }).toList(growable: false);
+        }).toList(growable: false)
+          ..sort((a, b) {
+            final number = a.number.compareTo(b.number);
+            return number != 0 ? number : a.id.compareTo(b.id);
+          });
       }
-      final friends = await _api.friendChallenges(playerId: _playerId!, accessToken: _token!);
-      data['friendChallenges'] = friends['challenges'] ?? [];
-      final tournaments = await _api.tournaments(playerId: _playerId!, accessToken: _token!);
-      data['tournaments'] = tournaments['tournaments'] ?? [];
-      if (mounted) setState(() { _snapshot = data; _loading = false; });
+
+      var partial = false;
+      try {
+        final friends = await _api.friendChallenges(
+          playerId: _playerId!, accessToken: _token!,
+        );
+        data['friendChallenges'] = friends['challenges'] ?? [];
+      } catch (_) {
+        partial = true;
+        data['friendChallenges'] = cached?['friendChallenges'] ?? [];
+      }
+      try {
+        final tournaments = await _api.tournaments(
+          playerId: _playerId!, accessToken: _token!,
+        );
+        data['tournaments'] = tournaments['tournaments'] ?? [];
+      } catch (_) {
+        partial = true;
+        data['tournaments'] = cached?['tournaments'] ?? [];
+      }
+
+      await _writeCachedSnapshot(data);
+      if (!mounted) return;
+      setState(() {
+        _snapshot = data;
+        _offlineSnapshot = false;
+        _partialSnapshot = partial;
+        _loading = false;
+      });
     } catch (error) {
-      if (mounted) {
-        setState(() {
-          final message = error.toString();
-          _error = message.contains('API_BASE_URL') || message.contains('المنافسة عبر الإنترنت')
-              ? 'المنافسة عبر الإنترنت غير متاحة الآن.'
-              : 'تعذر تحميل المنافسة. تحقق من الاتصال وحاول مجدداً.';
-          _loading = false;
-        });
-      }
+      final cached = await _readCachedSnapshot();
+      final rawCatalog = await rootBundle.loadString('assets/content/levels.json');
+      final catalog = GameCatalog.fromJson(
+        Map<String, dynamic>.from(jsonDecode(rawCatalog) as Map),
+      );
+      final fallback = cached ?? _buildOfflineSnapshot(catalog);
+      if (!mounted) return;
+      setState(() {
+        _snapshot = fallback;
+        _offlineSnapshot = true;
+        _partialSnapshot = false;
+        _loading = false;
+        _error = fallback['challenge'] == null
+            ? 'تعذر تحميل بيانات مركز التحديات، ولا توجد بيانات محلية لعرضها.'
+            : null;
+      });
+      debugPrint('Engagement hub is using its offline snapshot: $error');
     }
   }
 
@@ -215,15 +356,42 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               FilledButton(onPressed: _load, child: const Text('إعادة المحاولة')),
             ]),
           ))
-        : TabBarView(
-            controller: _tabs,
+        : Column(
             children: [
-              _dailyTab(),
-              _tasksTab(),
-              _leaderboardTab(),
-              _storeTab(),
-              _friendsTab(),
-              _tournamentsTab(),
+              if (_offlineSnapshot || _partialSnapshot)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF4D8),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFE8C979)),
+                  ),
+                  child: Row(children: [
+                    const Icon(Icons.cloud_off_rounded, color: Color(0xFF805A12), size: 19),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(
+                      _offlineSnapshot
+                          ? 'تعرض بيانات محفوظة. اللعب متاح، أما المطالبات والمنافسة فتحتاج اتصالاً.'
+                          : 'تعذر تحديث بعض أقسام المنافسة. نعرض آخر بيانات محفوظة لها.',
+                      style: const TextStyle(color: Color(0xFF684A12), fontSize: 12, fontWeight: FontWeight.w700, height: 1.4),
+                    )),
+                  ]),
+                ),
+              Expanded(
+                child: TabBarView(
+                  controller: _tabs,
+                  children: [
+                    _dailyTab(),
+                    _tasksTab(),
+                    _leaderboardTab(),
+                    _storeTab(),
+                    _friendsTab(),
+                    _tournamentsTab(),
+                  ],
+                ),
+              ),
             ],
           ),
   );
@@ -241,10 +409,10 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           gradient: const LinearGradient(colors: [AbqariColors.navy, AbqariColors.purple]),
           borderRadius: BorderRadius.circular(24),
         ),
-        child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('تحدي العبقري اليومي', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('تحدي العبقري اليومي', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
           SizedBox(height: 8),
-          Text('نفس اللغز لجميع اللاعبين. أكمله لتحصل على المكافأة وتدخل نتيجتك في المنافسة.', style: TextStyle(color: Colors.white70, height: 1.5)),
+          Text(_offlineSnapshot ? 'تدرب على لغز من المحتوى المحفوظ على جهازك.' : 'نفس اللغز لجميع اللاعبين. أكمله لتحصل على المكافأة وتدخل نتيجتك في المنافسة.', style: TextStyle(color: Colors.white70, height: 1.5)),
         ]),
       ),
       const SizedBox(height: 16),
@@ -253,7 +421,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(level.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
           const SizedBox(height: 6),
-          Text('مكافأة الإكمال: ${(challenge['reward_coins'] as num?)?.toInt() ?? 25} عملة', style: const TextStyle(color: AbqariColors.muted)),
+          Text(_offlineSnapshot ? 'تدريب محلي دون مكافأة منافسة' : 'مكافأة الإكمال: ${(challenge['reward_coins'] as num?)?.toInt() ?? 25} عملة', style: const TextStyle(color: AbqariColors.muted)),
           const SizedBox(height: 14),
           if (challenge['completed'] == true) ...[
             const SizedBox(height: 8),
@@ -270,13 +438,13 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                 await Navigator.of(context).push(MaterialPageRoute(
                   builder: (_) => GameScreen(
                     level: level,
-                    dailyChallengeId: challenge['id']?.toString(),
+                    dailyChallengeId: _offlineSnapshot ? null : challenge['id']?.toString(),
                   ),
                 ));
                 await _load();
               },
               icon: const Icon(Icons.bolt_rounded),
-              label: const Text('ابدأ تحدي اليوم'),
+              label: Text(_offlineSnapshot ? 'ابدأ تدريباً دون اتصال' : 'ابدأ تحدي اليوم'),
             ),
         ]),
       )),
@@ -287,7 +455,14 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final tasks = List<Map<String, dynamic>>.from(
       (_snapshot?['tasks'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
     );
-    if (tasks.isEmpty) return const Center(child: Text('لا توجد مهام منشورة حالياً.'));
+    if (tasks.isEmpty) return Center(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Text(_offlineSnapshot
+          ? 'ستظهر مهامك ومكافآتها عند الاتصال بالخادم. يمكنك متابعة اللعب دون اتصال.'
+          : 'لا توجد مهام منشورة حالياً.',
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: AbqariColors.muted, height: 1.5, fontWeight: FontWeight.w700)),
+    ));
     return ListView(padding: const EdgeInsets.all(16), children: tasks.map((task) {
       final progress = (task['progressCount'] as num?)?.toInt() ?? 0;
       final target = (task['target_count'] as num?)?.toInt() ?? 1;
@@ -311,7 +486,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             Row(children: [
               Expanded(child: Text('$progress / $target  ·  +${task['reward_coins']} عملة  ·  +${task['reward_xp']} XP', style: const TextStyle(fontSize: 11, color: AbqariColors.muted))),
               if (completed && !claimed)
-                FilledButton.tonal(onPressed: () => _claimTask(task), child: const Text('استلام')),
+                FilledButton.tonal(onPressed: _onlineActionsAvailable ? () => _claimTask(task) : null, child: const Text('استلام')),
               if (claimed) const Icon(Icons.check_circle, color: AbqariColors.green),
             ]),
           ]),
@@ -334,7 +509,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         ]),
       )),
       const SizedBox(height: 10),
-      if (rows.isEmpty) const Center(child: Padding(padding: EdgeInsets.all(24), child: Text('ابدأ اللعب لتدخل لوحة المتصدرين.'))),
+      if (rows.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_offlineSnapshot ? 'لوحة المتصدرين تحتاج اتصالاً بالإنترنت.' : 'ابدأ اللعب لتدخل لوحة المتصدرين.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted)))),
       ...rows.map((row) => Card(
         color: row['isCurrentPlayer'] == true ? const Color(0xFFECE6FF) : Colors.white,
         child: ListTile(
@@ -471,13 +646,13 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           )),
           Row(children: [
             Expanded(child: FilledButton.icon(
-              onPressed: _createFriendChallenge,
+              onPressed: _onlineActionsAvailable ? _createFriendChallenge : null,
               icon: const Icon(Icons.add_circle_outline),
               label: const Text('إنشاء تحدٍ'),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
-              onPressed: _joinFriendChallenge,
+              onPressed: _onlineActionsAvailable ? _joinFriendChallenge : null,
               icon: const Icon(Icons.vpn_key_outlined),
               label: const Text('إدخال رمز'),
             )),
@@ -526,7 +701,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: FilledButton.tonalIcon(
-                        onPressed: () async {
+                        onPressed: !_onlineActionsAvailable ? null : () async {
                           await Navigator.of(context).push(MaterialPageRoute(
                             builder: (_) => GameScreen(level: challengeLevel, friendChallengeId: challenge['id']?.toString()),
                           ));
@@ -652,7 +827,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     const SizedBox(height: 9),
                     if (!joined && registrationOpen)
                       SizedBox(width: double.infinity, child: FilledButton.icon(
-                        onPressed: id.isEmpty ? null : () => _joinTournament(id),
+                        onPressed: id.isEmpty || !_onlineActionsAvailable ? null : () => _joinTournament(id),
                         icon: const Icon(Icons.how_to_reg_rounded),
                         label: const Text('انضم إلى البطولة'),
                       ))
@@ -664,7 +839,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                       const SizedBox(height: 8),
                       if (currentRound != null && playableLevel != null)
                         SizedBox(width: double.infinity, child: FilledButton.icon(
-                          onPressed: () async {
+                          onPressed: !_onlineActionsAvailable ? null : () async {
                             await Navigator.of(context).push(MaterialPageRoute(
                               builder: (_) => GameScreen(
                                 level: playableLevel!,
@@ -760,8 +935,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             trailing: isEquipped
               ? const Text('مفعّل', style: TextStyle(color: AbqariColors.green, fontWeight: FontWeight.w900))
               : isOwned
-                  ? FilledButton.tonal(onPressed: () => _equip(product), child: const Text('تفعيل'))
-                  : FilledButton.tonal(onPressed: () => _buy(product), child: const Text('شراء')),
+                  ? FilledButton.tonal(onPressed: _onlineActionsAvailable ? () => _equip(product) : null, child: const Text('تفعيل'))
+                  : FilledButton.tonal(onPressed: _onlineActionsAvailable ? () => _buy(product) : null, child: const Text('شراء')),
           ),
         );
       }),

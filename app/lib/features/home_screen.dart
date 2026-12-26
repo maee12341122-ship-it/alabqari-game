@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/admin_access.dart';
 import '../core/api_client.dart';
 import '../core/app_settings.dart';
 import '../core/app_config.dart';
@@ -15,6 +16,7 @@ import '../core/models.dart';
 import '../core/providers.dart';
 import '../core/theme.dart';
 import 'account_screen.dart';
+import 'admin_dashboard_screen.dart';
 import 'achievements_screen.dart';
 import 'levels_screen.dart';
 import 'engagement_hub_screen.dart';
@@ -38,6 +40,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _streakDays = 0;
   Map<String, LevelProgress> _progressCache = {};
   GameLevel? _resumeLevel;
+  String? _adminRole;
+  int _adminCheckGeneration = 0;
 
   Future<GameCatalog> _loadCatalog() async {
     final raw = await rootBundle.loadString('assets/content/levels.json');
@@ -264,6 +268,37 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> _refreshAdminAccess() async {
+    if (!mounted) return;
+    final generation = ++_adminCheckGeneration;
+    String? role;
+    try {
+      if (AppConfig.supabaseConfigured) {
+        final client = Supabase.instance.client;
+        final user = client.auth.currentUser;
+        if (user != null) {
+          final record = await client
+              .from('admin_members')
+              .select('role,is_active')
+              .eq('user_id', user.id)
+              .maybeSingle()
+              .timeout(const Duration(seconds: 5));
+          // Ignore a late response if the active account changed while it loaded.
+          if (client.auth.currentUser?.id != user.id) return;
+          if (isAuthorizedAdminRecord(record)) {
+            role = record?['role']?.toString();
+          }
+        }
+      }
+    } catch (_) {
+      // A failed role lookup must never grant admin visibility.
+      role = null;
+    }
+    if (mounted && generation == _adminCheckGeneration && _adminRole != role) {
+      setState(() => _adminRole = role);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -273,13 +308,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
           if (state.event == AuthChangeEvent.signedIn && mounted) {
             unawaited(_refreshStats());
+            unawaited(_refreshAdminAccess());
             unawaited(_trySyncPending());
             unawaited(_syncPendingHintUnlocks());
+          } else if (state.event == AuthChangeEvent.signedOut && mounted) {
+            _adminCheckGeneration++;
+            setState(() => _adminRole = null);
           }
         });
       } catch (_) {}
     }
     unawaited(_refreshStats());
+    unawaited(_refreshAdminAccess());
     unawaited(_trySyncPending());
     unawaited(_syncPendingHintUnlocks());
     _syncTimer = Timer.periodic(const Duration(seconds: 20), (_) {
@@ -413,6 +453,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
+                    if (_adminRole != null)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: FilledButton.icon(
+                            onPressed: () async {
+                              unawaited(AppFeedback.tap());
+                              await Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => const AdminDashboardScreen(),
+                              ));
+                              await _refreshAdminAccess();
+                            },
+                            icon: const Icon(Icons.admin_panel_settings_rounded),
+                            label: Text('لوحة المشرف · ${adminRoleLabel(_adminRole!)}'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF6B45B7),
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(52),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            ),
+                          ),
+                        ),
+                      ),
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       sliver: SliverToBoxAdapter(
