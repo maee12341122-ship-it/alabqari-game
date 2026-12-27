@@ -58,9 +58,7 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final progress = snapshot.data!;
-            final levels = [...widget.world.levels]
-              ..sort((a, b) => a.number.compareTo(b.number));
-            final completed = levels.where((level) => progress[level.id]?.completed == true).length;
+            final completed = widget.world.levels.where((level) => progress[level.id]?.completed == true && progress[level.id]?.contentVersion == level.contentVersion).length;
             return RefreshIndicator(
               onRefresh: _refresh,
               child: CustomScrollView(
@@ -89,16 +87,17 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
                     sliver: SliverGrid(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        final level = levels[index];
-                        final previous = index == 0 ? null : progress[levels[index - 1].id];
-                        // Preserve sequential access when a level's content is revised.
-                        final unlocked = index == 0 || previous?.completed == true;
+                        final level = widget.world.levels[index];
+                        final previous = index == 0 ? null : progress[widget.world.levels[index - 1].id];
+                        final previousLevel = index == 0 ? null : widget.world.levels[index - 1];
+                        final unlocked = index == 0 || (previous?.completed == true && previous?.contentVersion == previousLevel?.contentVersion);
                         final result = progress[level.id];
+                        final currentVersionResult = result?.contentVersion == level.contentVersion;
                         return _LevelTile(
                           number: level.number,
                           unlocked: unlocked,
-                          completed: result?.completed == true,
-                          stars: result?.bestStars ?? 0,
+                          completed: currentVersionResult && result?.completed == true,
+                          stars: currentVersionResult ? (result?.bestStars ?? 0) : 0,
                           onTap: unlocked
                               ? () async {
                                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(
@@ -109,7 +108,7 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                                 }
                               : null,
                         );
-                      }, childCount: levels.length),
+                      }, childCount: widget.world.levels.length),
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                         maxCrossAxisExtent: 88,
                         mainAxisSpacing: 12,
@@ -441,13 +440,14 @@ class _GameScreenState extends State<GameScreen> {
         answers: answers,
       );
       final evaluation = response['evaluation'];
-      if (evaluation is Map) {
-        await _store.markLevelServerVerified(
-          level: widget.level,
-          score: (evaluation['score'] as num?)?.toInt() ?? score,
-          stars: (evaluation['stars'] as num?)?.toInt() ?? stars,
-        );
+      if (evaluation is! Map || evaluation['accepted'] != true) {
+        throw StateError('لم يقبل الخادم نتيجة المرحلة؛ بقي التقدم محلياً.');
       }
+      await _store.markLevelServerVerified(
+        level: widget.level,
+        score: (evaluation['score'] as num?)?.toInt() ?? score,
+        stars: (evaluation['stars'] as num?)?.toInt() ?? stars,
+      );
       final result = response['result'];
       if (result is Map) {
         await _store.setCloudWallet(
