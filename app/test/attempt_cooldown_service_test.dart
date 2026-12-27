@@ -1,14 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:alabqari/core/attempt_cooldown_service.dart';
-import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
-import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+import 'package:alabqari/core/local_game_database.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
-    SharedPreferencesAsyncPlatform.instance =
-        InMemorySharedPreferencesAsync.empty();
+  setUp(() async {
+    await LocalGameDatabase.installInMemoryForTest();
   });
 
   test('two failed actions start a 30-second level cooldown', () async {
@@ -94,8 +92,11 @@ void main() {
     final retried = historyAfterRetry.firstWhere((row) => row['request_id'] == first.requestId);
     expect(retried['attempts'], 1);
     expect(retried['last_attempt_at'], isNotNull);
-    expect(DateTime.parse(retried['next_attempt_at'] as String),
-        isAfter(DateTime.now().toUtc()));
+    expect(
+      DateTime.parse(retried['next_attempt_at'] as String)
+          .isAfter(DateTime.now().toUtc()),
+      isTrue,
+    );
 
     // The retry remains pending but is not eligible until its backoff elapses.
     pending = await service.pendingEventsFor('player-a');

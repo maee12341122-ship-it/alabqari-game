@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/core/mascot_catalog.dart';
+import 'package:alabqari/core/mascot_catalog.dart';
 
 void main() {
   group('AbqariMascotCatalog', () {
