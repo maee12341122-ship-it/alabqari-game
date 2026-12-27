@@ -466,7 +466,7 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 45, `expected 45 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length >= 46, `expected at least 46 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, admin audit, FCM push, and FID migration must be ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -474,7 +474,8 @@ assert(migrations[41].startsWith('0042_engagement_snapshot_rpc.sql'), 'engagemen
 assert(migrations[42].startsWith('0043_admin_audit_level_content_ids.sql'), 'admin audit entity ID correction must be 0043');
 assert(migrations[43].startsWith('0044_replace_spatial_and_maze_engines.sql'), 'replacement puzzle engine migration must be 0044');
 assert(migrations[44].startsWith('0045_world_friend_challenges.sql'), 'world friend challenge migration must be 0045');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0045');
+assert(migrations[45].startsWith('0046_admin_media_release_and_rich_notifications.sql'), 'admin media, release scheduling, and rich notification migration must be 0046');
+assert(migrations.every((name, index) => /^\d{4}_.+\.sql$/.test(name) && name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'SQL migrations must remain consecutively numbered from 0001 with no gaps or duplicates');
 const realtimeHomeSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
 const realtimeHubSource = fs.readFileSync(path.join(root, 'app/lib/features/engagement_hub_screen.dart'), 'utf8');
 for (const table of ['player_wallets', 'player_progress', 'player_task_progress', 'player_achievements', 'player_notifications', 'season_player_scores', 'challenge_results', 'friend_challenge_entries']) {
@@ -717,6 +718,7 @@ for (const metric of ['_store.allProgress()', "_store.wallet()", '_store.streakD
 assert(accountScreen.includes("from('player_profiles')") && accountScreen.includes("update({'display_name': value})"), 'account dashboard must read and safely update the owned player display name');
 assert(adminMain.includes('ADMIN_TABS_BY_ROLE') && adminMain.includes('allowedTabs.has(button.dataset.tab)'), 'admin navigation must reflect the verified admin role');
 assert(adminMain.includes("analyst: ['overview', 'players', 'audit', 'leaderboard']"), 'analyst role must remain read-only and limited to overview, players, audit, and leaderboard tabs');
+assert(adminMain.includes('if (!allowedTabs.has(tab))'), 'admin tab loading must reject tabs outside the verified role allowlist');
 const backendApp = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
 assert(backendApp.includes("app.delete('/api/v1/account'") && backendApp.includes('email_verification_required'), 'backend must implement verified-email self-service account deletion');
 assert(backendApp.includes("app.post('/api/v1/attempts/failure'") && backendApp.includes('record_level_attempt_failure_idempotent'), 'backend must authorize and idempotently record failed answers');
