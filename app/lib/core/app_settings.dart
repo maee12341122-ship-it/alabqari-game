@@ -20,8 +20,6 @@ class AppSettingsController extends ChangeNotifier {
   static const _highContrastKey = 'alabqari.settings.high_contrast.v1';
 
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
-  // Retain the light-theme preference as the single source of truth.
-  // It is intentionally never set to dark or system mode.
   String _theme = 'light';
   double _textScale = 1;
   bool _soundEnabled = true;
@@ -33,8 +31,8 @@ class AppSettingsController extends ChangeNotifier {
 
   bool get loaded => _loaded;
   // AL ABQARI uses one consistent light appearance across every screen.
-  ThemeMode get themeMode => _theme == 'light' ? ThemeMode.light : ThemeMode.light;
-  String get themePreference => _theme;
+  ThemeMode get themeMode => ThemeMode.light;
+  String get themePreference => 'light';
   double get textScale => _textScale;
   bool get soundEnabled => _soundEnabled;
   bool get hapticsEnabled => _hapticsEnabled;
@@ -55,6 +53,7 @@ class AppSettingsController extends ChangeNotifier {
       // A user may change settings while a slow platform store is loading.
       // Do not overwrite those newer choices with the older snapshot.
       if (!_changedBeforeLoad) {
+        _theme = 'light';
         _textScale = savedTextScale.clamp(0.9, 1.3).toDouble();
         _soundEnabled = savedSound;
         _hapticsEnabled = savedHaptics;
@@ -89,7 +88,7 @@ class AppSettingsController extends ChangeNotifier {
     _changedBeforeLoad = true;
     _theme = 'light';
     notifyListeners();
-    await _persist(_preferences.setString(_themeKey, _theme));
+    await _persist(_preferences.setString(_themeKey, 'light'));
   }
 
   Future<void> setTextScale(double value) async {
