@@ -69,6 +69,17 @@ if [[ -f "$web_manifest" ]]; then
   sed -i.bak 's/"short_name": "alabqari"/"short_name": "العبقري"/' "$web_manifest"
   rm -f "${web_manifest}.bak"
 fi
+python3 - <<'PY_MODEL_VIEWER'
+from pathlib import Path
+index = Path("web/index.html")
+source = index.read_text(encoding="utf-8")
+script = '<script type="module" src="./assets/packages/model_viewer_plus/assets/model-viewer.min.js" defer></script>'
+if script not in source:
+    if "</head>" not in source:
+        raise SystemExit("web/index.html is missing </head>; cannot register the 3D viewer safely.")
+    source = source.replace("</head>", f"  {script}\n</head>", 1)
+    index.write_text(source, encoding="utf-8")
+PY_MODEL_VIEWER
 
 for density in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
   mkdir -p "android/app/src/main/res/mipmap-${density}"

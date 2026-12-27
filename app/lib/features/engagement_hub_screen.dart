@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/mascot_catalog.dart';
+import '../widgets/mascot_3d_preview.dart';
 import '../core/local_game_database.dart';
 import '../core/firebase_config.dart';
 import '../core/push_notification_service.dart';
@@ -1099,6 +1100,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   ) async {
     final cosmeticKey = grants['cosmetic_key']?.toString();
     final asset = _mascotAssetForCosmetic(cosmeticKey);
+    final model = AbqariMascotCatalog.modelForCosmetic(cosmeticKey);
     final emoji = grants['emoji']?.toString() ?? '✨';
     final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
     await showDialog<void>(
@@ -1118,15 +1120,22 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                   color: AbqariColors.sky,
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: asset == null
-                    ? Center(child: Text(emoji, style: const TextStyle(fontSize: 76)))
-                    : Image.asset(
-                        asset,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => Center(
-                          child: Text(emoji, style: const TextStyle(fontSize: 76)),
-                        ),
-                      ),
+                child: model != null
+                    ? Mascot3DPreview(
+                        modelAsset: model,
+                        alt: product['title_ar']?.toString() ?? 'شخصية من مغامرة المحيط',
+                        posterAsset: asset,
+                        backgroundColor: AbqariColors.sky,
+                      )
+                    : asset == null
+                        ? Center(child: Text(emoji, style: const TextStyle(fontSize: 76)))
+                        : Image.asset(
+                            asset,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => Center(
+                              child: Text(emoji, style: const TextStyle(fontSize: 76)),
+                            ),
+                          ),
               ),
               const SizedBox(height: 10),
               Text(product['description_ar']?.toString() ?? '', textAlign: TextAlign.center),

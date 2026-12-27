@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/local_progress_store.dart';
 import '../core/mascot_catalog.dart';
+import '../widgets/mascot_3d_preview.dart';
 import '../core/theme.dart';
 
 class StoreScreen extends StatefulWidget {
@@ -134,7 +135,9 @@ class _StoreScreenState extends State<StoreScreen> {
     final grants = product['grants'] is Map
         ? Map<String, dynamic>.from(product['grants'] as Map)
         : <String, dynamic>{};
-    final asset = _mascotAssetForCosmetic(grants['cosmetic_key']?.toString());
+    final cosmeticKey = grants['cosmetic_key']?.toString();
+    final asset = _mascotAssetForCosmetic(cosmeticKey);
+    final model = AbqariMascotCatalog.modelForCosmetic(cosmeticKey);
     final emoji = grants['emoji']?.toString() ?? '🌊';
     await showDialog<void>(
       context: context,
@@ -155,13 +158,20 @@ class _StoreScreenState extends State<StoreScreen> {
                   border: Border.all(color: AbqariColors.turquoise.withValues(alpha: 0.35)),
                 ),
                 alignment: Alignment.center,
-                child: asset == null
-                    ? Text(emoji, style: const TextStyle(fontSize: 82))
-                    : Image.asset(
-                        asset,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 82)),
-                      ),
+                child: model != null
+                    ? Mascot3DPreview(
+                        modelAsset: model,
+                        alt: product['title_ar']?.toString() ?? 'شخصية من مغامرة المحيط',
+                        posterAsset: asset,
+                        backgroundColor: AbqariColors.sky,
+                      )
+                    : asset == null
+                        ? Text(emoji, style: const TextStyle(fontSize: 82))
+                        : Image.asset(
+                            asset,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 82)),
+                          ),
               ),
               if ((product['description_ar']?.toString() ?? '').isNotEmpty) ...[
                 const SizedBox(height: 12),

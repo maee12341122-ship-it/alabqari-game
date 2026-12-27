@@ -25,6 +25,30 @@ class AbqariMascotCatalog {
     'cosmetic_fox_avatar': 'assets/images/mascots/fox_ocean.png',
   };
 
+  static const Map<String, String> _modelAssets = {
+    'ocean_octopus': 'assets/models/mascots/ocean_octopus.glb',
+    'ocean_turtle': 'assets/models/mascots/ocean_turtle.glb',
+    'fox_avatar': 'assets/models/mascots/ocean_fox.glb',
+    'fox': 'assets/models/mascots/ocean_fox.glb',
+    'owl_avatar': 'assets/models/mascots/ocean_owl.glb',
+    'owl': 'assets/models/mascots/ocean_owl.glb',
+    'cosmetic_owl_avatar': 'assets/models/mascots/ocean_owl.glb',
+    'robot_avatar': 'assets/models/mascots/ocean_robot.glb',
+    'robot': 'assets/models/mascots/ocean_robot.glb',
+    'cosmetic_robot_avatar': 'assets/models/mascots/ocean_robot.glb',
+    'ocean_whale_pirate': 'assets/models/mascots/pirate_whale.glb',
+    'ocean_dragon': 'assets/models/mascots/ocean_dragon.glb',
+    'ocean_phoenix': 'assets/models/mascots/ocean_phoenix.glb',
+    // Standalone 3D previews for purchasable accessory slots.
+    'ocean_hat': 'assets/models/mascots/ocean_hat.glb',
+    'ocean_glasses': 'assets/models/mascots/ocean_glasses.glb',
+    'ocean_outfit': 'assets/models/mascots/ocean_outfit.glb',
+    'ocean_frame': 'assets/models/mascots/ocean_frame.glb',
+    'ocean_background': 'assets/models/mascots/ocean_background.glb',
+    'ocean_companion': 'assets/models/mascots/ocean_companion.glb',
+    'ocean_win_effect': 'assets/models/mascots/ocean_win_effect.glb',
+  };
+
   static const List<String> worldAssets = [
     'assets/images/mascots/octopus.png',
     'assets/images/mascots/turtle.png',
@@ -39,6 +63,11 @@ class AbqariMascotCatalog {
   static String? assetForAvatar(String? key) => key == null ? null : _avatarAssets[key];
 
   static String? assetForCosmetic(String? key) => assetForAvatar(key);
+
+  static String? modelForAvatar(String? key) =>
+      key == null ? null : _modelAssets[key];
+
+  static String? modelForCosmetic(String? key) => modelForAvatar(key);
 
   static String worldAssetAt(int index) => worldAssets[index % worldAssets.length];
 }

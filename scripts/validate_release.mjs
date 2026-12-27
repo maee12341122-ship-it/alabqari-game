@@ -288,6 +288,43 @@ for (const key of ['ocean_octopus', 'ocean_turtle', 'fox_avatar', 'owl_avatar', 
   assert(mascotCatalogSource.includes(`'${key}'`), `canonical mascot catalog missing ${key}`);
 }
 assert(mascotCatalogSource.includes('worldAssetAt') && mascotCatalogSource.includes('bird_avatar'), 'mascot catalog must provide world artwork and preserve legacy avatar aliases');
+const mascotModelFiles = [
+  'ocean_octopus.glb', 'ocean_turtle.glb', 'ocean_fox.glb', 'ocean_owl.glb',
+  'ocean_robot.glb', 'pirate_whale.glb', 'ocean_dragon.glb', 'ocean_phoenix.glb',
+  'ocean_hat.glb', 'ocean_glasses.glb', 'ocean_outfit.glb', 'ocean_frame.glb',
+  'ocean_background.glb', 'ocean_companion.glb', 'ocean_win_effect.glb',
+];
+for (const model of mascotModelFiles) {
+  const modelPath = path.join(root, 'app/assets/models/mascots', model);
+  assert(fs.existsSync(modelPath), `missing GLB mascot or cosmetic model ${model}`);
+  const bytes = fs.readFileSync(modelPath);
+  assert(bytes.length > 32 && bytes.toString('ascii', 0, 4) === 'glTF', `invalid GLB header for ${model}`);
+  assert(bytes.readUInt32LE(8) === bytes.length, `invalid GLB total length for ${model}`);
+  const jsonChunkLength = bytes.readUInt32LE(12);
+  assert(bytes.readUInt32LE(16) === 0x4E4F534A, `missing GLB JSON chunk for ${model}`);
+  let gltf;
+  try { gltf = JSON.parse(bytes.toString('utf8', 20, 20 + jsonChunkLength).trim()); }
+  catch { fail(`invalid GLB JSON chunk for ${model}`); }
+  assert(gltf.asset?.version === '2.0' && Array.isArray(gltf.meshes) && gltf.meshes.length > 0, `GLB ${model} must contain glTF 2.0 meshes`);
+  assert(Array.isArray(gltf.nodes) && gltf.nodes.length > 0 && Array.isArray(gltf.scenes), `GLB ${model} must contain a scene graph`);
+}
+for (const key of ['ocean_octopus', 'ocean_turtle', 'fox_avatar', 'owl_avatar', 'robot_avatar', 'ocean_whale_pirate', 'ocean_dragon', 'ocean_phoenix', 'ocean_hat', 'ocean_glasses', 'ocean_outfit', 'ocean_frame', 'ocean_background', 'ocean_companion', 'ocean_win_effect']) {
+  assert(mascotCatalogSource.includes(`'${key}'`), `3D model catalog missing ${key}`);
+}
+const mascotPubspec = fs.readFileSync(path.join(root, 'app/pubspec.yaml'), 'utf8');
+assert(mascotPubspec.includes('model_viewer_plus: 1.10.0') && mascotPubspec.includes('assets/models/mascots/'), 'Flutter must bundle the GLB viewer dependency and models');
+const viewerSource = fs.readFileSync(path.join(root, 'app/lib/widgets/mascot_3d_preview.dart'), 'utf8');
+assert(viewerSource.includes('ModelViewer(') && viewerSource.includes('cameraControls: true') && viewerSource.includes('autoRotate: true'), 'mascot previews must use interactive 3D camera and rotation');
+const bootstrapSource = fs.readFileSync(path.join(root, 'app/tool/bootstrap_platforms.sh'), 'utf8');
+assert(bootstrapSource.includes('model-viewer.min.js') && bootstrapSource.includes('PY_MODEL_VIEWER'), 'web bootstrap must register the bundled model-viewer component');
+const manifestSource = fs.readFileSync(path.join(root, 'app/android/app/src/main/AndroidManifest.xml'), 'utf8');
+const networkConfig = fs.readFileSync(path.join(root, 'app/android/app/src/main/res/xml/network_security_config.xml'), 'utf8');
+assert(manifestSource.includes('android:networkSecurityConfig="@xml/network_security_config"') && networkConfig.includes('localhost') && networkConfig.includes('127.0.0.1'), 'Android must allow cleartext only for the local 3D viewer bridge');
+const mascotAndroidGradle = fs.readFileSync(path.join(root, 'app/android/app/build.gradle.kts'), 'utf8');
+assert(/minSdk\s*=\s*24/.test(mascotAndroidGradle), 'model_viewer_plus requires Android minSdk 24');
+const mascotAccountScreenSource = fs.readFileSync(path.join(root, 'app/lib/features/account_screen.dart'), 'utf8');
+assert(mascotAccountScreenSource.includes("active_cosmetic_key,active_cosmetics") && mascotAccountScreenSource.includes('_avatarModel'), 'account screen must load active avatar and accessory slots');
+assert(mascotAccountScreenSource.includes('_previewEquippedCosmetic') && mascotAccountScreenSource.includes('ActionChip'), 'equipped cosmetic slots must open their own 3D preview');
 for (const world of catalog.worlds) {
   const worldSql = world.slug === 'maze' ? mazeSql : (['focus','knowledge','vocabulary'].includes(world.slug) ? ({focus:focusSql,knowledge:knowledgeSql,vocabulary:vocabularySql}[world.slug]) : (['classification','adventure'].includes(world.slug) ? completeSql : seed));
   assert(worldSql.includes(world.id), `SQL content migrations missing world id ${world.id}`);

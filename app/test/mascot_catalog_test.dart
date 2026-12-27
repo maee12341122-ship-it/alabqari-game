@@ -35,6 +35,39 @@ void main() {
           'assets/images/mascots/robot_ocean.png');
     });
 
+    test('maps all eight ocean characters and legacy aliases to GLB models', () {
+      const expected = <String, String>{
+        'ocean_octopus': 'assets/models/mascots/ocean_octopus.glb',
+        'ocean_turtle': 'assets/models/mascots/ocean_turtle.glb',
+        'fox_avatar': 'assets/models/mascots/ocean_fox.glb',
+        'owl_avatar': 'assets/models/mascots/ocean_owl.glb',
+        'robot_avatar': 'assets/models/mascots/ocean_robot.glb',
+        'ocean_whale_pirate': 'assets/models/mascots/pirate_whale.glb',
+        'ocean_dragon': 'assets/models/mascots/ocean_dragon.glb',
+        'ocean_phoenix': 'assets/models/mascots/ocean_phoenix.glb',
+      };
+      for (final entry in expected.entries) {
+        expect(AbqariMascotCatalog.modelForAvatar(entry.key), entry.value);
+      }
+      expect(AbqariMascotCatalog.modelForAvatar('fox'), expected['fox_avatar']);
+      expect(AbqariMascotCatalog.modelForAvatar('owl'), expected['owl_avatar']);
+      expect(AbqariMascotCatalog.modelForAvatar('robot'), expected['robot_avatar']);
+      const accessories = <String, String>{
+        'ocean_hat': 'assets/models/mascots/ocean_hat.glb',
+        'ocean_glasses': 'assets/models/mascots/ocean_glasses.glb',
+        'ocean_outfit': 'assets/models/mascots/ocean_outfit.glb',
+        'ocean_frame': 'assets/models/mascots/ocean_frame.glb',
+        'ocean_background': 'assets/models/mascots/ocean_background.glb',
+        'ocean_companion': 'assets/models/mascots/ocean_companion.glb',
+        'ocean_win_effect': 'assets/models/mascots/ocean_win_effect.glb',
+      };
+      for (final entry in accessories.entries) {
+        expect(AbqariMascotCatalog.modelForCosmetic(entry.key), entry.value);
+      }
+      expect(AbqariMascotCatalog.modelForAvatar('bird_avatar'), isNull);
+      expect(AbqariMascotCatalog.modelForAvatar('unknown'), isNull);
+    });
+
     test('returns no image for unknown keys and cycles world art safely', () {
       expect(AbqariMascotCatalog.assetForAvatar('unknown'), isNull);
       expect(AbqariMascotCatalog.worldAssetAt(0),

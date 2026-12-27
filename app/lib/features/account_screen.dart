@@ -13,6 +13,7 @@ import '../core/local_progress_store.dart';
 import '../core/push_notification_service.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
+import '../widgets/mascot_3d_preview.dart';
 import 'achievements_screen.dart';
 import 'levels_screen.dart';
 import 'settings_screen.dart';
@@ -44,6 +45,7 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _playerName;
   String? _avatarKey;
   String? _activeCosmeticAvatarKey;
+  Map<String, String> _activeCosmetics = const {};
   String? _resumeLevelId;
   GameCatalog? _catalog;
   Map<String, int> _worldCompleted = const {};
@@ -77,6 +79,7 @@ class _AccountScreenState extends State<AccountScreen> {
             _playerName = null;
             _avatarKey = null;
             _activeCosmeticAvatarKey = null;
+            _activeCosmetics = const {};
             _cloudSnapshotLoaded = false;
             _syncPending = false;
           });
@@ -171,7 +174,7 @@ class _AccountScreenState extends State<AccountScreen> {
         client.from('player_profiles')
             .select('display_name,avatar_key').eq('id', playerId).maybeSingle(),
         client.from('player_settings')
-            .select('active_cosmetic_key').eq('player_id', playerId).maybeSingle(),
+            .select('active_cosmetic_key,active_cosmetics').eq('player_id', playerId).maybeSingle(),
       ]).timeout(const Duration(seconds: 8));
       if (!mounted) return;
       final row = rows[0] is Map ? Map<String, dynamic>.from(rows[0] as Map) : null;
@@ -181,6 +184,9 @@ class _AccountScreenState extends State<AccountScreen> {
         _playerName = row['display_name']?.toString();
         _avatarKey = row['avatar_key']?.toString();
         _activeCosmeticAvatarKey = settings?['active_cosmetic_key']?.toString();
+        _activeCosmetics = settings?['active_cosmetics'] is Map
+            ? (settings!['active_cosmetics'] as Map).map((key, value) => MapEntry(key.toString(), value.toString()))
+            : const {};
       });
     } catch (_) {
       // Profile details are optional; local game progress remains available.
@@ -490,6 +496,7 @@ class _AccountScreenState extends State<AccountScreen> {
           _playerName = null;
           _avatarKey = null;
           _activeCosmeticAvatarKey = null;
+          _activeCosmetics = const {};
           _codeSent = false;
           _cloudSnapshotLoaded = false;
         });
@@ -502,6 +509,78 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   String? get _avatarAsset => AbqariMascotCatalog.assetForAvatar(_activeCosmeticAvatarKey ?? _avatarKey);
+
+  String? get _avatarModel => AbqariMascotCatalog.modelForAvatar(_activeCosmeticAvatarKey ?? _avatarKey);
+
+  Future<void> _previewEquippedCosmetic({
+    required String label,
+    required String cosmeticKey,
+  }) async {
+    final model = AbqariMascotCatalog.modelForCosmetic(cosmeticKey);
+    if (model == null) {
+      _show('لا تتوفر معاينة ثلاثية الأبعاد لهذا العنصر بعد.');
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('معاينة $label'),
+        content: SizedBox(
+          width: 260,
+          height: 250,
+          child: Mascot3DPreview(
+            modelAsset: model,
+            alt: label,
+            backgroundColor: AbqariColors.sky,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _equippedCosmeticBadges() {
+    const slots = <String, (String, String)>{
+      'hat': ('القبعة', '🧢'),
+      'glasses': ('النظارات', '🥽'),
+      'outfit': ('الملابس', '🦺'),
+      'frame': ('الإطار', '🖼️'),
+      'background': ('الخلفية', '🪸'),
+      'companion': ('المرافق', '🐠'),
+      'win_effect': ('أثر الفوز', '✨'),
+    };
+    final equipped = _activeCosmetics.entries
+        .where((entry) => entry.key != 'avatar' && slots.containsKey(entry.key))
+        .toList(growable: false);
+    if (equipped.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Wrap(
+        spacing: 7,
+        runSpacing: 7,
+        children: equipped.map((entry) {
+          final (label, emoji) = slots[entry.key]!;
+          return ActionChip(
+            visualDensity: VisualDensity.compact,
+            avatar: Text(emoji, style: const TextStyle(fontSize: 14)),
+            label: Text(label),
+            backgroundColor: Colors.white.withValues(alpha: 0.14),
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.24)),
+            labelStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+            onPressed: () => _previewEquippedCosmetic(
+              label: label,
+              cosmeticKey: entry.value,
+            ),
+          );
+        }).toList(growable: false),
+      ),
+    );
+  }
 
   String get _avatarEmoji => switch (_activeCosmeticAvatarKey ?? _avatarKey) {
         'ocean_octopus' => '🐙',
@@ -603,61 +682,78 @@ class _AccountScreenState extends State<AccountScreen> {
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [BoxShadow(color: AbqariColors.navy.withValues(alpha: 0.16), blurRadius: 18, offset: const Offset(0, 8))],
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  CircleAvatar(
-                    radius: 29,
-                    backgroundColor: Colors.white.withValues(alpha: 0.16),
-                    child: _avatarAsset == null
-                        ? Text(_avatarEmoji, style: const TextStyle(fontSize: 28))
-                        : Padding(
-                            padding: const EdgeInsets.all(3),
-                            child: Image.asset(
-                              _avatarAsset!,
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, _, _) => Text(_avatarEmoji, style: const TextStyle(fontSize: 28)),
-                            ),
-                          ),
-                  ),
-                  const SizedBox(width: 13),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user == null ? 'لاعب العبقري' : (_playerName?.trim().isNotEmpty == true ? _playerName! : 'لاعب العبقري'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          user == null ? 'تلعب الآن بوضع الضيف' : (_accountEmail ?? user.email ?? ''),
-                          textDirection: user == null ? TextDirection.rtl : TextDirection.ltr,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 7),
-                        Row(
+                  Row(
+                    children: [
+                      SizedBox(
+                        width: 82,
+                        height: 82,
+                        child: _avatarModel == null
+                            ? CircleAvatar(
+                                radius: 41,
+                                backgroundColor: Colors.white.withValues(alpha: 0.16),
+                                child: _avatarAsset == null
+                                    ? Text(_avatarEmoji, style: const TextStyle(fontSize: 28))
+                                    : Padding(
+                                        padding: const EdgeInsets.all(3),
+                                        child: Image.asset(
+                                          _avatarAsset!,
+                                          fit: BoxFit.contain,
+                                          errorBuilder: (_, _, _) => Text(_avatarEmoji, style: const TextStyle(fontSize: 28)),
+                                        ),
+                                      ),
+                              )
+                            : Mascot3DPreview(
+                                modelAsset: _avatarModel!,
+                                alt: _playerName ?? 'شخصية اللاعب',
+                                posterAsset: _avatarAsset,
+                                backgroundColor: Colors.transparent,
+                              ),
+                      ),
+                      const SizedBox(width: 13),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(user == null ? Icons.phone_android_rounded : Icons.verified_rounded, color: AbqariColors.gold, size: 15),
-                            const SizedBox(width: 5),
                             Text(
-                              user == null ? 'تقدم محفوظ على الجهاز' : 'حساب متصل بالبريد',
-                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                              user == null ? 'لاعب العبقري' : (_playerName?.trim().isNotEmpty == true ? _playerName! : 'لاعب العبقري'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              user == null ? 'تلعب الآن بوضع الضيف' : (_accountEmail ?? user.email ?? ''),
+                              textDirection: user == null ? TextDirection.rtl : TextDirection.ltr,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 7),
+                            Row(
+                              children: [
+                                Icon(user == null ? Icons.phone_android_rounded : Icons.verified_rounded, color: AbqariColors.gold, size: 15),
+                                const SizedBox(width: 5),
+                                Text(
+                                  user == null ? 'تقدم محفوظ على الجهاز' : 'حساب متصل بالبريد',
+                                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
-                    ),
+                      ),
+                      if (user != null)
+                        IconButton(
+                          tooltip: 'تعديل الاسم',
+                          onPressed: _savingName ? null : _editDisplayName,
+                          icon: const Icon(Icons.edit_rounded, color: Colors.white),
+                        ),
+                    ],
                   ),
-                  if (user != null)
-                    IconButton(
-                      tooltip: 'تعديل الاسم',
-                      onPressed: _savingName ? null : _editDisplayName,
-                      icon: const Icon(Icons.edit_rounded, color: Colors.white),
-                    ),
+                  _equippedCosmeticBadges(),
                 ],
               ),
             ),
