@@ -18,9 +18,9 @@ Future<void> alabqariFirebaseBackgroundHandler(RemoteMessage message) async {
   // the source of truth and is fetched by the app when the user opens it.
 }
 
-/// Binds an authenticated player to the device's current FCM registration token.
-/// Token refreshes are sent to the trusted API; no Firebase service credential
-/// is ever shipped with the Flutter application.
+/// Binds an authenticated player to the device's Firebase Installation ID.
+/// The backend supports legacy FCM tokens during rollout, but new app builds
+/// register FIDs and the trusted server sends with the matching FID field.
 class PushNotificationService {
   PushNotificationService._();
   static final PushNotificationService instance = PushNotificationService._();
@@ -28,12 +28,14 @@ class PushNotificationService {
   static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   final ApiClient _api = ApiClient();
-  StreamSubscription<String>? _tokenSubscription;
+  StreamSubscription<String>? _fidSubscription;
+  StreamSubscription<String>? _unregisteredSubscription;
   StreamSubscription<RemoteMessage>? _openedSubscription;
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
   String? _playerId;
   String? _accessToken;
   String? _deviceId;
+  String? _installationId;
   bool _initialized = false;
 
   Future<bool> initialize() async {
@@ -70,12 +72,15 @@ class PushNotificationService {
       _accessToken = accessToken;
       _deviceId = deviceId;
       final messaging = FirebaseMessaging.instance;
+
       await _openedSubscription?.cancel();
       _openedSubscription = FirebaseMessaging.onMessageOpenedApp.listen(_openNotifications);
       await _foregroundSubscription?.cancel();
       _foregroundSubscription = FirebaseMessaging.onMessage.listen(_showForegroundNotification);
+
       final initialMessage = await messaging.getInitialMessage();
       if (initialMessage != null) _openNotifications(initialMessage);
+
       var permission = await messaging.getNotificationSettings();
       final isAuthorized = permission.authorizationStatus == AuthorizationStatus.authorized ||
           permission.authorizationStatus == AuthorizationStatus.provisional;
@@ -92,17 +97,34 @@ class PushNotificationService {
         return false;
       }
 
-      final token = await messaging.getToken(
+      final registration = Completer<bool>();
+      await _fidSubscription?.cancel();
+      _fidSubscription = messaging.onRegistered.listen((fid) {
+        _installationId = fid;
+        unawaited(_register(fid).then((registered) {
+          if (!registration.isCompleted) registration.complete(registered);
+        }));
+      }, onError: (Object error) {
+        debugPrint('Firebase Installation ID registration failed: $error');
+        if (!registration.isCompleted) registration.complete(false);
+      });
+
+      await _unregisteredSubscription?.cancel();
+      _unregisteredSubscription = messaging.onUnregistered.listen((fid) {
+        if (_installationId == fid) _installationId = null;
+        unawaited(_unregisterFid(fid));
+      });
+
+      // The FID arrives asynchronously through onRegistered. Subscribe first,
+      // then call register; this is required on Web and refreshes the callback
+      // on Android after notification permission has been granted.
+      await messaging.register(
         vapidKey: kIsWeb ? AbqariFirebaseConfig.webVapidKey : null,
       );
-      if (token == null || token.isEmpty) return false;
-      final registered = await _register(token);
-
-      await _tokenSubscription?.cancel();
-      _tokenSubscription = messaging.onTokenRefresh.listen((nextToken) {
-        unawaited(_register(nextToken));
-      });
-      return registered;
+      return registration.future.timeout(
+        const Duration(seconds: 15),
+        onTimeout: () => false,
+      );
     } catch (error) {
       debugPrint('Push registration is unavailable: $error');
       return false;
@@ -127,73 +149,67 @@ class PushNotificationService {
     ));
   }
 
-  Future<bool> _register(String token) async {
+  Future<bool> _register(String fid) async {
     final playerId = _playerId;
     final accessToken = _accessToken;
     final deviceId = _deviceId;
     if (playerId == null || accessToken == null || deviceId == null) return false;
     try {
-      await _api.registerDeviceToken(
+      await _api.registerDeviceFid(
         accessToken: accessToken,
         playerId: playerId,
         deviceId: deviceId,
-        token: token,
+        fid: fid,
         platform: kIsWeb ? 'web' : 'android',
       );
       return true;
     } catch (error) {
-      debugPrint('Push token sync failed: $error');
+      debugPrint('Push installation ID sync failed: $error');
       return false;
     }
   }
 
-  Future<void> unbind() async {
+  Future<void> _unregisterFid(String fid) async {
     final playerId = _playerId;
     final accessToken = _accessToken;
     final deviceId = _deviceId;
-    if (AbqariFirebaseConfig.isConfigured) {
-      try {
-        if (await initialize()) {
-          final messaging = FirebaseMessaging.instance;
-          if (playerId != null && accessToken != null && deviceId != null) {
-            try {
-              final token = await messaging.getToken(
-                vapidKey: kIsWeb ? AbqariFirebaseConfig.webVapidKey : null,
-              );
-              if (token != null && token.isNotEmpty) {
-                await _api.unregisterDeviceToken(
-                  accessToken: accessToken,
-                  playerId: playerId,
-                  deviceId: deviceId,
-                  token: token,
-                );
-              }
-            } catch (error) {
-              // If the API is offline, still revoke the local FCM token below;
-              // this prevents a shared device from receiving the old account's
-              // pushes while the server-side registration is awaiting cleanup.
-              debugPrint('Push device unregister request failed: $error');
-            }
-          }
-          await messaging.deleteToken();
-        }
-      } catch (error) {
-        debugPrint('Push token removal failed: $error');
-      }
+    if (playerId == null || accessToken == null || deviceId == null) return;
+    try {
+      await _api.unregisterDeviceFid(
+        accessToken: accessToken,
+        playerId: playerId,
+        deviceId: deviceId,
+        fid: fid,
+      );
+    } catch (error) {
+      debugPrint('Push installation ID unregister request failed: $error');
     }
-    await _tokenSubscription?.cancel();
+  }
+
+  Future<void> unbind() async {
+    final fid = _installationId;
+    if (fid != null) {
+      // Detach the FID from this player but keep the Firebase installation
+      // registered. A later account login on the same device can bind it again.
+      await _unregisterFid(fid);
+    }
+    await _fidSubscription?.cancel();
+    await _unregisteredSubscription?.cancel();
     await _openedSubscription?.cancel();
     await _foregroundSubscription?.cancel();
-    _tokenSubscription = null;
+    _fidSubscription = null;
+    _unregisteredSubscription = null;
     _openedSubscription = null;
     _foregroundSubscription = null;
     _playerId = null;
     _accessToken = null;
     _deviceId = null;
+    _installationId = null;
   }
 
   void dispose() {
-    unawaited(_tokenSubscription?.cancel());
+    unawaited(_fidSubscription?.cancel());
+    unawaited(_unregisteredSubscription?.cancel());
     unawaited(_openedSubscription?.cancel());
     unawaited(_foregroundSubscription?.cancel());
     _api.close();

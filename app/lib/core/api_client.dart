@@ -152,6 +152,34 @@ class ApiClient {
     }, accessToken);
   }
 
+  Future<void> registerDeviceFid({
+    required String accessToken,
+    required String playerId,
+    required String deviceId,
+    required String fid,
+    required String platform,
+  }) async {
+    await _post('/api/v1/devices/register-fid', {
+      'playerId': playerId,
+      'deviceId': deviceId,
+      'fid': fid,
+      'platform': platform,
+    }, accessToken);
+  }
+
+  Future<void> unregisterDeviceFid({
+    required String accessToken,
+    required String playerId,
+    required String deviceId,
+    required String fid,
+  }) async {
+    await _post('/api/v1/devices/unregister-fid', {
+      'playerId': playerId,
+      'deviceId': deviceId,
+      'fid': fid,
+    }, accessToken);
+  }
+
 
   Future<Map<String, dynamic>> _get(String path, String accessToken) async {
     final response = await _client.get(

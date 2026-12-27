@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:sembast/sembast.dart';
 import 'package:sembast/sembast_memory.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,8 +13,7 @@ import 'platform/local_database_factory_stub.dart'
 /// `sembast_web`. SharedPreferences remains only as the legacy migration source
 /// and for non-critical presentation settings.
 class LocalGameDatabase {
-  LocalGameDatabase._(this._database, {SharedPreferencesAsync? legacy})
-      : _legacy = legacy;
+  LocalGameDatabase._(this._database, {this._legacy});
 
   static const String databaseName = 'alabqari_game_v1.db';
   static const String _storeName = 'game_key_value';
@@ -74,11 +72,26 @@ class LocalGameDatabase {
     return instance;
   }
 
-  /// Test-only constructor that uses an in-memory Sembast database.
+  /// Test-only constructor that uses an isolated in-memory Sembast database.
   @visibleForTesting
   static Future<LocalGameDatabase> createInMemoryForTest() async {
     final database = await newDatabaseFactoryMemory().openDatabase('alabqari-test');
     return LocalGameDatabase._(database);
+  }
+
+  /// Installs an in-memory database behind [instance] for service tests.
+  /// This keeps tests away from path_provider, IndexedDB and device files.
+  @visibleForTesting
+  static Future<LocalGameDatabase> installInMemoryForTest() async {
+    final current = _instance;
+    if (current != null) await current._database.close();
+    _opening = null;
+    final database = await newDatabaseFactoryMemory().openDatabase(
+      'alabqari-service-test',
+    );
+    final replacement = LocalGameDatabase._(database);
+    _instance = replacement;
+    return replacement;
   }
 
   bool _isGameplayKey(String key) =>
@@ -134,7 +147,7 @@ class LocalGameDatabase {
     if (row == null || !row.containsKey('value')) return null;
     final value = row['value'];
     if (value == null) return null;
-    if (value is T) return value;
+    if (value is T) return value as T;
     throw StateError('Local database value has an unexpected type for $key.');
   }
 
