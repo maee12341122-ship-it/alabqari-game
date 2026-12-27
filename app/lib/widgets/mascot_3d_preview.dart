@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:model_viewer_plus/model_viewer_plus.dart';
 
@@ -25,6 +26,23 @@ class Mascot3DPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // model_viewer_plus uses a native WebView on Android/iOS and a web
+    // component in browsers. Desktop and widget-test environments do not
+    // provide that platform implementation, so keep the same character
+    // visible through its bundled poster instead of throwing during startup.
+    final supportsModelViewer = kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!supportsModelViewer) {
+      final poster = posterAsset;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: poster == null
+            ? const SizedBox.shrink()
+            : Image.asset(poster, fit: BoxFit.contain),
+      );
+    }
+
     final reduceMotion = AppSettingsController.instance.reduceMotion;
     return ClipRRect(
       borderRadius: BorderRadius.circular(22),
