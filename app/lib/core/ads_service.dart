@@ -7,8 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_config.dart';
 import 'local_progress_store.dart';
 
-/// Rewarded ads are optional and disabled unless ENABLE_ADS=true is supplied.
-/// The built-in ad unit is Google's test unit and must never be treated as revenue.
+/// Ads are optional and disabled unless ENABLE_ADS=true is supplied.
+/// Child/unknown-age profiles receive child age treatment and G-rated inventory.
 class AdsService {
   AdsService._();
   static final AdsService instance = AdsService._();
@@ -29,24 +29,30 @@ class AdsService {
       enabled && defaultTargetPlatform == TargetPlatform.android &&
       _initialized && _consentAllowsAds;
 
+  /// Ads are available to every profile. The request receives age treatment
+  /// based on the active profile; guests and unknown profiles default to child.
   Future<void> initialize() async {
     if (!enabled || defaultTargetPlatform != TargetPlatform.android ||
         kIsWeb || _initialized || _initializing) {
       return;
     }
-    // Lock before awaiting the profile lookup so Home and Account cannot
-    // launch duplicate UMP flows at the same time.
     _initializing = true;
     try {
-      if (!(await _activePlayerIsAdult())) return;
-      final canRequest = await _gatherConsent()
-          .timeout(const Duration(seconds: 10), onTimeout: () => false);
-      if (!canRequest) return;
+      final ageTreatment = await _activePlayerAgeTreatment();
+      final underAge = ageTreatment != AgeRestrictedTreatment.unspecified;
+
+      // Apply age and content safeguards before initializing the SDK.
       await MobileAds.instance.updateRequestConfiguration(
         RequestConfiguration(
           maxAdContentRating: MaxAdContentRating.g,
+          ageRestrictedTreatment: ageTreatment,
         ),
       );
+
+      final canRequest = await _gatherConsent(underAge: underAge)
+          .timeout(const Duration(seconds: 10), onTimeout: () => false);
+      if (!canRequest) return;
+
       await MobileAds.instance.initialize()
           .timeout(const Duration(seconds: 20));
       _consentAllowsAds = true;
@@ -59,10 +65,42 @@ class AdsService {
     }
   }
 
-  Future<bool> _gatherConsent() async {
+  Future<AgeRestrictedTreatment> _activePlayerAgeTreatment() async {
+    // A guest, offline session, or missing age declaration is treated
+    // conservatively as a child rather than silently enabling adult ads.
+    if (!AppConfig.supabaseConfigured) return AgeRestrictedTreatment.child;
+    try {
+      final playerId = await LocalProgressStore().activePlayerId();
+      if (playerId == null ||
+          Supabase.instance.client.auth.currentUser == null) {
+        return AgeRestrictedTreatment.child;
+      }
+      final profile = await Supabase.instance.client
+          .from('player_profiles')
+          .select('player_kind,age_band')
+          .eq('id', playerId)
+          .maybeSingle();
+      final kind = profile?['player_kind']?.toString().toLowerCase();
+      final band = profile?['age_band']?.toString().toLowerCase();
+      if (kind == 'child' || band == 'child' || band == 'under_13') {
+        return AgeRestrictedTreatment.child;
+      }
+      if (band == 'teen' || band == 'adolescent') {
+        return AgeRestrictedTreatment.teen;
+      }
+      if (kind == 'adult' && band == 'adult') {
+        return AgeRestrictedTreatment.unspecified;
+      }
+      return AgeRestrictedTreatment.child;
+    } catch (_) {
+      return AgeRestrictedTreatment.child;
+    }
+  }
+
+  Future<bool> _gatherConsent({required bool underAge}) async {
     final result = Completer<bool>();
     ConsentInformation.instance.requestConsentInfoUpdate(
-      ConsentRequestParameters(),
+      ConsentRequestParameters(tagForUnderAgeOfConsent: underAge),
       () async {
         await ConsentForm.loadAndShowConsentFormIfRequired((_) async {});
         final allowed = await ConsentInformation.instance.canRequestAds();
@@ -85,11 +123,12 @@ class AdsService {
 
   Future<bool> get privacyOptionsRequired async {
     if (!enabled || defaultTargetPlatform != TargetPlatform.android ||
-        kIsWeb || !_initialized || !(await _activePlayerIsAdult())) {
+        kIsWeb || !_initialized) {
       return false;
     }
     try {
-      return await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() ==
+      return await ConsentInformation.instance
+              .getPrivacyOptionsRequirementStatus() ==
           PrivacyOptionsRequirementStatus.required;
     } catch (_) {
       return false;
@@ -98,7 +137,7 @@ class AdsService {
 
   Future<bool> showPrivacyOptions() async {
     if (!enabled || defaultTargetPlatform != TargetPlatform.android ||
-        kIsWeb || !_initialized || !(await _activePlayerIsAdult())) {
+        kIsWeb || !_initialized) {
       return false;
     }
     final result = Completer<bool>();
@@ -115,27 +154,8 @@ class AdsService {
     }
   }
 
-  Future<bool> _activePlayerIsAdult() async {
-    if (!AppConfig.supabaseConfigured) return false;
-    try {
-      final playerId = await LocalProgressStore().activePlayerId();
-      if (playerId == null || Supabase.instance.client.auth.currentUser == null) {
-        return false;
-      }
-      final profile = await Supabase.instance.client
-          .from('player_profiles')
-          .select('player_kind,age_band')
-          .eq('id', playerId)
-          .maybeSingle();
-      return profile?['player_kind'] == 'adult' &&
-          profile?['age_band'] == 'adult';
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<bool> showInterstitialAfterLevel() async {
-    if (!available || !(await _activePlayerIsAdult())) return false;
+    if (!available) return false;
     _completedLevelsSinceInterstitial += 1;
     if (_completedLevelsSinceInterstitial < 5) return false;
     _completedLevelsSinceInterstitial = 0;
@@ -176,7 +196,7 @@ class AdsService {
   }
 
   Future<bool> showRewardedHint({String? ssvCustomData}) async {
-    if (!available || !(await _activePlayerIsAdult())) return false;
+    if (!available) return false;
     final unit = _rewardedUnit;
     if (unit == null) return false;
 
