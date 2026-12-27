@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,22 +13,17 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
-    // Flutter widget tests default to an Android-like target on some runners.
-    // Force a desktop target so model_viewer_plus uses its poster fallback
-    // instead of trying to create a native WebView without a platform plugin.
-    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    // This test covers first-launch navigation, not the native 3D WebView.
+    // Use an unmapped test avatar so the companion renders its safe fallback
+    // and the test does not require a platform WebView implementation.
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
-    // Keep this navigation test independent from the native WebView used by
-    // the real 3D mascot viewer. Legacy bird profiles intentionally use the
-    // bundled 2D fallback, so the test exercises app navigation only.
-    MascotSelectionController.instance.activeKey.value = 'bird_avatar';
+    MascotSelectionController.instance.activeKey.value = 'widget_test_fallback';
   });
 
   tearDown(() {
     MascotSelectionController.instance.activeKey.value =
         MascotSelectionController.defaultMascotKey;
-    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('first launch shows the letter-tile welcome screen', (tester) async {
