@@ -14,7 +14,8 @@ void main() {
     final settings = AppSettingsController.instance;
 
     await settings.load();
-    expect(settings.themePreference, 'system');
+    expect(settings.themePreference, 'light');
+    expect(settings.themeMode, ThemeMode.light);
     expect(settings.textScale, 1);
     expect(settings.soundEnabled, isTrue);
     expect(settings.hapticsEnabled, isTrue);
@@ -26,7 +27,8 @@ void main() {
     await settings.setReduceMotion(true);
     await settings.setHighContrast(true);
 
-    expect(settings.themeMode, ThemeMode.dark);
+    expect(settings.themePreference, 'light');
+    expect(settings.themeMode, ThemeMode.light);
     expect(settings.textScale, 1.3);
     expect(settings.soundEnabled, isFalse);
     expect(settings.hapticsEnabled, isFalse);

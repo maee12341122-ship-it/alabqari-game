@@ -64,7 +64,7 @@ void main() {
       expect(numbers, List<int>.generate(world.levels.length, (index) => index + 1));
       for (final level in world.levels) {
         expect(level.id, isNotEmpty);
-        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'], contains(level.content['kind']));
+        expect(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'], contains(level.content['kind']));
       }
     }
   });
@@ -167,44 +167,94 @@ test('matching stages contain unique left and right values in complete pairs', (
     }
   });
 
-  test('spatial stages contain valid grids and four unique rotation options', () {
+  test('spot-difference stages mark every changed tile exactly once', () {
     final levels = catalog.worlds.expand((world) => world.levels)
-        .where((level) => level.content['kind'] == 'spatial').toList();
+        .where((level) => level.content['kind'] == 'spot_difference')
+        .toList(growable: false);
     expect(levels.length, 10);
-
-    List<int> rotate(List<int> cells, int size, int steps) {
-      var current = List<int>.from(cells);
-      for (var turn = 0; turn < steps; turn++) {
-        current = current.map((cell) {
-          final row = cell ~/ size;
-          final column = cell % size;
-          return column * size + (size - 1 - row);
-        }).toList();
-      }
-      return current..sort();
-    }
 
     for (final level in levels) {
       final content = level.content;
       final size = (content['grid_size'] as num).toInt();
-      final source = List<int>.from(content['source_cells'] as List);
-      final steps = (content['rotation_steps'] as num).toInt();
-      final options = (content['options'] as List)
-          .map((item) => Map<String, dynamic>.from(item as Map)).toList();
+      final reference = List<String>.from(content['reference_tiles'] as List);
+      final target = List<String>.from(content['target_tiles'] as List);
+      final declared = List<int>.from(content['difference_indices'] as List);
+      final expectedTileCount = size * size;
+      final actual = <int>[];
+
       expect(size, inInclusiveRange(3, 4), reason: 'level ${level.id}');
-      expect(source.length, inInclusiveRange(3, 8), reason: 'level ${level.id}');
-      expect(source.toSet().length, source.length, reason: 'level ${level.id}');
-      expect(source.every((cell) => cell >= 0 && cell < size * size), isTrue);
-      expect(steps, inInclusiveRange(1, 3));
-      expect(options.length, 4);
-      expect(options.map((option) => option['key']).toSet().length, 4);
-      final expected = rotate(source, size, steps);
-      final correct = options.where((option) {
-        final cells = List<int>.from(option['cells'] as List)..sort();
-        return cells.toString() == expected.toString();
-      }).toList();
-      expect(correct.length, 1, reason: 'level ${level.id}');
-      expect(correct.single['key'], content['answer'], reason: 'level ${level.id}');
+      expect(reference.length, expectedTileCount, reason: 'level ${level.id}');
+      expect(target.length, expectedTileCount, reason: 'level ${level.id}');
+      for (var index = 0; index < expectedTileCount; index++) {
+        if (reference[index] != target[index]) actual.add(index);
+      }
+      expect(actual, isNotEmpty, reason: 'level ${level.id} must contain differences');
+      expect(declared.toSet().length, declared.length,
+          reason: 'level ${level.id} repeats a difference index');
+      expect(declared.every((index) => index >= 0 && index < expectedTileCount), isTrue,
+          reason: 'level ${level.id} has an out-of-range difference index');
+      expect(declared..sort(), actual,
+          reason: 'level ${level.id} declared differences do not match its tiles');
+      expect((content['hints'] as List).length, 3, reason: 'level ${level.id}');
+      expect(content['level_number'], level.number);
+    }
+  });
+
+  test('treasure-code stages contain clues consistent with the unique answer', () {
+    final levels = catalog.worlds.expand((world) => world.levels)
+        .where((level) => level.content['kind'] == 'code_breaker')
+        .toList(growable: false);
+    expect(levels.length, 100);
+
+    for (final level in levels) {
+      final content = level.content;
+      final codeLength = (content['code_length'] as num).toInt();
+      final answer = content['answer'] as String;
+      final clues = (content['clues'] as List)
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList(growable: false);
+
+      expect(codeLength, 4, reason: 'level ${level.id}');
+      expect(answer, matches(RegExp('^\\d{$codeLength}\\$')),
+          reason: 'level ${level.id} must have a numeric code');
+      expect(answer.split('').toSet().length, codeLength,
+          reason: 'level ${level.id} must not repeat digits');
+      expect(content['allow_repeated_digits'], isFalse, reason: 'level ${level.id}');
+      expect(clues, isNotEmpty, reason: 'level ${level.id} has no clues');
+      expect((content['hints'] as List).length, 3, reason: 'level ${level.id}');
+
+      for (final clue in clues) {
+        final guess = clue['guess'] as String;
+        expect(guess, matches(RegExp(r'^\d{4}$')),
+            reason: 'level ${level.id} has an invalid clue guess');
+
+        var exact = 0;
+        final answerRemainder = <String, int>{};
+        final guessRemainder = <String, int>{};
+        for (var index = 0; index < codeLength; index++) {
+          final answerDigit = answer[index];
+          final guessDigit = guess[index];
+          if (answerDigit == guessDigit) {
+            exact++;
+          } else {
+            answerRemainder.update(answerDigit, (count) => count + 1,
+                ifAbsent: () => 1);
+            guessRemainder.update(guessDigit, (count) => count + 1,
+                ifAbsent: () => 1);
+          }
+        }
+
+        var misplaced = 0;
+        for (final entry in answerRemainder.entries) {
+          misplaced += entry.value < (guessRemainder[entry.key] ?? 0)
+              ? entry.value
+              : (guessRemainder[entry.key] ?? 0);
+        }
+        expect((clue['exact'] as num).toInt(), exact,
+            reason: 'level ${level.id}, clue $guess has wrong exact count');
+        expect((clue['misplaced'] as num).toInt(), misplaced,
+            reason: 'level ${level.id}, clue $guess has wrong misplaced count');
+      }
     }
   });
 
@@ -314,7 +364,7 @@ test('matching stages contain unique left and right values in complete pairs', (
   test('every world mixes all supported engines without adjacent repetition', () {
     const supported = {
       'memory', 'choice', 'word', 'sequence', 'ordering', 'matching',
-      'arithmetic', 'spatial', 'maze', 'deduction', 'pattern',
+      'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern',
     };
     for (final world in catalog.worlds) {
       final kinds = world.levels.map((level) => level.content['kind'] as String).toList();
@@ -392,80 +442,21 @@ test('matching stages contain unique left and right values in complete pairs', (
     }
   });
 
-  test('maze-engine stages have connected, bounded paths and stable world metadata', () {
-    final maze = catalog.worlds.firstWhere((world) => world.slug == 'maze');
-    expect(maze.modeKey, 'maze');
-    expect(maze.levels.length, 100);
+  test('legacy spatial and maze puzzle kinds are replaced in the release catalog', () {
+    final allKinds = catalog.worlds.expand((world) => world.levels)
+        .map((level) => level.content['kind'] as String)
+        .toSet();
 
-    // The maze world intentionally mixes all puzzle engines. Only levels whose
-    // content kind is `maze` carry grid and route fields.
-    final mazeLevels = maze.levels
-        .where((level) => level.content['kind'] == 'maze')
-        .toList(growable: false);
-    expect(mazeLevels, isNotEmpty,
-        reason: 'the maze world must contain playable maze-engine stages');
+    expect(allKinds, contains('spot_difference'));
+    expect(allKinds, contains('code_breaker'));
+    expect(allKinds, isNot(contains('spatial')));
+    expect(allKinds, isNot(contains('maze')));
 
-    for (final level in mazeLevels) {
-      final content = level.content;
-      final size = (content['grid_size'] as num).toInt();
-      final total = size * size;
-      final start = (content['start_cell'] as num).toInt();
-      final goal = (content['goal_cell'] as num).toInt();
-      final blocked = (content['blocked_edges'] as List)
-          .map((edge) => List<int>.from(edge as List))
-          .toList();
-      final solution = List<int>.from(content['solution'] as List);
-
-      expect(size, inInclusiveRange(5, 9), reason: 'maze ${level.number}');
-      final expectedDifficulty = level.number <= 20
-          ? 'easy'
-          : level.number <= 40
-              ? 'medium'
-              : level.number <= 60
-                  ? 'hard'
-                  : level.number <= 80
-                      ? 'expert'
-                      : 'master';
-      expect(level.difficulty, expectedDifficulty,
-          reason: 'maze ${level.number} difficulty');
-      expect(start, 0);
-      expect(goal, total - 1);
-      expect(blocked, isNotEmpty);
-
-      final edgeKeys = <String>{};
-      for (final edge in blocked) {
-        expect(edge.length, 2);
-        expect(edge.every((cell) => cell >= 0 && cell < total), isTrue);
-        final a = edge[0], b = edge[1];
-        final adjacent = ((a ~/ size) - (b ~/ size)).abs() +
-            ((a % size) - (b % size)).abs();
-        expect(adjacent, 1,
-            reason: 'maze ${level.number} has a non-adjacent wall');
-        final key = a < b ? '$a-$b' : '$b-$a';
-        expect(edgeKeys.add(key), isTrue,
-            reason: 'maze ${level.number} has duplicate walls');
-      }
-
-      expect(solution.length, greaterThan(1));
-      expect(solution.first, start);
-      expect(solution.last, goal);
-      expect(solution.toSet().length, solution.length,
-          reason: 'maze ${level.number} path revisits cells');
-      for (var index = 1; index < solution.length; index++) {
-        final a = solution[index - 1], b = solution[index];
-        final adjacent = ((a ~/ size) - (b ~/ size)).abs() +
-            ((a % size) - (b % size)).abs();
-        expect(adjacent, 1,
-            reason: 'maze ${level.number} path jumps cells');
-        final key = a < b ? '$a-$b' : '$b-$a';
-        expect(edgeKeys.contains(key), isFalse,
-            reason: 'maze ${level.number} path crosses a wall');
-      }
-
-      expect(content['world_slug'], 'maze');
-      expect(content['level_number'], level.number);
-      expect((content['hints'] as List).length, 3);
-    }
+    final mazeWorld = catalog.worlds.singleWhere((world) => world.slug == 'maze');
+    expect(mazeWorld.modeKey, 'maze');
+    expect(mazeWorld.levels.length, 100);
+    expect(mazeWorld.levels.map((level) => level.id).toSet().length, 100);
+    expect(mazeWorld.levels.any((level) => level.content['kind'] == 'code_breaker'), isTrue);
   });
 
 test('every world has exactly one hundred stages and world identity keys are unique', () {
