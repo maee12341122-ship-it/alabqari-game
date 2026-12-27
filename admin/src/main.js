@@ -158,6 +158,67 @@ function isValidPatternContent(content) {
 }
 
 
+function isValidSpotDifferenceContent(content) {
+  const size = content.grid_size;
+  const total = size * size;
+  const left = content.reference_tiles;
+  const right = content.target_tiles;
+  const differences = content.difference_indices;
+  if (!Number.isInteger(size) || size < 3 || size > 4 ||
+      !Array.isArray(left) || !Array.isArray(right) || left.length !== total || right.length !== total ||
+      left.some((tile) => typeof tile !== 'string' || !tile.trim() || tile.length > 12) ||
+      right.some((tile) => typeof tile !== 'string' || !tile.trim() || tile.length > 12) ||
+      !Array.isArray(differences) || differences.length < 2 || differences.length > 4 ||
+      differences.some((index) => !Number.isInteger(index) || index < 0 || index >= total) ||
+      new Set(differences).size !== differences.length) return false;
+  const actual = left.flatMap((tile, index) => tile === right[index] ? [] : [index]).sort((a, b) => a - b);
+  const expected = [...differences].sort((a, b) => a - b);
+  return actual.length === expected.length && actual.every((item, index) => item === expected[index]);
+}
+
+function codeGuessScore(secret, guess) {
+  const exact = [...secret].reduce((count, digit, index) => count + (digit === guess[index] ? 1 : 0), 0);
+  const common = [...new Set(secret)].filter((digit) => guess.includes(digit)).length;
+  return { exact, misplaced: common - exact };
+}
+
+function isValidCodeBreakerContent(content) {
+  if (content.code_length !== 4 || content.allow_repeated_digits !== false ||
+      typeof content.answer !== 'string' || !/^[1-9]\d{3}$/.test(content.answer) ||
+      new Set(content.answer).size !== 4 || !Array.isArray(content.clues) ||
+      content.clues.length < 2 || content.clues.length > 8) return false;
+  const guesses = new Set();
+  for (const clue of content.clues) {
+    if (!clue || typeof clue.guess !== 'string' || !/^\d{4}$/.test(clue.guess) ||
+        !Number.isInteger(clue.exact) || !Number.isInteger(clue.misplaced) ||
+        clue.exact < 0 || clue.misplaced < 0 || clue.exact + clue.misplaced > 4 ||
+        guesses.has(clue.guess)) return false;
+    guesses.add(clue.guess);
+  }
+  let matches = 0;
+  for (let first = 1; first <= 9; first++) {
+    for (let second = 0; second <= 9; second++) {
+      if (second === first) continue;
+      for (let third = 0; third <= 9; third++) {
+        if (third === first || third === second) continue;
+        for (let fourth = 0; fourth <= 9; fourth++) {
+          if (fourth === first || fourth === second || fourth === third) continue;
+          const candidate = `${first}${second}${third}${fourth}`;
+          if (content.clues.every((clue) => {
+            const score = codeGuessScore(candidate, clue.guess);
+            return score.exact === clue.exact && score.misplaced === clue.misplaced;
+          })) {
+            matches++;
+            if (matches > 1) return false;
+            if (candidate !== content.answer) return false;
+          }
+        }
+      }
+    }
+  }
+  return matches === 1;
+}
+
 function isValidMazeContent(content) {
   const size = content.grid_size;
   const total = size * size;
@@ -470,7 +531,7 @@ async function renderLevels(target) {
     <div class="table-card"><table><thead><tr><th>المرحلة</th><th>العالم / النمط</th><th>الصعوبة</th><th>الإصدار</th><th>الحالة</th><th></th></tr></thead><tbody>
       ${(levels ?? []).map((level) => `<tr><td><strong>${escapeHtml(level.title_ar ?? `مرحلة ${level.level_number}`)}</strong><small>#${level.level_number}</small></td><td>${escapeHtml(level.game_modes?.game_worlds?.title_ar ?? '')} / ${escapeHtml(level.game_modes?.title_ar ?? '')}</td><td>${escapeHtml(level.difficulty)}</td><td>${level.content_version}</td><td>${statusBadge(level.status)}</td><td><button class="small-action" data-edit-level="${level.id}">تحرير</button></td></tr>`).join('')}
     </tbody></table></div>
-    <dialog id="level-dialog" class="dialog"><form id="level-form" method="dialog"><div class="dialog-head"><h3 id="level-dialog-title">تحرير مرحلة</h3><button type="button" class="icon-action" id="close-dialog">✕</button></div><input type="hidden" name="id"/><label>نمط اللعب<select name="mode_id" required>${cachedModes.map((mode) => `<option value="${mode.id}">${escapeHtml(mode.title_ar)} · ${escapeHtml(mode.mode_key)}</option>`).join('')}</select></label><div class="two-col"><label>رقم المرحلة<input name="level_number" type="number" min="1" required /></label><label>الصعوبة<select name="difficulty"><option value="easy">سهل</option><option value="medium">متوسط</option><option value="hard">صعب</option><option value="expert">خبير</option></select></label></div><label>العنوان العربي<input name="title_ar" maxlength="120" /></label><label>محتوى المرحلة JSON<textarea name="content" rows="12" spellcheck="false" required></textarea></label><p class="fine-print">أنواع المحتوى المدعومة: memory (pairs)، choice (question/options/answer)، word (letters/answer/clue_ar/emoji)، sequence (sequence/options/answer)، ordering (items/answer arrays)، matching (pairs of left/right objects)، arithmetic (expression/answer)، spatial (grid_size/source_cells/rotation_steps/options/answer)، maze (grid_size/blocked_edges/start_cell/goal_cell/solution)، deduction (premises/options/deduction)، pattern (grid_size/symbols/grid/missing/row_step/column_step/offset/options/answer). يجب أن يطابق المحتوى محرك Flutter.</p><div class="dialog-actions"><button type="submit" class="primary">حفظ كمسودة</button><button type="button" class="secondary" id="publish-level">نشر المرحلة</button></div></form></dialog>`;
+    <dialog id="level-dialog" class="dialog"><form id="level-form" method="dialog"><div class="dialog-head"><h3 id="level-dialog-title">تحرير مرحلة</h3><button type="button" class="icon-action" id="close-dialog">✕</button></div><input type="hidden" name="id"/><label>نمط اللعب<select name="mode_id" required>${cachedModes.map((mode) => `<option value="${mode.id}">${escapeHtml(mode.title_ar)} · ${escapeHtml(mode.mode_key)}</option>`).join('')}</select></label><div class="two-col"><label>رقم المرحلة<input name="level_number" type="number" min="1" required /></label><label>الصعوبة<select name="difficulty"><option value="easy">سهل</option><option value="medium">متوسط</option><option value="hard">صعب</option><option value="expert">خبير</option></select></label></div><label>العنوان العربي<input name="title_ar" maxlength="120" /></label><label>محتوى المرحلة JSON<textarea name="content" rows="12" spellcheck="false" required></textarea></label><p class="fine-print">أنواع المحتوى المدعومة: memory (pairs)، choice (question/options/answer)، word (letters/answer/clue_ar/emoji)، sequence (sequence/options/answer)، ordering (items/answer arrays)، matching (pairs of left/right objects)، arithmetic (expression/answer)، اكتشف الاختلاف (grid_size/reference_tiles/target_tiles/difference_indices)، شفرة الكنز (code_length/clues/answer)، deduction (premises/options/deduction)، pattern (grid_size/symbols/grid/missing/row_step/column_step/offset/options/answer). يجب أن يطابق المحتوى محرك Flutter.</p><div class="dialog-actions"><button type="submit" class="primary">حفظ كمسودة</button><button type="button" class="secondary" id="publish-level">نشر المرحلة</button></div></form></dialog>`;
   const dialog = document.querySelector('#level-dialog');
   const form = document.querySelector('#level-form');
   document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
@@ -503,14 +564,14 @@ async function renderLevels(target) {
     const data = Object.fromEntries(new FormData(currentForm));
     let content;
     try { content = JSON.parse(data.content); } catch { return notify('محتوى JSON غير صالح.', true); }
-    if (!content || typeof content !== 'object' || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
+    if (!content || typeof content !== 'object' || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
     if (content.kind === 'choice' && (typeof content.question !== 'string' || !content.question.trim() || typeof content.answer !== 'string' || !Array.isArray(content.options) || content.options.length < 3 || content.options.length > 6 || content.options.some((option) => typeof option !== 'string' || !option.trim()) || new Set(content.options).size !== content.options.length || !content.options.includes(content.answer))) return notify('مرحلة الاختيار تحتاج سؤالاً واضحاً و٣ إلى ٦ خيارات نصية مختلفة وإجابة موجودة ضمن الخيارات.', true);
     if (content.kind === 'word' && (typeof content.answer !== 'string' || !content.answer.trim() || [...content.answer].length < 3 || [...content.answer].length > 8 || !Array.isArray(content.letters) || content.letters.length !== [...content.answer].length || content.letters.some((letter) => typeof letter !== 'string' || [...letter].length !== 1) || [...content.letters].sort().join('\u0000') !== [...content.answer].sort().join('\u0000') || typeof content.clue_ar !== 'string' || !content.clue_ar.trim() || typeof content.emoji !== 'string' || !content.emoji.trim())) return notify('مرحلة الكلمات تحتاج وصفاً ورمزاً وحروفاً منفصلة تطابق الكلمة المستهدفة.', true);
     if (content.kind === 'memory' && (!Array.isArray(content.pairs) || content.pairs.length < 3 || new Set(content.pairs).size !== content.pairs.length)) return notify('مرحلة الذاكرة تحتاج ثلاثة أزواج مختلفة على الأقل.', true);
     if (content.kind === 'sequence' && (!Array.isArray(content.sequence) || content.sequence.length < 3 || content.sequence.length > 7 || content.sequence.some((item) => typeof item !== 'string' || !item.trim()) || !Array.isArray(content.options) || content.options.length < 3 || content.options.length > 6 || content.options.some((item) => typeof item !== 'string' || !item.trim()) || new Set(content.options).size !== content.options.length || typeof content.answer !== 'string' || !content.options.includes(content.answer))) return notify('مرحلة المتتاليات تحتاج ٣ إلى ٧ عناصر، و٣ إلى ٦ خيارات مختلفة، وإجابة ضمن الخيارات.', true);
     if (content.kind === 'arithmetic') { const expected = evaluateArithmeticExpression(content.expression); const answerText = content.answer; const declared = typeof answerText === 'string' && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(answerText) ? Number(answerText) : NaN; if (expected === null || !Number.isFinite(declared) || Math.abs(expected - declared) > 1e-9) return notify('التعبير الحسابي غير صالح أو أن الإجابة لا تطابق ناتجه. راجع الأقواس وأولوية العمليات.', true); }
-    if (content.kind === 'maze' && !isValidMazeContent(content)) return notify('مرحلة المتاهة تحتاج شبكة من 5 إلى 9، وجدراناً بين خلايا متجاورة، ومساراً متصلاً من البداية إلى النهاية.', true);
-    if (content.kind === 'spatial' && !isValidSpatialContent(content)) return notify('مرحلة التفكير المكاني تحتاج شبكة ٣×٣ أو ٤×٤، وخلايا فريدة، وأربعة خيارات؛ يجب أن يطابق خيار واحد نتيجة التدوير المحددة.', true);
+    if (content.kind === 'spot_difference' && !isValidSpotDifferenceContent(content)) return notify('مرحلة اكتشف الاختلاف تحتاج شبكتين متساويتين مع اختلافين إلى أربعة اختلافات معلنة بدقة.', true);
+    if (content.kind === 'code_breaker' && !isValidCodeBreakerContent(content)) return notify('مرحلة شفرة الكنز تحتاج شيفرة فريدة من أربعة أرقام وأدلة تنتج حلاً واحداً فقط.', true);
     if (content.kind === 'deduction' && resolveDeductionConclusion(content) === null) return notify('مرحلة الاستنتاج تحتاج مقدمات صحيحة وبنية استدلال متوافقة وخيارات فريدة وإجابة تطابق النتيجة المستنتجة.', true);
     if (content.kind === 'pattern' && !isValidPatternContent(content)) return notify('مرحلة اكتشاف الأنماط تحتاج شبكة دورية صحيحة، وخانة ناقصة واحدة، وخيارات فريدة تتضمن الرمز المستنتج.', true);
     if (content.kind === 'matching') {
