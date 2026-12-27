@@ -173,5 +173,31 @@ class EngagementApi {
         'productId': productId,
       });
 
+
+  Future<Map<String, dynamic>> notifications({
+    required String playerId,
+    required String accessToken,
+  }) => _request('GET', '/api/v1/notifications/$playerId', accessToken);
+
+  Future<Map<String, dynamic>> markNotificationRead({
+    required String playerId,
+    required String notificationId,
+    required String accessToken,
+  }) => _request('POST', '/api/v1/notifications/read', accessToken, {
+        'playerId': playerId,
+        'notificationId': notificationId,
+      });
+
+  Future<Map<String, dynamic>> claimWorldPairReward({
+    required String playerId,
+    required int pairNumber,
+    required String requestId,
+    required String accessToken,
+  }) => _request('POST', '/api/v1/world-rewards/claim', accessToken, {
+        'playerId': playerId,
+        'pairNumber': pairNumber,
+        'requestId': requestId,
+      });
+
   void close() => _client.close();
 }

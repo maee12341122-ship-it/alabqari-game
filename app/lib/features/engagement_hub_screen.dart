@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -27,7 +28,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   final _api = EngagementApi();
   final _preferences = SharedPreferencesAsync();
   static const _snapshotPrefix = 'alabqari.engagement.snapshot.v1';
-  late final TabController _tabs = TabController(length: 6, vsync: this);
+  late final TabController _tabs = TabController(length: 8, vsync: this);
   Map<String, dynamic>? _snapshot;
   String? _error;
   bool _loading = true;
@@ -80,6 +81,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       'tournaments': <dynamic>[],
       'ownedProductIds': <String>[],
       'publishedLevels': <dynamic>[],
+      'worldPairRewards': <dynamic>[],
+      'notifications': <dynamic>[],
+      'activeCosmetics': <String, dynamic>{},
       };
     }
     final day = DateTime.now().difference(DateTime(2020, 1, 1)).inDays;
@@ -105,6 +109,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       'playerRank': null,
       'products': <dynamic>[],
       'activeCosmeticKey': null,
+      'activeCosmetics': <String, dynamic>{},
+      'worldPairRewards': <dynamic>[],
+      'notifications': <dynamic>[],
       'friendChallenges': <dynamic>[],
       'tournaments': <dynamic>[],
       'ownedProductIds': <String>[],
@@ -141,7 +148,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         if (cached != null) {
           for (final key in const [
             'tasks', 'leaderboard', 'season', 'playerRank', 'products',
-            'activeCosmeticKey', 'friendChallenges', 'tournaments', 'ownedProductIds',
+            'activeCosmeticKey', 'activeCosmetics', 'worldPairRewards', 'notifications',
+            'friendChallenges', 'tournaments', 'ownedProductIds',
           ]) {
             if (cached[key] != null) localSnapshot[key] = cached[key];
           }
@@ -192,6 +200,15 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         data['friendChallenges'] = cached?['friendChallenges'] ?? [];
       }
       try {
+        final inbox = await _api.notifications(
+          playerId: _playerId!, accessToken: _token!,
+        );
+        data['notifications'] = inbox['notifications'] ?? [];
+      } catch (_) {
+        partial = true;
+        data['notifications'] = cached?['notifications'] ?? [];
+      }
+      try {
         final tournaments = await _api.tournaments(
           playerId: _playerId!, accessToken: _token!,
         );
@@ -227,6 +244,59 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             : null;
       });
       debugPrint('Engagement hub is using its offline snapshot: $error');
+    }
+  }
+
+  String _newRequestId() {
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    final hex = bytes.map((value) => value.toRadixString(16).padLeft(2, '0')).join();
+    return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+        '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+  }
+
+  Future<void> _claimWorldPairReward(Map<String, dynamic> reward) async {
+    if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
+    final pair = (reward['pairNumber'] as num?)?.toInt();
+    if (pair == null) return;
+    try {
+      final result = await _api.claimWorldPairReward(
+        playerId: _playerId!, pairNumber: pair,
+        requestId: _newRequestId(), accessToken: _token!,
+      );
+      final wallet = await _store.wallet();
+      await _store.setCloudWallet(
+        coins: (result['coins_balance'] as num?)?.toInt() ?? wallet['coins'] ?? 0,
+        xp: (result['xp_balance'] as num?)?.toInt() ?? wallet['xp'] ?? 0,
+      );
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result['already_claimed'] == true
+          ? 'سبق استلام مكافأة هذين العالمين.'
+          : 'تم استلام المكافأة المضمونة: ${result['coins_awarded'] ?? 0} عملة و${result['xp_awarded'] ?? 0} XP.')),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString().replaceFirst('StateError: ', ''))),
+      );
+    }
+  }
+
+  Future<void> _markNotificationRead(Map<String, dynamic> notification) async {
+    if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
+    final id = notification['id']?.toString();
+    if (id == null || notification['read_at'] != null) return;
+    try {
+      await _api.markNotificationRead(
+        playerId: _playerId!, notificationId: id, accessToken: _token!,
+      );
+      await _load();
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تحديث حالة الإشعار.')),
+      );
     }
   }
 
@@ -341,6 +411,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           Tab(text: 'المتجر'),
           Tab(text: 'الأصدقاء'),
           Tab(text: 'البطولات'),
+          Tab(text: 'مكافآت العوالم'),
+          Tab(text: 'الإشعارات'),
         ],
       ),
       actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))],
@@ -391,6 +463,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     _storeTab(),
                     _friendsTab(),
                     _tournamentsTab(),
+                    _worldRewardsTab(),
+                    _notificationsTab(),
                   ],
                 ),
               ),
@@ -892,6 +966,93 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
   }
 
+  Widget _worldRewardsTab() {
+    final rewards = List<Map<String, dynamic>>.from(
+      (_snapshot?['worldPairRewards'] as List? ?? [])
+          .map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    if (rewards.isEmpty) {
+      return const Center(child: Text('ستظهر مكافآت العالمين هنا بعد تحديث بيانات الحساب.'));
+    }
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Text(
+        'أكمل جميع مراحل كل عالمين لتحصل على مكافأة مجانية مضمونة. لا تعتمد المكافآت على الشراء أو الحظ.',
+        style: TextStyle(color: AbqariColors.muted, height: 1.5),
+      ),
+      const SizedBox(height: 10),
+      ...rewards.map((reward) {
+        final pair = (reward['pairNumber'] as num?)?.toInt() ?? 0;
+        final total = (reward['totalLevels'] as num?)?.toInt() ?? 0;
+        final completed = (reward['completedLevels'] as num?)?.toInt() ?? 0;
+        final claimed = reward['claimed'] == true;
+        final unlocked = reward['unlocked'] == true;
+        final ratio = total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0).toDouble();
+        return Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.card_giftcard_rounded, color: AbqariColors.gold),
+              const SizedBox(width: 8),
+              Expanded(child: Text(
+                reward['title']?.toString() ?? 'العالمان ${pair * 2 - 1} و${pair * 2}',
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              )),
+              Text(claimed ? 'تم الاستلام' : unlocked ? 'جاهزة' : 'قيد التقدم',
+                style: TextStyle(color: claimed || unlocked ? AbqariColors.green : AbqariColors.muted,
+                  fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: ratio, minHeight: 7),
+            const SizedBox(height: 7),
+            Text('$completed من $total مرحلة مكتملة', style: const TextStyle(color: AbqariColors.muted)),
+            Text('المكافأة: ${reward['rewardCoins'] ?? 0} عملة + ${reward['rewardXp'] ?? 0} XP'),
+            const SizedBox(height: 8),
+            if (claimed)
+              const Text('استلمت هذه المكافأة من قبل.', style: TextStyle(color: AbqariColors.green))
+            else if (unlocked)
+              FilledButton.icon(
+                onPressed: _onlineActionsAvailable ? () => _claimWorldPairReward(reward) : null,
+                icon: const Icon(Icons.redeem_rounded), label: const Text('استلام المكافأة'),
+              )
+            else
+              Text('أكمل جميع مراحل العالمين ${pair * 2 - 1} و${pair * 2} لفتح المكافأة.',
+                style: const TextStyle(color: AbqariColors.muted)),
+          ]),
+        ));
+      }),
+    ]);
+  }
+
+  Widget _notificationsTab() {
+    final items = List<Map<String, dynamic>>.from(
+      (_snapshot?['notifications'] as List? ?? [])
+          .map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    if (items.isEmpty) {
+      return const Center(child: Text('لا توجد إشعارات حالياً.'));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: items.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final unread = item['read_at'] == null;
+        final date = DateTime.tryParse(item['created_at']?.toString() ?? '');
+        return Card(child: ListTile(
+          leading: Icon(unread ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+            color: unread ? AbqariColors.turquoise : AbqariColors.muted),
+          title: Text(item['title_ar']?.toString() ?? 'إشعار',
+            style: TextStyle(fontWeight: unread ? FontWeight.w900 : FontWeight.w600)),
+          subtitle: Text('${item['body_ar'] ?? ''}\n${date == null ? '' : date.toLocal().toString().substring(0, 16)}'),
+          isThreeLine: true,
+          onTap: unread ? () => _markNotificationRead(item) : null,
+          trailing: unread ? const Icon(Icons.circle, size: 9, color: AbqariColors.turquoise) : null,
+        ));
+      },
+    );
+  }
+
   String? _mascotAssetForCosmetic(String? key) => switch (key) {
         'owl_avatar' => 'assets/images/mascots/owl.png',
         'robot_avatar' => 'assets/images/mascots/robot.png',
@@ -906,6 +1067,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
     final owned = Set<String>.from(_snapshot?['ownedProductIds'] as List? ?? []);
     final activeCosmetic = _snapshot?['activeCosmeticKey']?.toString();
+    final activeCosmetics = Map<String, dynamic>.from(_snapshot?['activeCosmetics'] as Map? ?? {});
     return ListView(padding: const EdgeInsets.all(16), children: [
       const Text('عناصر تجميلية تُشترى بالعملات المكتسبة من اللعب. لا توجد مدفوعات حقيقية في هذا المتجر.', style: TextStyle(color: AbqariColors.muted)),
       const SizedBox(height: 10),
@@ -915,16 +1077,17 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
         final isOwned = owned.contains(id);
         final cosmeticKey = grants['cosmetic_key']?.toString();
-        final isEquipped = isOwned && cosmeticKey != null && cosmeticKey == activeCosmetic;
+        final slotKey = grants['slot_key']?.toString() ?? 'avatar';
+        final isEquipped = isOwned && cosmeticKey != null &&
+            (activeCosmetics[slotKey]?.toString() == cosmeticKey ||
+             (slotKey == 'avatar' && activeCosmetics.isEmpty && cosmeticKey == activeCosmetic));
         return Card(
           child: ListTile(
             leading: CircleAvatar(
               backgroundColor: isEquipped ? const Color(0xFFFFF1CC) : null,
               child: _mascotAssetForCosmetic(cosmeticKey) == null
-                  ? Icon(
-                      isEquipped ? Icons.check_circle_rounded : Icons.auto_awesome_rounded,
-                      color: isEquipped ? AbqariColors.gold : AbqariColors.purple,
-                    )
+                  ? Text(grants['emoji']?.toString() ?? (isEquipped ? '✅' : '✨'),
+                      style: const TextStyle(fontSize: 25))
                   : Padding(
                       padding: const EdgeInsets.all(3),
                       child: Image.asset(

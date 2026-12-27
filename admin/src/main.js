@@ -303,11 +303,11 @@ async function verifyAdmin() {
 }
 
 const ADMIN_TABS_BY_ROLE = {
-  owner: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments'],
-  admin: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments'],
+  owner: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard'],
+  admin: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard'],
+  analyst: ['overview', 'players', 'audit', 'leaderboard'],
   content_editor: ['overview', 'worlds', 'levels', 'achievements', 'engagement'],
   support: ['overview', 'players', 'audit'],
-  analyst: ['overview', 'players', 'audit'],
 };
 
 function renderShell() {
@@ -326,6 +326,8 @@ function renderShell() {
           <button data-tab="audit" class="nav-item">◷ <span>سجل الإدارة</span></button>
           <button data-tab="engagement" class="nav-item">🎯 <span>المهام والتحديات</span></button>
           <button data-tab="tournaments" class="nav-item">🏅 <span>البطولات متعددة الجولات</span></button>
+          <button data-tab="notifications" class="nav-item">🔔 <span>إشعارات اللاعبين</span></button>
+          <button data-tab="leaderboard" class="nav-item">🏅 <span>لوحة المتصدرين</span></button>
         </nav>
         <div class="sidebar-bottom"><span class="role-pill">${escapeHtml(role)}</span><button id="logout" class="logout">تسجيل الخروج</button></div>
       </aside>
@@ -360,7 +362,7 @@ async function countRows(table) {
 
 async function loadTab(tab) {
   currentTab = tab;
-  const titleMap = { overview: 'نظرة عامة', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', players: 'ملفات اللاعبين', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات', tournaments: 'البطولات متعددة الجولات' };
+  const titleMap = { overview: 'نظرة عامة', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', players: 'ملفات اللاعبين', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات', tournaments: 'البطولات متعددة الجولات', notifications: 'إشعارات اللاعبين', leaderboard: 'لوحة المتصدرين' };
   document.querySelector('#page-title').textContent = titleMap[tab] ?? 'الإدارة';
   const target = document.querySelector('#content');
   target.innerHTML = '<div class="loading">جارٍ تحميل البيانات…</div>';
@@ -374,6 +376,8 @@ async function loadTab(tab) {
     if (tab === 'audit') await renderAudit(target);
     if (tab === 'engagement') await renderEngagement(target);
     if (tab === 'tournaments') await renderTournaments(target);
+    if (tab === 'notifications') await renderNotifications(target);
+    if (tab === 'leaderboard') await renderLeaderboard(target);
   } catch (error) {
     target.innerHTML = `<div class="warning">تعذر تحميل القسم: ${escapeHtml(error.message)}</div>`;
   }
@@ -560,12 +564,17 @@ async function renderPlayers(target) {
   if (error) throw error;
   const rows = data ?? [];
   const canManage = ['owner', 'admin'].includes(role);
+  const { data: walletRows, error: walletError } = rows.length
+    ? await supabase.from('player_wallets').select('player_id,coins_balance,gems_balance,xp_balance').in('player_id', rows.map((row) => row.id))
+    : { data: [], error: null };
+  if (walletError) throw walletError;
+  const wallets = new Map((walletRows ?? []).map((wallet) => [wallet.player_id, wallet]));
   target.innerHTML = `
-    <div class="section-heading"><div><h2>ملفات اللاعبين</h2><p class="muted">عرض ملفات اللاعبين وحالة التفعيل. لا تعرض الصفحة البريد أو معرّف ولي الأمر؛ التغيير موثق في سجل الإدارة.</p></div></div>
+    <div class="section-heading"><div><h2>ملفات اللاعبين</h2><p class="muted">عرض اللاعبين والتقدم والأرصدة. لا تعرض الصفحة البريد أو معرّف ولي الأمر؛ تعديلات الرصيد تمر عبر Backend وتُسجّل في سجل التدقيق.</p></div></div>
     <div class="warning">التعطيل يمنع الملف من بدء محاولات جديدة مع الاحتفاظ بالتقدم والمحفظة. لا تحذف هذه الشاشة حسابات Auth أو بيانات اللاعب نهائياً.</div>
     <label class="search-field">بحث بالاسم<input id="player-search" type="search" placeholder="اكتب اسم اللاعب" /></label>
-    <div class="table-card"><table><thead><tr><th>اللاعب</th><th>النوع</th><th>تاريخ الإنشاء</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
-      ${rows.map((row) => `<tr data-player-row data-search="${escapeHtml(String(row.display_name ?? '').toLocaleLowerCase())}"><td><strong>${escapeHtml(row.display_name)}</strong><small>${escapeHtml(String(row.id).slice(0, 8))}…</small></td><td>${row.player_kind === 'child' ? 'ملف طفل' : 'ملف بالغ'}</td><td>${new Date(row.created_at).toLocaleString('ar')}</td><td>${row.is_active ? '<span class="status published">نشط</span>' : '<span class="status draft">معطل</span>'}</td><td>${canManage ? `<button class="small-action" data-player-active="${row.id}" data-next-active="${!row.is_active}" ${API_BASE_URL ? '' : 'disabled'}>${row.is_active ? 'تعطيل' : 'إعادة تفعيل'}</button>` : 'قراءة فقط'}</td></tr>`).join('')}
+    <div class="table-card"><table><thead><tr><th>اللاعب</th><th>النوع</th><th>العملات</th><th>الجواهر</th><th>XP</th><th>تاريخ الإنشاء</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
+      ${rows.map((row) => `<tr data-player-row data-search="${escapeHtml(String(row.display_name ?? '').toLocaleLowerCase())}"><td><strong>${escapeHtml(row.display_name)}</strong><small>${escapeHtml(String(row.id).slice(0, 8))}…</small></td><td>${row.player_kind === 'child' ? 'ملف طفل' : 'ملف بالغ'}</td><td>${Number(wallets.get(row.id)?.coins_balance ?? 0).toLocaleString('ar')}</td><td>${Number(wallets.get(row.id)?.gems_balance ?? 0).toLocaleString('ar')}</td><td>${Number(wallets.get(row.id)?.xp_balance ?? 0).toLocaleString('ar')}</td><td>${new Date(row.created_at).toLocaleString('ar')}</td><td>${row.is_active ? '<span class="status published">نشط</span>' : '<span class="status draft">معطل</span>'}</td><td>${canManage ? `<button class="small-action" data-player-active="${row.id}" data-next-active="${!row.is_active}" ${API_BASE_URL ? '' : 'disabled'}>${row.is_active ? 'تعطيل' : 'إعادة تفعيل'}</button> <button class="small-action" data-wallet-adjust="${row.id}" ${API_BASE_URL ? '' : 'disabled'}>تعديل الرصيد</button>` : 'قراءة فقط'}</td></tr>`).join('')}
     </tbody></table></div>
     <p class="muted fine-print">تعرض الصفحة أحدث 500 ملف فقط. استخدم قاعدة البيانات/تقارير الإدارة للتحقيقات المؤسسية واسعة النطاق. ${API_BASE_URL ? '' : 'إعداد VITE_API_BASE_URL غير موجود؛ لذلك إجراءات التفعيل معطلة.'}</p>`;
 
@@ -600,6 +609,39 @@ async function renderPlayers(target) {
     } finally {
       setBusy(false);
     }
+  }));
+  document.querySelectorAll('[data-wallet-adjust]').forEach((button) => button.addEventListener('click', async () => {
+    const currency = window.prompt('نوع الرصيد: coins أو gems أو xp', 'coins')?.trim();
+    if (!['coins', 'gems', 'xp'].includes(currency)) return notify('نوع الرصيد غير صالح.', true);
+    const amountText = window.prompt('أدخل قيمة التعديل: موجب للمنح وسالب للخصم.', '100');
+    if (amountText == null || !/^-?\d+$/.test(amountText.trim())) return notify('أدخل رقماً صحيحاً.', true);
+    const amount = Number(amountText);
+    if (!Number.isSafeInteger(amount) || amount === 0 || Math.abs(amount) > 1_000_000) return notify('القيمة خارج النطاق المسموح.', true);
+    const reason = window.prompt('سبب التعديل (سيظهر في سجل التدقيق):')?.trim();
+    if (!reason || reason.length < 3 || reason.length > 250) return notify('اكتب سبباً من 3 إلى 250 حرفاً.', true);
+    const token = session?.access_token;
+    if (!token) return notify('انتهت الجلسة؛ سجّل الدخول مجدداً.', true);
+    const walletRequest = { playerId: button.dataset.walletAdjust, currency, amount, reason };
+    const walletFingerprint = JSON.stringify(walletRequest);
+    if (button.dataset.walletFingerprint !== walletFingerprint || !button.dataset.walletRequestId) {
+      button.dataset.walletFingerprint = walletFingerprint;
+      button.dataset.walletRequestId = crypto.randomUUID();
+    }
+    const requestId = button.dataset.walletRequestId;
+    setBusy(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/admin/wallet/adjust`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...walletRequest, requestId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      delete button.dataset.walletFingerprint;
+      delete button.dataset.walletRequestId;
+      notify('تم تحديث الرصيد وتسجيل العملية في سجل التدقيق.');
+      await loadTab('players');
+    } catch (error) { notify(error.message ?? 'تعذر تعديل الرصيد.', true); }
+    finally { setBusy(false); }
   }));
 }
 
@@ -665,7 +707,7 @@ async function renderProducts(target) {
       <input type="hidden" name="id"/>
       <label>العنوان<input name="title_ar" maxlength="120" required/></label>
       <label>الوصف<textarea name="description_ar" rows="2" maxlength="350"></textarea></label>
-      <label>تكلفة العملات<input name="coins_cost" type="number" min="1" max="10000" required/></label>
+      <label>تكلفة العملات<input name="coins_cost" type="number" min="1" max="20000" required/></label>
       <label>الحالة<select name="is_active"><option value="true">نشط</option><option value="false">معطل</option></select></label>
       <div class="dialog-actions"><button class="primary" type="submit">حفظ</button></div>
     </form></dialog>`;
@@ -700,6 +742,176 @@ async function renderProducts(target) {
     notify('تم تحديث العنصر التجميلي.');
     await loadTab('products');
   });
+}
+
+async function renderNotifications(target) {
+  const canManage = ['owner', 'admin'].includes(role);
+  const { data, error } = await supabase.from('admin_notification_jobs')
+    .select('id,title_ar,body_ar,audience,scheduled_at,status,recipient_count,created_at,error_code')
+    .order('created_at', { ascending: false }).limit(100);
+  if (error) throw error;
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>مركز الإشعارات</h2><p class="muted">أرسل إعلاناً للاعبين النشطين أو لمعرفات ملفات محددة، أو جدوله لوقت لاحق. جميع عمليات الإنشاء مسجلة إدارياً.</p></div></div>
+    ${canManage ? `<form id="notification-form" class="form-card grid-form">
+      <label>عنوان الإشعار<input name="title" maxlength="100" required /></label>
+      <label>الجمهور<select name="audience"><option value="all_active">جميع اللاعبين النشطين</option><option value="selected">لاعبون محددون</option></select></label>
+      <label class="notification-recipients" hidden>معرفات اللاعبين (UUID لكل سطر أو مفصولة بفواصل)<textarea name="selectedPlayerIds" rows="3" placeholder="UUID"></textarea></label>
+      <label>نص الإشعار<textarea name="body" rows="3" maxlength="1000" required></textarea></label>
+      <label>موعد الإرسال (اتركه فارغاً للإرسال الآن)<input name="scheduledAt" type="datetime-local" /></label>
+      <button class="primary" type="submit" ${API_BASE_URL ? '' : 'disabled'}>حفظ وجدولة الإشعار</button>
+    </form>` : '<div class="warning">هذه الصفحة للقراءة فقط؛ إنشاء الإشعارات متاح للمالك والمدير.</div>'}
+    <div class="table-card"><table><thead><tr><th>العنوان</th><th>الجمهور</th><th>وقت الجدولة</th><th>الحالة</th><th>عدد المستلمين</th><th>تاريخ الإنشاء</th></tr></thead><tbody>
+      ${(data ?? []).map((item) => `<tr><td><strong>${escapeHtml(item.title_ar)}</strong><small>${escapeHtml(item.body_ar)}</small></td><td>${item.audience === 'all_active' ? 'الجميع' : 'قائمة محددة'}</td><td>${new Date(item.scheduled_at).toLocaleString('ar')}</td><td><span class="status ${item.status === 'sent' ? 'published' : item.status === 'failed' ? 'archived' : 'draft'}">${item.status === 'sent' ? 'أُرسل' : item.status === 'failed' ? 'فشل' : 'بانتظار الموعد'}</span>${item.error_code ? `<small>${escapeHtml(item.error_code)}</small>` : ''}</td><td>${Number(item.recipient_count ?? 0).toLocaleString('ar')}</td><td>${new Date(item.created_at).toLocaleString('ar')}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted fine-print">الإشعارات الحالية تُرسل إلى صندوق الإشعارات داخل اللعبة. إشعارات Push للهاتف تتطلب إعداد مزود FCM/APNs ورموز الأجهزة ولم تُفعّل في هذه الحزمة.</p>`;
+  const form = document.querySelector('#notification-form');
+  if (!form) return;
+  const audience = form.elements.audience;
+  const recipients = form.querySelector('.notification-recipients');
+  audience.addEventListener('change', () => { recipients.hidden = audience.value !== 'selected'; });
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!API_BASE_URL) return notify('إعداد VITE_API_BASE_URL غير موجود.', true);
+    const values = new FormData(form);
+    const audienceValue = String(values.get('audience'));
+    const selectedPlayerIds = String(values.get('selectedPlayerIds') ?? '').split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean);
+    const scheduledRaw = String(values.get('scheduledAt') ?? '').trim();
+    const payload = {
+      title: String(values.get('title') ?? '').trim(),
+      body: String(values.get('body') ?? '').trim(),
+      audience: audienceValue,
+      selectedPlayerIds: audienceValue === 'selected' ? selectedPlayerIds : [],
+      ...(scheduledRaw ? { scheduledAt: new Date(scheduledRaw).toISOString() } : {}),
+    };
+    if (audienceValue === 'selected' && selectedPlayerIds.length === 0) return notify('أدخل UUID واحداً على الأقل.', true);
+    const notificationFingerprint = JSON.stringify(payload);
+    if (form.dataset.requestFingerprint !== notificationFingerprint || !form.dataset.requestId) {
+      form.dataset.requestFingerprint = notificationFingerprint;
+      form.dataset.requestId = crypto.randomUUID();
+    }
+    payload.requestId = form.dataset.requestId;
+    const token = session?.access_token;
+    if (!token) return notify('انتهت الجلسة؛ سجّل الدخول مجدداً.', true);
+    setBusy(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/admin/notifications`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      delete form.dataset.requestFingerprint;
+      delete form.dataset.requestId;
+      notify(result.job?.status === 'queued' ? 'تم حفظ الإشعار في قائمة الإرسال.' : 'تم إنشاء الإشعار.');
+      await loadTab('notifications');
+    } catch (error) { notify(error.message ?? 'تعذر إنشاء الإشعار.', true); }
+    finally { setBusy(false); }
+  });
+}
+
+async function renderLeaderboard(target) {
+  const canManage = ['owner', 'admin'].includes(role);
+  const { data: seasons, error: seasonError } = await supabase.from('leaderboard_seasons')
+    .select('id,season_key,title_ar,starts_at,ends_at,status,created_at')
+    .order('starts_at', { ascending: false }).limit(100);
+  if (seasonError) throw seasonError;
+  const seasonRows = seasons ?? [];
+  const selected = seasonRows.find((row) => row.status === 'active') ?? seasonRows[0] ?? null;
+  let scoreRows = [];
+  let profileRows = [];
+  if (selected) {
+    const { data, error } = await supabase.from('season_player_scores')
+      .select('player_id,score_points,completed_levels,updated_at')
+      .eq('season_id', selected.id)
+      .order('score_points', { ascending: false })
+      .order('updated_at', { ascending: true }).limit(100);
+    if (error) throw error;
+    scoreRows = data ?? [];
+    const ids = scoreRows.map((row) => row.player_id);
+    if (ids.length) {
+      const { data: profiles, error: profilesError } = await supabase.from('player_profiles')
+        .select('id,display_name').in('id', ids);
+      if (profilesError) throw profilesError;
+      profileRows = profiles ?? [];
+    }
+  }
+  const names = new Map(profileRows.map((row) => [row.id, row.display_name]));
+  const toLocal = (value) => {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? '' : new Date(parsed.getTime() - parsed.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>إدارة المواسم ولوحة المتصدرين</h2><p class="muted">اعرض أفضل ١٠٠ لاعب لكل موسم، وأنشئ مواسم جديدة أو غيّر حالتها. درجات اللاعبين تُحتسب من Backend ولا يمكن تعديلها يدوياً من هذه الصفحة.</p></div></div>
+    ${canManage ? `<form id="leaderboard-season-form" class="form-card grid-form">
+      <input type="hidden" name="originalKey" />
+      <label>المعرّف التقني<input name="seasonKey" required maxlength="60" pattern="[a-z0-9][a-z0-9_-]{2,59}" placeholder="ocean-season-2027-01" /></label>
+      <label>عنوان الموسم<input name="titleAr" required maxlength="120" placeholder="موسم مغامرة المحيط" /></label>
+      <label>بداية الموسم<input name="startsAt" type="datetime-local" required /></label>
+      <label>نهاية الموسم<input name="endsAt" type="datetime-local" required /></label>
+      <label>حالة الموسم<select name="status"><option value="draft">مسودة</option><option value="active">نشط</option><option value="completed">مكتمل</option></select></label>
+      <button class="primary" type="submit" ${API_BASE_URL ? '' : 'disabled'}>حفظ الموسم</button>
+      <button class="secondary" type="button" id="leaderboard-new-season">موسم جديد</button>
+    </form>` : '<div class="warning">صلاحية القراءة فقط. إنشاء المواسم وتعديل حالتها متاحان للمالك والمدير.</div>'}
+    <div class="section-card"><h3>المواسم</h3><div class="table-card"><table><thead><tr><th>الموسم</th><th>الفترة</th><th>الحالة</th><th>اللاعبون المصنفون</th><th></th></tr></thead><tbody>
+      ${seasonRows.map((row) => `<tr><td><strong>${escapeHtml(row.title_ar)}</strong><small>${escapeHtml(row.season_key)}</small></td><td>${new Date(row.starts_at).toLocaleString('ar')}<small>إلى ${new Date(row.ends_at).toLocaleString('ar')}</small></td><td>${statusBadge(row.status)}</td><td>${row.id === selected?.id ? scoreRows.length : '—'}</td><td>${canManage ? `<button class="small-action" data-edit-season="${row.id}">تحرير</button>` : ''}</td></tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="section-card"><h3>أفضل اللاعبين · ${escapeHtml(selected?.title_ar ?? 'لا يوجد موسم')}</h3><div class="table-card"><table><thead><tr><th>الترتيب</th><th>اللاعب</th><th>النقاط</th><th>المراحل المكتملة</th><th>آخر تحديث</th></tr></thead><tbody>
+      ${scoreRows.map((row, index) => `<tr><td>${index + 1}</td><td>${escapeHtml(names.get(row.player_id) ?? `لاعب ${String(row.player_id).slice(0, 8)}`)}</td><td>${Number(row.score_points).toLocaleString('ar')}</td><td>${Number(row.completed_levels).toLocaleString('ar')}</td><td>${new Date(row.updated_at).toLocaleString('ar')}</td></tr>`).join('') || '<tr><td colspan="5">لا توجد نتائج مسجلة لهذا الموسم بعد.</td></tr>'}
+    </tbody></table></div></div>`;
+  if (!canManage) return;
+  const form = document.querySelector('#leaderboard-season-form');
+  const resetForm = () => {
+    form.reset();
+    form.elements.originalKey.value = '';
+    form.elements.seasonKey.readOnly = false;
+    form.elements.status.value = 'draft';
+    const now = new Date();
+    const end = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    form.elements.startsAt.value = toLocal(now.toISOString());
+    form.elements.endsAt.value = toLocal(end.toISOString());
+  };
+  document.querySelector('#leaderboard-new-season').addEventListener('click', resetForm);
+  document.querySelectorAll('[data-edit-season]').forEach((button) => button.addEventListener('click', () => {
+    const row = seasonRows.find((item) => item.id === button.dataset.editSeason);
+    if (!row) return;
+    form.elements.originalKey.value = row.season_key;
+    form.elements.seasonKey.value = row.season_key;
+    form.elements.titleAr.value = row.title_ar;
+    form.elements.startsAt.value = toLocal(row.starts_at);
+    form.elements.endsAt.value = toLocal(row.ends_at);
+    form.elements.status.value = row.status;
+    form.elements.seasonKey.readOnly = true;
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!API_BASE_URL) return notify('إعداد VITE_API_BASE_URL غير موجود.', true);
+    const values = new FormData(form);
+    const token = session?.access_token;
+    if (!token) return notify('انتهت الجلسة؛ سجّل الدخول مجدداً.', true);
+    const payload = {
+      seasonKey: String(values.get('seasonKey') ?? '').trim(),
+      titleAr: String(values.get('titleAr') ?? '').trim(),
+      startsAt: new Date(String(values.get('startsAt'))).toISOString(),
+      endsAt: new Date(String(values.get('endsAt'))).toISOString(),
+      status: String(values.get('status')),
+      requestId: crypto.randomUUID(),
+    };
+    if (Date.parse(payload.endsAt) <= Date.parse(payload.startsAt)) return notify('يجب أن تكون نهاية الموسم بعد بدايته.', true);
+    setBusy(true);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/admin/leaderboard/seasons`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      notify('تم حفظ الموسم وتسجيل العملية في سجل الإدارة.');
+      await loadTab('leaderboard');
+    } catch (error) { notify(error.message ?? 'تعذر حفظ الموسم.', true); }
+    finally { setBusy(false); }
+  });
+  resetForm();
 }
 
 async function renderAudit(target) {

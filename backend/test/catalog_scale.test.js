@@ -57,14 +57,18 @@ test('all 1,000 bundled stages are accepted by the same server evaluator used on
   assert.deepEqual(failures, []);
 });
 
-test('the final three worlds use the maze, matching and ordering engines', () => {
-  const expected = { maze: 'maze', classification: 'matching', adventure: 'ordering' };
-  for (const [slug, kind] of Object.entries(expected)) {
-    const world = catalog.worlds.find((item) => item.slug === slug);
-    assert.ok(world, `${slug} world exists`);
-    assert.equal(world.mode_key, kind);
-    assert.ok(world.levels.every((level) => level.content.kind === kind), `${slug} content kind`);
+test('all ten worlds mix the eleven puzzle engines without adjacent repetition', () => {
+  const expectedEngines = ['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'];
+  for (const world of catalog.worlds) {
+    const ordered = [...world.levels].sort((a, b) => a.level_number - b.level_number);
+    const kinds = ordered.map((level) => level.content.kind);
+    assert.equal(new Set(kinds).size, expectedEngines.length, `${world.slug} engine variety`);
+    for (const kind of expectedEngines) assert.ok(kinds.includes(kind), `${world.slug} missing ${kind}`);
+    for (let index = 1; index < kinds.length; index++) assert.notEqual(kinds[index], kinds[index - 1], `${world.slug} repeated ${kinds[index]} at ${ordered[index].level_number}`);
   }
+  assert.equal(catalog.worlds.find((item) => item.slug === 'maze').mode_key, 'maze');
+  assert.equal(catalog.worlds.find((item) => item.slug === 'classification').mode_key, 'matching');
+  assert.equal(catalog.worlds.find((item) => item.slug === 'adventure').mode_key, 'ordering');
 });
 
 test('all additions in the completed catalog carry their own three-stage local hint set', () => {

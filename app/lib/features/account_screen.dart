@@ -41,6 +41,7 @@ class _AccountScreenState extends State<AccountScreen> {
   String? _playerId;
   String? _playerName;
   String? _avatarKey;
+  String? _activeCosmeticAvatarKey;
   String? _resumeLevelId;
   GameCatalog? _catalog;
   Map<String, int> _worldCompleted = const {};
@@ -73,6 +74,7 @@ class _AccountScreenState extends State<AccountScreen> {
             _playerId = null;
             _playerName = null;
             _avatarKey = null;
+            _activeCosmeticAvatarKey = null;
             _cloudSnapshotLoaded = false;
             _syncPending = false;
           });
@@ -163,16 +165,20 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _client;
     if (client == null) return;
     try {
-      final row = await client
-          .from('player_profiles')
-          .select('display_name,avatar_key')
-          .eq('id', playerId)
-          .maybeSingle()
-          .timeout(const Duration(seconds: 8));
-      if (!mounted || row == null) return;
+      final rows = await Future.wait<dynamic>([
+        client.from('player_profiles')
+            .select('display_name,avatar_key').eq('id', playerId).maybeSingle(),
+        client.from('player_settings')
+            .select('active_cosmetic_key').eq('player_id', playerId).maybeSingle(),
+      ]).timeout(const Duration(seconds: 8));
+      if (!mounted) return;
+      final row = rows[0] is Map ? Map<String, dynamic>.from(rows[0] as Map) : null;
+      final settings = rows[1] is Map ? Map<String, dynamic>.from(rows[1] as Map) : null;
+      if (row == null) return;
       setState(() {
         _playerName = row['display_name']?.toString();
         _avatarKey = row['avatar_key']?.toString();
+        _activeCosmeticAvatarKey = settings?['active_cosmetic_key']?.toString();
       });
     } catch (_) {
       // Profile details are optional; local game progress remains available.
@@ -470,6 +476,7 @@ class _AccountScreenState extends State<AccountScreen> {
           _playerId = null;
           _playerName = null;
           _avatarKey = null;
+          _activeCosmeticAvatarKey = null;
           _codeSent = false;
           _cloudSnapshotLoaded = false;
         });
@@ -481,11 +488,16 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  String get _avatarEmoji => switch (_avatarKey) {
-        'bird' || 'cosmetic_bird_avatar' => '🐦',
-        'fox' || 'cosmetic_fox_avatar' => '🦊',
-        'owl' => '🦉',
-        'robot' || 'cosmetic_robot_avatar' => '🤖',
+  String get _avatarEmoji => switch (_activeCosmeticAvatarKey ?? _avatarKey) {
+        'ocean_octopus' => '🐙',
+        'ocean_turtle' => '🐢',
+        'ocean_whale_pirate' => '🐳',
+        'ocean_dragon' => '🐉',
+        'ocean_phoenix' => '🔥',
+        'bird' || 'cosmetic_bird_avatar' || 'bird_avatar' => '🐦',
+        'fox' || 'cosmetic_fox_avatar' || 'fox_avatar' => '🦊',
+        'owl' || 'owl_avatar' => '🦉',
+        'robot' || 'cosmetic_robot_avatar' || 'robot_avatar' => '🤖',
         _ => '🧠',
       };
 

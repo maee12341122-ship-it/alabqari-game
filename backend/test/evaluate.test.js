@@ -1,7 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+
 import { evaluateLevel, normalizeAnswer, rotateSpatialCells, resolvePatternAnswer } from '../src/evaluate.js';
+
+function correctCatalogSubmission(content) {
+  switch (content.kind) {
+    case 'memory': return { matchedPairs: content.pairs.length, mistakes: 0 };
+    case 'matching': return { matches: content.pairs.map((pair) => ({ left: pair.left, right: pair.right })), mistakes: 0 };
+    case 'ordering': return { order: [...content.answer] };
+    case 'maze': return { path: [...content.solution] };
+    default: return { answer: Array.isArray(content.answer) ? content.answer.join('') : content.answer };
+  }
+}
+
+const completeCatalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
+const allCatalogStages = completeCatalog.worlds.flatMap((world) => world.levels.map((level) => ({ ...level, worldSlug: world.slug })));
 
 test('normalizes Arabic and Western digits consistently', () => {
   assert.equal(normalizeAnswer(' ١٢٣ '), '123');
@@ -221,17 +235,14 @@ test('spatial engine rejects wrong choices, duplicate cells and false declared r
 });
 
 
-test('all ten published spatial stages pass the same server-side rotation evaluator', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
-  const logic = catalog.worlds.find((world) => world.slug === 'logic');
-  const stages = logic.levels.filter((level) => level.content.kind === 'spatial');
+test('all ten distributed spatial stages pass the same server-side rotation evaluator', () => {
+  const stages = allCatalogStages.filter((level) => level.content.kind === 'spatial');
   assert.equal(stages.length, 10);
   for (const stage of stages) {
     const result = evaluateLevel(stage.content, { answer: stage.content.answer }, 30);
-    assert.equal(result.accepted, true, `logic level ${stage.level_number}`);
+    assert.equal(result.accepted, true, `${stage.worldSlug} level ${stage.level_number}`);
   }
 });
-
 
 test('deduction engine validates syllogism, transitive, conditional and elimination conclusions', () => {
   const syllogism = {
@@ -276,29 +287,22 @@ test('deduction engine rejects inconsistent premises, ambiguous options and wron
   assert.deepEqual(evaluateLevel(content, { answer: 'غير موجود' }, 10), { accepted: false, reason: 'invalid_deduction_result' });
 });
 
-test('all ten published deduction stages pass their structured server-side inference evaluator', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
-  const logic = catalog.worlds.find((world) => world.slug === 'logic');
-  const stages = logic.levels.filter((level) => level.content.kind === 'deduction');
+test('all ten distributed deduction stages pass their structured server-side inference evaluator', () => {
+  const stages = allCatalogStages.filter((level) => level.content.kind === 'deduction');
   assert.equal(stages.length, 10);
-  assert.deepEqual(stages.map((level) => level.level_number), Array.from({ length: 10 }, (_, index) => index + 81));
   for (const stage of stages) {
     const result = evaluateLevel(stage.content, { answer: stage.content.answer }, 30);
-    assert.equal(result.accepted, true, `logic level ${stage.level_number}`);
+    assert.equal(result.accepted, true, `${stage.worldSlug} level ${stage.level_number}`);
   }
 });
 
-
-test('derives pattern-discovery answers from every cell in a cyclic grid', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
-  const logic = catalog.worlds.find((world) => world.slug === 'logic');
-  const stages = logic.levels.filter((level) => level.content.kind === 'pattern');
+test('all ten distributed pattern stages derive answers from their cyclic grid', () => {
+  const stages = allCatalogStages.filter((level) => level.content.kind === 'pattern');
   assert.equal(stages.length, 10);
-  assert.deepEqual(stages.map((level) => level.level_number), Array.from({ length: 10 }, (_, index) => index + 91));
   for (const level of stages) {
-    assert.equal(resolvePatternAnswer(level.content), level.content.answer, `level ${level.level_number}`);
+    assert.equal(resolvePatternAnswer(level.content), level.content.answer, `${level.worldSlug} level ${level.level_number}`);
     const result = evaluateLevel(level.content, { answer: level.content.answer }, 15);
-    assert.equal(result.accepted, true, `level ${level.level_number}`);
+    assert.equal(result.accepted, true, `${level.worldSlug} level ${level.level_number}`);
   }
 });
 
@@ -319,64 +323,41 @@ test('rejects incorrect pattern answers and content that breaks the grid rule', 
   assert.deepEqual(evaluateLevel(invalidStep, { answer: '■' }, 10), { accepted: false, reason: 'invalid_pattern_content' });
 });
 
-test('all 100 focus-world memory stages pass the shared server evaluator', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
-  const focus = catalog.worlds.find((world) => world.slug === 'focus');
+test('all focus-world mixed puzzle stages pass the shared server evaluator', () => {
+  const focus = completeCatalog.worlds.find((world) => world.slug === 'focus');
   assert.ok(focus);
   assert.equal(focus.mode_key, 'focus');
   assert.equal(focus.levels.length, 100);
-  assert.deepEqual(focus.levels.map((level) => level.level_number), Array.from({ length: 100 }, (_, index) => index + 1));
   for (const level of focus.levels) {
-    const pairCount = level.content.pairs.length;
-    const result = evaluateLevel(level.content, { matchedPairs: pairCount, mistakes: 0 }, 45);
-    assert.equal(result.accepted, true, `focus level ${level.level_number}`);
-    assert.equal(result.score, pairCount * 100, `focus score ${level.level_number}`);
-    assert.equal(result.stars, 3, `focus stars ${level.level_number}`);
-    const incomplete = evaluateLevel(level.content, { matchedPairs: pairCount - 1, mistakes: 0 }, 45);
-    assert.deepEqual(incomplete, { accepted: false, reason: 'incorrect_answer' }, `focus incomplete ${level.level_number}`);
+    const result = evaluateLevel(level.content, correctCatalogSubmission(level.content), 45);
+    assert.equal(result.accepted, true, `focus level ${level.level_number} (${level.content.kind})`);
   }
 });
 
 
-
-test('knowledge world questions use the existing server-validated choice engine', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
-  const world = catalog.worlds.find((item) => item.slug === 'knowledge');
+test('knowledge world uses varied server-validated puzzle engines', () => {
+  const world = completeCatalog.worlds.find((item) => item.slug === 'knowledge');
   assert.ok(world);
   assert.equal(world.levels.length, 100);
+  assert.ok(new Set(world.levels.map((level) => level.content.kind)).size === 11);
   for (const level of world.levels) {
-    const content = level.content;
-    assert.equal(content.kind, 'choice');
-    assert.equal(content.options.length, 4);
-    assert.equal(new Set(content.options).size, 4);
-    assert.ok(content.options.includes(content.answer));
-    assert.equal(evaluateLevel(content, { answer: content.answer }, 12).accepted, true);
-    const wrong = content.options.find((option) => option !== content.answer);
-    assert.equal(evaluateLevel(content, { answer: wrong }, 12).accepted, false);
+    assert.equal(evaluateLevel(level.content, correctCatalogSubmission(level.content), 12).accepted, true,
+      `knowledge level ${level.level_number} (${level.content.kind})`);
   }
 });
 
-
-test('all vocabulary-world word stages pass the existing server evaluator', () => {
-  const catalog = JSON.parse(readFileSync(new URL('../../app/assets/content/levels.json', import.meta.url), 'utf8'));
-  const world = catalog.worlds.find((item) => item.slug === 'vocabulary');
+test('vocabulary world uses varied server-validated puzzle engines', () => {
+  const world = completeCatalog.worlds.find((item) => item.slug === 'vocabulary');
   assert.ok(world);
   assert.equal(world.mode_key, 'vocabulary');
   assert.equal(world.levels.length, 100);
-  const answers = new Set();
+  assert.equal(new Set(world.levels.map((level) => level.content.kind)).size, 11);
   for (const level of world.levels) {
-    const content = level.content;
-    assert.equal(content.kind, 'word');
-    assert.ok(content.letters.every((letter) => typeof letter === 'string' && [...letter].length === 1));
-    assert.equal([...content.letters].sort().join(''), [...content.answer].sort().join(''));
-    assert.ok(!answers.has(content.answer), `duplicate answer at ${level.level_number}`);
-    answers.add(content.answer);
-    assert.equal(evaluateLevel(content, { answer: content.answer }, 18).accepted, true, `correct answer at ${level.level_number}`);
-    const wrong = `${content.answer}x`;
-    assert.equal(evaluateLevel(content, { answer: wrong }, 18).accepted, false, `wrong answer at ${level.level_number}`);
+    assert.equal(evaluateLevel(level.content, correctCatalogSubmission(level.content), 18).accepted, true,
+      `vocabulary level ${level.level_number} (${level.content.kind})`);
   }
-  assert.equal(answers.size, 100);
 });
+
 
 test('maze engine accepts the server-computed route and derives rewards', async () => {
   const { resolveMazeSolution } = await import('../src/evaluate.js');

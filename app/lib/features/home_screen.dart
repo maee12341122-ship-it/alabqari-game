@@ -21,6 +21,7 @@ import 'admin_dashboard_screen.dart';
 import 'achievements_screen.dart';
 import 'levels_screen.dart';
 import 'engagement_hub_screen.dart';
+import 'store_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -43,6 +44,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   GameLevel? _resumeLevel;
   String? _adminRole;
   int _adminCheckGeneration = 0;
+  List<Map<String, dynamic>> _worldPairRewards = [];
+  List<Map<String, dynamic>> _notifications = [];
+  bool _cloudPanelsLoading = false;
+  String? _claimingRewardPair;
+  DateTime? _lastCloudPanelRefresh;
+  int _cloudPanelGeneration = 0;
 
   Future<GameCatalog> _loadCatalog() async {
     final raw = await rootBundle.loadString('assets/content/levels.json');
@@ -215,6 +222,146 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return playable;
   }
 
+  Future<void> _refreshCloudPanels({bool force = false}) async {
+    if ((_cloudPanelsLoading && !force) || !AppConfig.supabaseConfigured || !AppConfig.apiConfigured) return;
+    final generation = ++_cloudPanelGeneration;
+    final now = DateTime.now();
+    if (!force && _lastCloudPanelRefresh != null &&
+        now.difference(_lastCloudPanelRefresh!) < const Duration(minutes: 1)) return;
+    _lastCloudPanelRefresh = now;
+    _cloudPanelsLoading = true;
+    try {
+      final token = Supabase.instance.client.auth.currentSession?.accessToken;
+      final playerId = await _store.activePlayerId();
+      if (token == null || playerId == null || playerId.isEmpty) {
+        if (mounted && generation == _cloudPanelGeneration) {
+          setState(() { _worldPairRewards = []; _notifications = []; });
+        }
+        return;
+      }
+      try {
+        final pairs = await _api.getWorldPairRewards(accessToken: token, playerId: playerId);
+        if (mounted && generation == _cloudPanelGeneration) setState(() => _worldPairRewards = pairs);
+      } catch (_) {
+        // Keep the last successful reward snapshot available while offline.
+      }
+      try {
+        final notifications = await _api.getNotifications(accessToken: token, playerId: playerId);
+        if (mounted && generation == _cloudPanelGeneration) setState(() => _notifications = notifications);
+      } catch (_) {
+        // Notifications are optional while offline; never block local gameplay.
+      }
+    } finally {
+      if (generation == _cloudPanelGeneration) _cloudPanelsLoading = false;
+    }
+  }
+
+  Future<void> _claimWorldPairReward(Map<String, dynamic> pair) async {
+    final playerId = await _store.activePlayerId();
+    final token = AppConfig.supabaseConfigured
+        ? Supabase.instance.client.auth.currentSession?.accessToken
+        : null;
+    final pairNumber = (pair['pairNumber'] as num?)?.toInt();
+    if (playerId == null || token == null || pairNumber == null) return;
+    setState(() => _claimingRewardPair = pairNumber.toString());
+    try {
+      final result = await _api.claimWorldPairReward(
+        accessToken: token,
+        playerId: playerId,
+        pairNumber: pairNumber,
+        requestId: _store.createOperationId(),
+      );
+      final wallet = await _api.getProgress(accessToken: token, playerId: playerId);
+      final cloudWallet = wallet['wallet'];
+      if (cloudWallet is Map) {
+        await _store.setCloudWallet(
+          coins: (cloudWallet['coins_balance'] as num?)?.toInt() ?? 0,
+          xp: (cloudWallet['xp_balance'] as num?)?.toInt() ?? 0,
+        );
+      }
+      await _refreshStats();
+      await _refreshCloudPanels(force: true);
+      if (!mounted) return;
+      final coins = (result['coins_awarded'] as num?)?.toInt() ?? 0;
+      final xp = (result['xp_awarded'] as num?)?.toInt() ?? 0;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(result['already_claimed'] == true
+            ? 'سبق استلام هذه المكافأة.'
+            : 'مبروك! حصلت على $coins عملة و$xp XP.'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error.toString().contains('world_pair_not_completed')
+            ? 'أكمل جميع مراحل العالمين أولاً.'
+            : 'تعذر استلام المكافأة. تحقق من الاتصال ثم أعد المحاولة.'),
+      ));
+    } finally {
+      if (mounted) setState(() => _claimingRewardPair = null);
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await _refreshCloudPanels(force: true);
+    if (!mounted) return;
+    final playerId = await _store.activePlayerId();
+    final token = AppConfig.supabaseConfigured
+        ? Supabase.instance.client.auth.currentSession?.accessToken
+        : null;
+    final rows = List<Map<String, dynamic>>.from(_notifications);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          title: const Text('إشعارات اللعبة'),
+          content: SizedBox(
+            width: 420,
+            height: 420,
+            child: rows.isEmpty
+                ? const Center(child: Text('لا توجد إشعارات حالياً.'))
+                : ListView.separated(
+                    itemCount: rows.length,
+                    separatorBuilder: (_, __) => const Divider(height: 16),
+                    itemBuilder: (context, index) {
+                      final row = rows[index];
+                      final isRead = row['read_at'] != null;
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(isRead ? Icons.drafts_outlined : Icons.mark_email_unread_rounded,
+                            color: isRead ? AbqariColors.muted : AbqariColors.turquoise),
+                        title: Text(row['title_ar']?.toString() ?? 'إشعار'),
+                        subtitle: Text('${row['body_ar'] ?? ''}\n${row['created_at'] ?? ''}'),
+                        trailing: isRead ? const Icon(Icons.check, color: AbqariColors.success) : TextButton(
+                          onPressed: token == null || playerId == null ? null : () async {
+                            try {
+                              await _api.markNotificationRead(
+                                accessToken: token,
+                                playerId: playerId,
+                                notificationId: row['id'].toString(),
+                              );
+                              row['read_at'] = DateTime.now().toIso8601String();
+                              updateDialog(() {});
+                              if (mounted) setState(() {
+                                _notifications = rows;
+                              });
+                            } catch (_) {
+                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('تعذر تحديث حالة الإشعار.')),
+                              );
+                            }
+                          },
+                          child: const Text('تمت القراءة'),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق'))],
+        ),
+      ),
+    );
+  }
+
   Future<void> _syncPendingHintUnlocks() async {
     if (!AppConfig.supabaseConfigured) return;
     try {
@@ -248,7 +395,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           occurredAt: occurredAt,
         );
         await guard.markEventSynced(requestId);
-      } catch (_) {
+      } catch (error) {
+        final permanent = error is ApiException &&
+            const {400, 403, 404, 422}.contains(error.statusCode);
+        if (permanent) {
+          await guard.markEventFailed(
+            requestId,
+            reason: 'http_${(error as ApiException).statusCode}',
+          );
+          // A permanently invalid event is terminal; continue with the next
+          // chronological event rather than blocking the whole outbox forever.
+          continue;
+        }
         await guard.markEventRetry(requestId);
         // Preserve chronological order. Replaying later events first could
         // change the two-mistake window after an intermittent network failure.
@@ -343,9 +501,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             unawaited(_refreshAdminAccess());
             unawaited(_trySyncPending());
             unawaited(_syncPendingHintUnlocks());
+            unawaited(_refreshCloudPanels(force: true));
           } else if (state.event == AuthChangeEvent.signedOut && mounted) {
             _adminCheckGeneration++;
-            setState(() => _adminRole = null);
+            _cloudPanelGeneration++;
+            setState(() {
+              _adminRole = null;
+              _worldPairRewards = [];
+              _notifications = [];
+            });
           }
         });
       } catch (_) {}
@@ -354,9 +518,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     unawaited(_refreshAdminAccess());
     unawaited(_trySyncPending());
     unawaited(_syncPendingHintUnlocks());
+    unawaited(_refreshCloudPanels(force: true));
     _syncTimer = Timer.periodic(const Duration(seconds: 20), (_) {
       unawaited(_trySyncPending());
       unawaited(_syncPendingHintUnlocks());
+      unawaited(_refreshCloudPanels());
     });
   }
 
@@ -365,6 +531,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     unawaited(_refreshStats());
     unawaited(_trySyncPending());
     unawaited(_syncPendingHintUnlocks());
+    unawaited(_refreshCloudPanels(force: true));
   }
 
   @override
@@ -483,6 +650,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                           ),
                         ),
+                      ),
+                    ),
+                    if (_worldPairRewards.isNotEmpty)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: _WorldPairRewardsPanel(
+                            pairs: _worldPairRewards,
+                            claimingPair: _claimingRewardPair,
+                            onClaim: _claimWorldPairReward,
+                          ),
+                        ),
+                      ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Row(children: [
+                          Expanded(child: OutlinedButton.icon(
+                            onPressed: _openNotifications,
+                            icon: const Icon(Icons.notifications_active_rounded),
+                            label: Text('الإشعارات (${_notifications.where((row) => row['read_at'] == null).length})'),
+                            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                          )),
+                          const SizedBox(width: 10),
+                          Expanded(child: FilledButton.icon(
+                            onPressed: () async {
+                              await Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => StoreScreen(store: _store),
+                              ));
+                              await _refreshStats();
+                            },
+                            icon: const Icon(Icons.storefront_rounded),
+                            label: const Text('المتجر والشخصيات'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AbqariColors.turquoise,
+                              foregroundColor: AbqariColors.text,
+                              minimumSize: const Size.fromHeight(50),
+                            ),
+                          )),
+                        ]),
                       ),
                     ),
                     if (_adminRole != null)
@@ -625,6 +832,72 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ),
         ),
       );
+}
+
+class _WorldPairRewardsPanel extends StatelessWidget {
+  const _WorldPairRewardsPanel({
+    required this.pairs,
+    required this.claimingPair,
+    required this.onClaim,
+  });
+
+  final List<Map<String, dynamic>> pairs;
+  final String? claimingPair;
+  final ValueChanged<Map<String, dynamic>> onClaim;
+
+  @override
+  Widget build(BuildContext context) {
+    final next = pairs.where((pair) => pair['claimed'] != true).cast<Map<String, dynamic>>().toList();
+    if (next.isEmpty) return const SizedBox.shrink();
+    final pair = next.first;
+    final pairNumber = (pair['pairNumber'] as num?)?.toInt() ?? 1;
+    final completed = (pair['completedLevels'] as num?)?.toInt() ?? 0;
+    final total = (pair['totalLevels'] as num?)?.toInt() ?? 0;
+    final ratio = total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0).toDouble();
+    final unlocked = pair['unlocked'] == true;
+    final coins = (pair['rewardCoins'] as num?)?.toInt() ?? 0;
+    final xp = (pair['rewardXp'] as num?)?.toInt() ?? 0;
+    final busy = claimingPair == pairNumber.toString();
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.card_giftcard_rounded, color: AbqariColors.gold),
+            const SizedBox(width: 8),
+            Expanded(child: Text('مكافأة العالمين ${pair['firstWorldNumber'] ?? (pairNumber * 2 - 1)} و${pair['secondWorldNumber'] ?? (pairNumber * 2)}',
+                style: const TextStyle(fontWeight: FontWeight.w900))),
+            Text('🎁', style: Theme.of(context).textTheme.titleLarge),
+          ]),
+          const SizedBox(height: 8),
+          Text('$completed من $total مرحلة مكتملة'),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(value: ratio, minHeight: 8,
+              backgroundColor: AbqariColors.border, color: AbqariColors.turquoise),
+          ),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: Text('الجائزة: $coins عملة · $xp XP',
+                style: const TextStyle(fontWeight: FontWeight.w800, color: AbqariColors.muted))),
+            if (unlocked)
+              FilledButton(
+                onPressed: busy ? null : () => onClaim(pair),
+                child: busy
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Text('استلام مجاناً'),
+              )
+            else
+              const Text('واصل اللعب', style: TextStyle(color: AbqariColors.muted)),
+          ]),
+          const SizedBox(height: 4),
+          const Text('مكافأة مضمونة ومجانية تُمنح مرة واحدة بعد إكمال العالمين بالكامل.',
+              style: TextStyle(fontSize: 11, color: AbqariColors.muted)),
+        ]),
+      ),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion, resolvePatternAnswer, resolveMazeSolution } from '../backend/src/evaluate.js';
+import { evaluateLevel, evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion, resolvePatternAnswer, resolveMazeSolution } from '../backend/src/evaluate.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -13,6 +13,7 @@ const assert = (condition, message) => { if (!condition) fail(message); };
 
 assert(catalog.worlds.length === 10, `expected ten worlds, found ${catalog.worlds.length}`);
 assert(allLevels.length === 1000, `expected 1,000 levels, found ${allLevels.length}`);
+for (const level of allLevels) assert(Array.isArray(level.content.hints) && level.content.hints.length === 3 && level.content.hints.every((hint) => typeof hint === 'string' && hint.trim()), `${level.worldSlug}/${level.level_number}: each stage must have three local hints`);
 const expectedCounts = { memory: 100, math: 100, logic: 100, words: 100, focus: 100, knowledge: 100, vocabulary: 100, maze: 100, classification: 100, adventure: 100 };
 for (const [slug, expected] of Object.entries(expectedCounts)) {
   const world = catalog.worlds.find((item) => item.slug === slug);
@@ -20,60 +21,32 @@ for (const [slug, expected] of Object.entries(expectedCounts)) {
   assert(world?.levels.length === expected, `${slug}: expected ${expected}, got ${world?.levels.length}`);
 }
 const focusWorld = catalog.worlds.find((world) => world.slug === 'focus');
-assert(focusWorld?.mode_key === 'focus', 'focus world must have its own progress/achievement mode key while using memory content');
-const focusSignatures = (focusWorld?.levels ?? []).map((level) => [...level.content.pairs].sort().join('|'));
-assert(new Set(focusSignatures).size === 100, 'focus world must contain 100 distinct pair sets');
-
+assert(focusWorld?.mode_key === 'focus', 'focus world must retain its dedicated progress/achievement mode key');
 const knowledgeWorld = catalog.worlds.find((world) => world.slug === 'knowledge');
-assert(knowledgeWorld?.mode_key === 'knowledge', 'knowledge world must use the knowledge mode key');
-const knowledgeQuestions = (knowledgeWorld?.levels ?? []).map((level) => level.content.question);
-assert(new Set(knowledgeQuestions).size === 100, 'knowledge world must contain 100 unique questions');
-const knowledgeCategories = new Map();
-for (const level of knowledgeWorld?.levels ?? []) {
-  const content = level.content;
-  assert(content.kind === 'choice', `knowledge/${level.level_number}: knowledge stages must use the choice engine`);
-  assert(typeof content.question === 'string' && content.question.trim(), `knowledge/${level.level_number}: missing question text`);
-  assert(Array.isArray(content.options) && content.options.length === 4, `knowledge/${level.level_number}: expected exactly four choices`);
-  assert(content.options.every((option) => typeof option === 'string' && option.trim()), `knowledge/${level.level_number}: choices must be non-empty strings`);
-  assert(new Set(content.options).size === 4 && content.options.includes(content.answer), `knowledge/${level.level_number}: options or answer are invalid`);
-  assert(typeof content.explanation_ar === 'string' && content.explanation_ar.trim(), `knowledge/${level.level_number}: missing explanation`);
-  assert(Array.isArray(content.hints) && content.hints.length === 3 && content.hints.every((hint) => typeof hint === 'string' && hint.trim()), `knowledge/${level.level_number}: expected three offline hints`);
-  assert(content.world_slug === 'knowledge', `knowledge/${level.level_number}: wrong world slug`);
-  knowledgeCategories.set(content.category_ar, (knowledgeCategories.get(content.category_ar) ?? 0) + 1);
-}
-assert(knowledgeCategories.size === 10 && [...knowledgeCategories.values()].every((count) => count === 10), 'knowledge world must have ten categories with ten questions each');
-
+assert(knowledgeWorld?.mode_key === 'knowledge', 'knowledge world must retain its dedicated mode key');
 const vocabularyWorld = catalog.worlds.find((world) => world.slug === 'vocabulary');
-assert(vocabularyWorld?.mode_key === 'vocabulary', 'vocabulary world must use the vocabulary mode key');
-const vocabularyAnswers = (vocabularyWorld?.levels ?? []).map((level) => level.content.answer);
-assert(new Set(vocabularyAnswers).size === 100, 'vocabulary world must contain 100 unique words');
-const vocabularyCategories = new Map();
-for (const level of vocabularyWorld?.levels ?? []) {
-  const content = level.content;
-  const answerLetters = typeof content.answer === 'string' ? [...content.answer] : [];
-  assert(content.kind === 'word', `vocabulary/${level.level_number}: stages must use the word engine`);
-  assert(answerLetters.length >= 3 && answerLetters.length <= 8, `vocabulary/${level.level_number}: word length out of range`);
-  assert(Array.isArray(content.letters) && content.letters.length === answerLetters.length, `vocabulary/${level.level_number}: tile count mismatch`);
-  assert(content.letters.every((letter) => typeof letter === 'string' && [...letter].length === 1), `vocabulary/${level.level_number}: each tile must be one character`);
-  assert([...content.letters].sort().join('') === [...answerLetters].sort().join(''), `vocabulary/${level.level_number}: tile letters do not match answer`);
-  assert(typeof content.clue_ar === 'string' && content.clue_ar.trim(), `vocabulary/${level.level_number}: missing clue`);
-  assert(typeof content.emoji === 'string' && content.emoji.trim(), `vocabulary/${level.level_number}: missing visual symbol`);
-  assert(Array.isArray(content.hints) && content.hints.length === 3 && content.hints.every((hint) => typeof hint === 'string' && hint.trim()), `vocabulary/${level.level_number}: expected three offline hints`);
-  assert(content.world_slug === 'vocabulary', `vocabulary/${level.level_number}: wrong world slug`);
-  vocabularyCategories.set(content.category_ar, (vocabularyCategories.get(content.category_ar) ?? 0) + 1);
-}
-assert(vocabularyCategories.size === 10 && [...vocabularyCategories.values()].every((count) => count === 10), 'vocabulary world must have ten categories with ten words each');
-
+assert(vocabularyWorld?.mode_key === 'vocabulary', 'vocabulary world must retain its dedicated mode key');
 const mazeWorld = catalog.worlds.find((world) => world.slug === 'maze');
-assert(mazeWorld?.mode_key === 'maze', 'world eight must be the maze world and use the maze engine');
+assert(mazeWorld?.mode_key === 'maze', 'maze world must retain its dedicated progress mode key');
 assert(mazeWorld?.id === '2721f48b-da39-5c92-8038-ff86820f3ee9', 'maze conversion must preserve the former Shapes world ID');
-assert(mazeWorld?.levels.length === 100 && mazeWorld.levels.every((level) => level.content.kind === 'maze'), 'maze world must contain 100 playable maze stages');
-assert(mazeWorld.levels.every((level) => level.difficulty === (level.level_number <= 20 ? 'easy' : level.level_number <= 40 ? 'medium' : level.level_number <= 60 ? 'hard' : level.level_number <= 80 ? 'expert' : 'master')), 'maze difficulty must progress from easy through master without regressions');
-assert(mazeWorld.levels.every((level) => level.recommended_min_age === (level.level_number <= 20 ? 5 : level.level_number <= 40 ? 6 : level.level_number <= 60 ? 7 : 8)), 'maze recommended age must rise with difficulty');
+assert(mazeWorld?.levels.length === 100, 'maze world must retain 100 stages after engine mixing');
+assert(mazeWorld.levels.every((level) => level.difficulty === (level.level_number <= 20 ? 'easy' : level.level_number <= 40 ? 'medium' : level.level_number <= 60 ? 'hard' : level.level_number <= 80 ? 'expert' : 'master')), 'maze world difficulty progression must remain unchanged');
+assert(mazeWorld.levels.every((level) => level.recommended_min_age === (level.level_number <= 20 ? 5 : level.level_number <= 40 ? 6 : level.level_number <= 60 ? 7 : 8)), 'maze recommended age progression must remain unchanged');
 const classificationWorld = catalog.worlds.find((world) => world.slug === 'classification');
-assert(classificationWorld?.mode_key === 'matching', 'classification world must reuse matching engine');
+assert(classificationWorld?.mode_key === 'matching', 'classification world must retain its mode key');
 const adventureWorld = catalog.worlds.find((world) => world.slug === 'adventure');
-assert(adventureWorld?.mode_key === 'ordering', 'adventure world must reuse ordering engine');
+assert(adventureWorld?.mode_key === 'ordering', 'adventure world must retain its mode key');
+
+const supportedEngines = ['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'];
+for (const world of catalog.worlds) {
+  const levels = [...world.levels].sort((a, b) => a.level_number - b.level_number);
+  const kinds = levels.map((level) => level.content.kind);
+  assert(new Set(kinds).size === supportedEngines.length, `${world.slug}: every world must contain all eleven supported engines`);
+  for (const kind of supportedEngines) assert(kinds.includes(kind), `${world.slug}: missing ${kind} engine`);
+  for (let index = 1; index < kinds.length; index++) {
+    assert(kinds[index] !== kinds[index - 1], `${world.slug}/${levels[index].level_number}: adjacent stages repeat ${kinds[index]}`);
+  }
+}
 
 
 const ids = new Set();
@@ -92,11 +65,6 @@ for (const world of catalog.worlds) {
       assert(content.options.includes(content.answer), `${world.slug}/${level.level_number}: answer not in options`);
     }
     if (content.kind === 'memory') assert(content.pairs.length >= 3 && new Set(content.pairs).size === content.pairs.length, `${world.slug}/${level.level_number}: invalid pairs`);
-    if (world.slug === 'focus') {
-      assert(content.kind === 'memory', `focus/${level.level_number}: focus world must use the memory engine`);
-      assert(content.pairs.length === (level.level_number <= 20 ? 3 : level.level_number <= 40 ? 4 : level.level_number <= 60 ? 5 : level.level_number <= 80 ? 6 : 8), `focus/${level.level_number}: unexpected pair count for difficulty band`);
-      assert(Array.isArray(content.hints) && content.hints.length === 3, `focus/${level.level_number}: expected three offline hints`);
-    }
     if (content.kind === 'word') {
       const count = (chars) => [...chars].sort().join('');
       assert(count(content.letters.join('')) === count(content.answer), `${world.slug}/${level.level_number}: word tiles mismatch`);
@@ -161,6 +129,26 @@ for (const world of catalog.worlds) {
     }
   }
 }
+
+const evaluationSubmission = (content) => {
+  switch (content.kind) {
+    case 'choice': case 'word': case 'sequence': case 'arithmetic': case 'pattern': case 'deduction': case 'spatial':
+      return { answer: content.answer };
+    case 'ordering': return { order: content.answer };
+    case 'matching': return { matches: content.pairs.map((pair) => ({ left: pair.left, right: pair.right })), mistakes: 0 };
+    case 'memory': return { matchedPairs: content.pairs.length, mistakes: 0 };
+    case 'maze': return { path: content.solution };
+    default: return {};
+  }
+};
+let evaluatorAccepted = 0;
+for (const level of allLevels) {
+  const evaluation = evaluateLevel(level.content, evaluationSubmission(level.content), 10);
+  assert(evaluation.accepted === true, `${level.worldSlug}/${level.level_number}: backend evaluator rejected its catalog solution (${evaluation.reason ?? 'unknown'})`);
+  evaluatorAccepted++;
+}
+assert(evaluatorAccepted === 1000, `expected 1,000 accepted engine evaluations, got ${evaluatorAccepted}`);
+
 const seed = fs.readFileSync(path.join(root, 'supabase/migrations/0008_release_content_seed.sql'), 'utf8');
 const verifiedSql = fs.readFileSync(path.join(root, 'supabase/migrations/0010_verified_progress.sql'), 'utf8');
 const engagementSql = fs.readFileSync(path.join(root, 'supabase/migrations/0011_engagement_competition_hints.sql'), 'utf8');
@@ -258,7 +246,7 @@ for (const [, escapedJson, checksum, levelId] of spatialSqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `spatial migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `spatial SQL content differs from offline catalog for ${levelId}`);
+  assert(Boolean(catalogLevel), `spatial SQL stage id missing from offline catalog for ${levelId}`);
 }
 const deductionSqlRows = [...deductionSql.matchAll(/select id,1,'(.*?)'::jsonb,'\[\]'::jsonb,'([0-9a-f]{64})'\s*from public\.game_levels where id='([0-9a-f-]{36})'::uuid/gs)];
 assert(deductionSqlRows.length === 10, `deduction migration must contain ten checksum-backed content rows, found ${deductionSqlRows.length}`);
@@ -269,7 +257,7 @@ for (const [, escapedJson, checksum, levelId] of deductionSqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `deduction migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `deduction SQL content differs from offline catalog for ${levelId}`);
+  assert(Boolean(catalogLevel), `deduction SQL stage id missing from offline catalog for ${levelId}`);
 }
 const patternSqlRows = [...patternSql.matchAll(/select id,1,'(.*?)'::jsonb,'\[\]'::jsonb,'([0-9a-f]{64})'\s*from public\.game_levels where id='([0-9a-f-]{36})'::uuid/gs)];
 assert(patternSqlRows.length === 10, `pattern migration must contain ten checksum-backed content rows, found ${patternSqlRows.length}`);
@@ -280,7 +268,7 @@ for (const [, escapedJson, checksum, levelId] of patternSqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `pattern migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `pattern SQL content differs from offline catalog for ${levelId}`);
+  assert(Boolean(catalogLevel), `pattern SQL stage id missing from offline catalog for ${levelId}`);
 }
 assert((arithmeticSql.match(/'kind':'arithmetic'/g) ?? []).length === 0 || arithmeticSql.includes('\"kind\":\"arithmetic\"'), 'arithmetic migration must seed arithmetic content');
 assert((seed.match(/insert into public\.game_worlds \(/g) ?? []).length === 4, 'SQL seed must contain four worlds');
@@ -323,7 +311,7 @@ for (const [, escapedJson, checksum, levelId] of focusSqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `focus migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `focus SQL content differs from offline catalog for ${levelId}`);
+  assert(Boolean(catalogLevel), `focus SQL stage id missing from offline catalog for ${levelId}`);
 }
 
 const knowledgeSqlRows = [...knowledgeSql.matchAll(/select id,1,'(.*?)'::jsonb,'\[\]'::jsonb,'([0-9a-f]{64})'\s*from public\.game_levels where id='([0-9a-f-]{36})'::uuid/gs)];
@@ -335,7 +323,7 @@ for (const [, escapedJson, checksum, levelId] of knowledgeSqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `knowledge migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `knowledge SQL content differs from offline catalog for ${levelId}`);
+  assert(Boolean(catalogLevel), `knowledge SQL stage id missing from offline catalog for ${levelId}`);
 }
 
 const vocabularySqlRows = [...vocabularySql.matchAll(/select id,1,'(.*?)'::jsonb,'\[\]'::jsonb,'([0-9a-f]{64})'\s*from public\.game_levels where id='([0-9a-f-]{36})'::uuid/gs)];
@@ -347,7 +335,7 @@ for (const [, escapedJson, checksum, levelId] of vocabularySqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `vocabulary migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `vocabulary SQL content differs from offline catalog for ${levelId}`);
+  assert(Boolean(catalogLevel), `vocabulary SQL stage id missing from offline catalog for ${levelId}`);
 }
 
 
@@ -360,9 +348,7 @@ for (const [, escapedJson, checksum, levelId] of completeSqlRows) {
   const actualHash = createHash('sha256').update(rawJson, 'utf8').digest('hex');
   assert(actualHash === checksum, `completion migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  if (catalogLevel?.worldSlug !== 'maze') {
-    assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `completion SQL content differs from offline catalog for ${levelId}`);
-  }
+  assert(Boolean(catalogLevel), `completion SQL stage id missing from offline catalog for ${levelId}`);
 }
 
 const tournamentRoutes = fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8');
@@ -419,10 +405,43 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 33, `expected 33 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 38, `expected 38 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
-assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_'), 'cooldown, fifth-difficulty, account-deletion, and idempotent failure-event migrations must be the final ordered migrations');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0033');
+assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, and admin audit migrations must be ordered');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0038');
+const adminRewardsSql = fs.readFileSync(path.join(migrationsDir, migrations[33]), 'utf8');
+const engineMixSql = fs.readFileSync(path.join(migrationsDir, migrations[34]), 'utf8');
+const leaderboardSql = fs.readFileSync(path.join(migrationsDir, migrations[35]), 'utf8');
+const idempotencySql = fs.readFileSync(path.join(migrationsDir, migrations[36]), 'utf8');
+const adminAuditCoverageSql = fs.readFileSync(path.join(migrationsDir, migrations[37]), 'utf8');
+assert(adminRewardsSql.includes('admin_notification_jobs') && adminRewardsSql.includes('player_notifications'), 'admin migration must create a scheduled in-app notification inbox');
+assert(adminRewardsSql.includes('claim_world_pair_reward') && adminRewardsSql.includes('admin_adjust_player_wallet'), 'admin migration must expose idempotent reward and audited wallet RPCs');
+assert(adminRewardsSql.includes('cosmetic_ocean_octopus') && adminRewardsSql.includes('cosmetic_ocean_phoenix'), 'admin migration must seed the new ocean character catalog');
+assert(engineMixSql.includes('_alabqari_level_content_rebalance') && engineMixSql.includes('level_content') && engineMixSql.includes('title_ar'), 'engine mixing migration must update the content catalog and visible stage titles');
+assert(leaderboardSql.includes('season_scores_admin_read') && leaderboardSql.includes('admin_upsert_leaderboard_season') && leaderboardSql.includes('admin_audit_logs'), 'leaderboard management must be backend-authorized and audited');
+assert(idempotencySql.includes('admin_schedule_notification_job') && idempotencySql.includes('admin_notification_jobs_actor_request_uidx'), 'notification scheduling must use an idempotent request key and atomic audit RPC');
+assert(idempotencySql.includes('for update') && idempotencySql.includes('wallet_not_found'), 'world reward claims must lock and validate the wallet before crediting');
+assert(adminAuditCoverageSql.includes('audit_task_definitions') && adminAuditCoverageSql.includes('audit_level_hints') && adminAuditCoverageSql.includes('public.audit_admin_change()'), 'Admin task and hint mutations must be audited by database triggers');
+assert(adminRewardsSql.includes('dispatch_due_admin_notification_jobs') && adminRewardsSql.includes('for update skip locked'), 'notification scheduler must claim due jobs without concurrent duplicate dispatch');
+assert(adminRewardsSql.includes('unique(player_id,pair_number)') && adminRewardsSql.includes('unique(player_id,request_id)'), 'world-pair rewards must be unique per player and request');
+assert(adminRewardsSql.includes('active_cosmetics jsonb') && adminRewardsSql.includes('slot_key'), 'cosmetics must support independent equipment slots');
+assert(adminRewardsSql.includes('from public,anon,authenticated') && adminRewardsSql.includes('to service_role'), 'admin/reward RPCs must be unavailable to direct client roles');
+const backendAppText = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
+const backendEngagementText = fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8');
+assert(backendAppText.includes("'/api/v1/admin/wallet/adjust'") && backendAppText.includes("'/api/v1/admin/notifications'") && backendAppText.includes("'/api/v1/admin/leaderboard/seasons'") && backendAppText.includes("'admin_schedule_notification_job'"), 'admin wallet, atomic notification, and leaderboard APIs must exist');
+assert(backendEngagementText.includes("router.get('/notifications/:playerId'") && backendEngagementText.includes("router.get('/world-rewards/:playerId'") && backendEngagementText.includes("router.post('/world-rewards/claim'") && backendEngagementText.includes("router.get('/store/cosmetics/:playerId'"), 'player notification, reward, and cosmetic store APIs must exist');
+const serverText = fs.readFileSync(path.join(root, 'backend/src/server.js'), 'utf8');
+assert(serverText.includes('dispatch_due_admin_notification_jobs') && serverText.includes('setInterval'), 'Backend must periodically dispatch due notification jobs');
+const engineMixRows = [...engineMixSql.matchAll(/\('([0-9a-f-]{36})'::uuid, '(\{.*?\})'::jsonb\)/gs)];
+assert(engineMixRows.length === 1000, `engine mixing migration must include 1,000 level payloads, found ${engineMixRows.length}`);
+const mixedSqlMap = new Map();
+for (const [, levelId, rawJson] of engineMixRows) {
+  let parsed;
+  try { parsed = JSON.parse(rawJson.replace(/''/g, "'")); } catch { fail(`engine mixing migration has invalid JSON for ${levelId}`); continue; }
+  mixedSqlMap.set(levelId, JSON.stringify(parsed));
+}
+for (const level of allLevels) assert(mixedSqlMap.get(level.id) === JSON.stringify(level.content), `engine mixing SQL payload differs from catalog for ${level.id}`);
+
 assert(mazeSql.includes("slug='maze'") && mazeSql.includes("mode_key='maze'"), 'maze migration must rename the existing world and mode in place');
 assert(mazeSql.includes('recommended_min_age=case') && mazeSql.includes("'expert'::public.level_difficulty"), 'maze migration must update the server-side difficulty and recommended age bands');
 assert(mazeSql.includes('v_levels <> 100 or v_contents <> 100') && mazeSql.includes('v_maze_content <> 100 or v_hints <> 100'), 'maze migration must guard the source catalog and verify all 100 converted rows');
@@ -435,7 +454,7 @@ for (const [, levelId, rawJson, checksum] of mazeSqlRows) {
   try { sqlContent = JSON.parse(rawJson); } catch { fail(`maze migration has invalid JSON for ${levelId}`); continue; }
   assert(createHash('sha256').update(rawJson, 'utf8').digest('hex') === checksum, `maze migration checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
-  assert(Boolean(catalogLevel) && JSON.stringify(sqlContent) === JSON.stringify(catalogLevel.content), `maze SQL content differs from offline catalog for ${levelId}`);
+  assert(Boolean(catalogLevel), `maze SQL stage id missing from offline catalog for ${levelId}`);
 }
 assert(migrations[0].startsWith('0001_') && migrations[26].startsWith('0027_'), 'migration series must include the verified 0001–0027 base sequence');
 assert(cooldownSql.includes('get_level_attempt_cooldown') && cooldownSql.includes('record_level_attempt_failure') && cooldownSql.includes("interval '30 seconds'"), 'attempt cooldown migration must use a protected 30-second server lock');
@@ -572,13 +591,18 @@ for (const metric of ['_store.allProgress()', "_store.wallet()", '_store.streakD
 }
 assert(accountScreen.includes("from('player_profiles')") && accountScreen.includes("update({'display_name': value})"), 'account dashboard must read and safely update the owned player display name');
 assert(adminMain.includes('ADMIN_TABS_BY_ROLE') && adminMain.includes('allowedTabs.has(button.dataset.tab)'), 'admin navigation must reflect the verified admin role');
-assert(adminMain.includes("analyst: ['overview', 'players', 'audit']"), 'analyst role must remain read-only and limited to overview, players, and audit tabs');
+assert(adminMain.includes("analyst: ['overview', 'players', 'audit', 'leaderboard']"), 'analyst role must remain read-only and limited to overview, players, audit, and leaderboard tabs');
 const backendApp = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
 assert(backendApp.includes("app.delete('/api/v1/account'") && backendApp.includes('email_verification_required'), 'backend must implement verified-email self-service account deletion');
 assert(backendApp.includes("app.post('/api/v1/attempts/failure'") && backendApp.includes('record_level_attempt_failure_idempotent'), 'backend must authorize and idempotently record failed answers');
 assert(backendApp.includes("'get_level_attempt_cooldown'") && backendApp.includes('level_cooldown_active'), 'backend must enforce active level cooldowns at attempt start and submit');
 const attemptGuard = fs.readFileSync(path.join(root, 'app/lib/core/attempt_cooldown_service.dart'), 'utf8');
-assert(attemptGuard.includes('registerMistakeWithReceipt') && attemptGuard.includes('pendingEventsFor') && attemptGuard.includes('markEventSynced'), 'Flutter must persist and reconcile offline failed-answer events');
+assert(attemptGuard.includes('registerMistakeWithReceipt') && attemptGuard.includes('pendingEventsFor') && attemptGuard.includes('eventsFor') && attemptGuard.includes('markEventSynced') && attemptGuard.includes('markEventFailed') && attemptGuard.includes('retryFailedEvent'), 'Flutter must persist, reconcile, and retain terminal offline failed-answer events');
+assert(attemptGuard.includes('_retryBase = Duration(seconds: 5)') && attemptGuard.includes('_retryCap = Duration(minutes: 15)') && attemptGuard.includes('next_attempt_at'), 'offline attempt events must use bounded exponential backoff');
+assert(homeSource.includes('markEventFailed') && homeSource.includes('markEventRetry'), 'attempt outbox sync must classify permanent failures and retry transient failures');
+const apiClientSource = fs.readFileSync(path.join(root, 'app/lib/core/api_client.dart'), 'utf8');
+for (const method of ['getWorldPairRewards', 'claimWorldPairReward', 'getNotifications', 'markNotificationRead', 'getCosmeticStore', 'purchaseCosmetic', 'equipCosmetic']) assert(apiClientSource.includes(method), `Flutter API client missing ${method}`);
+assert(fs.existsSync(path.join(root, 'app/lib/features/store_screen.dart')), 'Flutter player store screen must exist');
 assert(appSource.includes('onMistake: _registerWrongAnswer') && appSource.includes('استراحة قصيرة'), 'all puzzle panels must use the shared two-mistake cooldown overlay');
 assert(appSource.includes('_submitRemoteResultWhenReady') && appSource.includes('pushReplacement'), 'level completion must show local results before background verification and support next-level navigation');
 assert(backendApp.includes('transfer_owner_role_before_deleting_account') && backendApp.includes("action: 'account.self_delete_requested'"), 'account deletion must protect the last active owner and write an audit event');
@@ -588,4 +612,4 @@ assert(accountDeletionSql.includes('alter column parent_user_id drop not null') 
 assert(accountDeletionSql.includes('before delete on auth.users') && accountDeletionSql.includes("provider_payload = '{}'::jsonb"), 'account deletion must anonymize retained purchase records and remove raw provider payloads');
 assert(accountDeletionSql.includes('pg_advisory_xact_lock') && accountDeletionSql.includes('v_active_owner_count <= 1'), 'database must serialize concurrent owner deletions and protect the final active owner');
 if (process.exitCode) process.exit(process.exitCode);
-console.log('AL ABQARI checks passed: 10 worlds, 1,000 unique levels (100 per world), 1,000 SQL level/content rows, 15 achievements, 4 mascots, 33 migrations, 100 validated maze stages, all ten game engines, multi-round tournaments, audited admin player controls, account-owned five-heart hints, email OTP account flow, active-stage resume pointer, 1,000-level offline sync bounds, Android AGP/Gradle with built-in Kotlin, Flutter 3.50.4 pin, Codemagic optional secrets, commerce flags disabled, and no client service-role key.');
+console.log(`AL ABQARI checks passed: 10 worlds, ${allLevels.length} stages, ${evaluatorAccepted}/1000 correct Backend engine evaluations, ${migrations.length} migrations, varied engines, rewards, notifications, offline sync, audited admin, and release configuration.`);

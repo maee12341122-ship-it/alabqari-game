@@ -90,13 +90,31 @@ void main() {
     expect(pending.first['attempts'], 0);
   
     await service.markEventRetry(first.requestId!);
-    pending = await service.pendingEventsFor('player-a');
-    expect(pending.first['attempts'], 1);
-    expect(pending.first['last_attempt_at'], isNotNull);
-  
-    await service.markEventSynced(first.requestId!);
+    final historyAfterRetry = await service.eventsFor('player-a');
+    final retried = historyAfterRetry.firstWhere((row) => row['request_id'] == first.requestId);
+    expect(retried['attempts'], 1);
+    expect(retried['last_attempt_at'], isNotNull);
+    expect(DateTime.parse(retried['next_attempt_at'] as String),
+        isAfter(DateTime.now().toUtc()));
+
+    // The retry remains pending but is not eligible until its backoff elapses.
     pending = await service.pendingEventsFor('player-a');
     expect(pending, hasLength(1));
     expect(pending.single['request_id'], second.requestId);
+
+    await service.markEventSynced(first.requestId!);
+    final historyAfterSync = await service.eventsFor('player-a');
+    expect(historyAfterSync.firstWhere((row) => row['request_id'] == first.requestId)['status'], 'synced');
+    pending = await service.pendingEventsFor('player-a');
+    expect(pending, hasLength(1));
+    expect(pending.single['request_id'], second.requestId);
+
+    await service.markEventFailed(second.requestId!, reason: 'http_422');
+    final failed = await service.eventsFor('player-a');
+    expect(failed.firstWhere((row) => row['request_id'] == second.requestId)['status'], 'failed');
+    expect(await service.pendingEventsFor('player-a'), isEmpty);
+    await service.retryFailedEvent(second.requestId!);
+    final resetRetry = await service.eventsFor('player-a');
+    expect(resetRetry.firstWhere((row) => row['request_id'] == second.requestId)['status'], 'pending');
   });
 }

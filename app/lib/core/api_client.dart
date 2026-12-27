@@ -125,6 +125,91 @@ class ApiClient {
       }, accessToken);
 
 
+  Future<Map<String, dynamic>> _get(String path, String accessToken) async {
+    final response = await _client.get(
+      _uri(path),
+      headers: {'Authorization': 'Bearer $accessToken'},
+    ).timeout(const Duration(seconds: 12));
+    final payload = response.body.isEmpty
+        ? <String, dynamic>{}
+        : Map<String, dynamic>.from(jsonDecode(response.body) as Map);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiException(statusCode: response.statusCode, payload: payload);
+    }
+    return payload;
+  }
+
+  Future<List<Map<String, dynamic>>> getWorldPairRewards({
+    required String accessToken,
+    required String playerId,
+  }) async {
+    // The engagement snapshot already validates player ownership and returns
+    // the reward schedule/progress in the same payload as tasks and leaderboard.
+    final payload = await _get('/api/v1/world-rewards/$playerId', accessToken);
+    return (payload['pairs'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<Map<String, dynamic>> claimWorldPairReward({
+    required String accessToken,
+    required String playerId,
+    required int pairNumber,
+    required String requestId,
+  }) => _post('/api/v1/world-rewards/claim', {
+        'playerId': playerId,
+        'pairNumber': pairNumber,
+        'requestId': requestId,
+      }, accessToken);
+
+  Future<List<Map<String, dynamic>>> getNotifications({
+    required String accessToken,
+    required String playerId,
+  }) async {
+    final payload = await _get('/api/v1/notifications/$playerId', accessToken);
+    return (payload['notifications'] as List? ?? const [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+  }
+
+  Future<void> markNotificationRead({
+    required String accessToken,
+    required String playerId,
+    required String notificationId,
+  }) async {
+    await _post('/api/v1/notifications/read', {
+      'playerId': playerId,
+      'notificationId': notificationId,
+    }, accessToken);
+  }
+
+  Future<Map<String, dynamic>> getCosmeticStore({
+    required String accessToken,
+    required String playerId,
+  }) async {
+    return _get('/api/v1/store/cosmetics/$playerId', accessToken);
+  }
+
+  Future<Map<String, dynamic>> purchaseCosmetic({
+    required String accessToken,
+    required String playerId,
+    required String productId,
+  }) => _post('/api/v1/store/purchase-cosmetic', {
+        'playerId': playerId,
+        'productId': productId,
+      }, accessToken);
+
+  Future<Map<String, dynamic>> equipCosmetic({
+    required String accessToken,
+    required String playerId,
+    required String productId,
+  }) => _post('/api/v1/store/equip-cosmetic', {
+        'playerId': playerId,
+        'productId': productId,
+      }, accessToken);
+
   Future<void> deleteAccount({required String accessToken}) async {
     final response = await _client.delete(
       _uri('/api/v1/account'),

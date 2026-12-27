@@ -117,6 +117,54 @@ export function createApp({ supabase, allowedOrigins = [] }) {
     return data;
   }
 
+  async function requireAdminActor(userId, allowedRoles = ['owner', 'admin']) {
+    const { data, error } = await supabase
+      .from('admin_members')
+      .select('role,is_active')
+      .eq('user_id', userId)
+      .eq('is_active', true)
+      .maybeSingle();
+    if (error) throw error;
+    if (!data || !allowedRoles.includes(data.role)) return null;
+    return data;
+  }
+
+  const adminWalletAdjustSchema = z.object({
+    playerId: z.string().uuid(),
+    currency: z.enum(['coins', 'gems', 'xp']),
+    amount: z.number().int().min(-1_000_000).max(1_000_000).refine((value) => value !== 0),
+    reason: z.string().trim().min(3).max(250),
+    requestId: z.string().uuid(),
+  }).strict();
+  const adminNotificationSchema = z.object({
+    title: z.string().trim().min(1).max(100),
+    body: z.string().trim().min(1).max(1000),
+    audience: z.enum(['all_active', 'selected']),
+    selectedPlayerIds: z.array(z.string().uuid()).max(1000).default([]),
+    scheduledAt: z.string().datetime({ offset: true }).optional(),
+    requestId: z.string().uuid(),
+  }).strict().refine((value) => value.audience !== 'selected' || value.selectedPlayerIds.length > 0);
+  const adminLeaderboardSeasonSchema = z.object({
+    seasonKey: z.string().trim().regex(/^[a-z0-9][a-z0-9_-]{2,59}$/),
+    titleAr: z.string().trim().min(2).max(120),
+    startsAt: z.string().datetime({ offset: true }),
+    endsAt: z.string().datetime({ offset: true }),
+    status: z.enum(['draft', 'active', 'completed']),
+    requestId: z.string().uuid(),
+  }).strict().refine((value) => Date.parse(value.endsAt) > Date.parse(value.startsAt));
+  const playerIdSchema = z.string().uuid();
+  const notificationReadSchema = z.object({ playerId: playerIdSchema, notificationId: playerIdSchema }).strict();
+  const rewardClaimSchema = z.object({
+    playerId: playerIdSchema,
+    pairNumber: z.number().int().min(1).max(5),
+    requestId: playerIdSchema,
+  }).strict();
+  const cosmeticPlayerSchema = z.object({ playerId: playerIdSchema }).strict();
+  const cosmeticMutationSchema = z.object({
+    playerId: playerIdSchema,
+    productId: playerIdSchema,
+  }).strict();
+
   app.get('/api/v1/health', (_req, res) => res.json({ ok: true, service: 'alabqari-api', version: '1.0.0' }));
 
   // Self-service account deletion. The caller must own a verified email
@@ -436,6 +484,86 @@ export function createApp({ supabase, allowedOrigins = [] }) {
       });
       if (error) throw error;
       res.json({ ok: true, ...data, importedLevels: data.imported_levels });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/v1/admin/leaderboard/seasons', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = adminLeaderboardSeasonSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
+      const actor = await requireAdminActor(req.user.id);
+      if (!actor) return res.status(403).json({ error: 'admin_permission_required' });
+      const { data, error } = await supabase.rpc('admin_upsert_leaderboard_season', {
+        p_actor_user_id: req.user.id,
+        p_season_key: parsed.data.seasonKey,
+        p_title_ar: parsed.data.titleAr,
+        p_starts_at: parsed.data.startsAt,
+        p_ends_at: parsed.data.endsAt,
+        p_status: parsed.data.status,
+        p_request_id: parsed.data.requestId,
+      });
+      if (error) {
+        if (error.code === '42501') return res.status(403).json({ error: 'admin_permission_required' });
+        if (error.code === '22023') return res.status(400).json({ error: 'invalid_leaderboard_season' });
+        throw error;
+      }
+      return res.json({ ok: true, season: data });
+    } catch (error) { next(error); }
+  });
+
+  app.post('/api/v1/admin/wallet/adjust', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = adminWalletAdjustSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
+      const actor = await requireAdminActor(req.user.id);
+      if (!actor) return res.status(403).json({ error: 'admin_permission_required' });
+      const { data, error } = await supabase.rpc('admin_adjust_player_wallet', {
+        p_actor_user_id: req.user.id,
+        p_player_id: parsed.data.playerId,
+        p_currency: parsed.data.currency,
+        p_amount: parsed.data.amount,
+        p_reason: parsed.data.reason,
+        p_request_id: parsed.data.requestId,
+      });
+      if (error) throw error;
+      return res.json({ ok: true, ...data });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post('/api/v1/admin/notifications', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = adminNotificationSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_request', details: parsed.error.flatten() });
+      const actor = await requireAdminActor(req.user.id);
+      if (!actor) return res.status(403).json({ error: 'admin_permission_required' });
+      const selectedIds = [...new Set(parsed.data.selectedPlayerIds)];
+      const scheduledAt = parsed.data.scheduledAt ?? new Date().toISOString();
+      const scheduleMs = new Date(scheduledAt).getTime();
+      // The SQL RPC performs schedule-window validation only for new jobs.
+      // Do not reject an idempotent retry merely because its original schedule
+      // time has passed while the client was waiting for a response.
+      if (!Number.isFinite(scheduleMs)) {
+        return res.status(400).json({ error: 'notification_schedule_invalid' });
+      }
+      const { data, error } = await supabase.rpc('admin_schedule_notification_job', {
+        p_actor_user_id: req.user.id,
+        p_title_ar: parsed.data.title,
+        p_body_ar: parsed.data.body,
+        p_audience: parsed.data.audience,
+        p_selected_player_ids: parsed.data.audience === 'selected' ? selectedIds : [],
+        p_scheduled_at: scheduledAt,
+        p_request_id: parsed.data.requestId,
+      });
+      if (error) {
+        if (error.code === '42501') return res.status(403).json({ error: 'admin_permission_required' });
+        if (error.code === '22023') return res.status(400).json({ error: 'invalid_notification_request' });
+        throw error;
+      }
+      return res.status(data?.already_exists ? 200 : 201).json({ ok: true, ...data });
     } catch (error) {
       next(error);
     }

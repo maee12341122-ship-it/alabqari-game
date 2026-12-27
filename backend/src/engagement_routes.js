@@ -128,6 +128,7 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
         productResult,
         settingsResult,
         levelCatalogResult,
+        rewardResult,
       ] = await Promise.all([
         supabase.from('leaderboard_seasons')
           .select('id,season_key,title_ar,starts_at,ends_at')
@@ -146,7 +147,7 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
           .select('id,product_key,title_ar,description_ar,grants')
           .eq('is_active', true).eq('product_type', 'cosmetic').order('product_key'),
         supabase.from('player_settings')
-          .select('active_cosmetic_key')
+          .select('active_cosmetic_key,active_cosmetics')
           .eq('player_id', playerId.data).maybeSingle(),
         supabase.from('game_levels')
           .select('id,mode_id,level_number,title_ar,difficulty,content_version,game_modes!inner(status,game_worlds!inner(status)),level_content!inner(content)')
@@ -154,8 +155,12 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
           .eq('game_modes.status', 'published')
           .eq('game_modes.game_worlds.status', 'published')
           .order('level_number').order('id').limit(1000),
+        supabase.rpc('get_world_pair_reward_status', {
+          p_parent_user_id: req.user.id,
+          p_player_id: playerId.data,
+        }),
       ]);
-      for (const result of [seasonResult, challengeResult, taskResult, progressResult, productResult, settingsResult, levelCatalogResult]) {
+      for (const result of [seasonResult, challengeResult, taskResult, progressResult, productResult, settingsResult, levelCatalogResult, rewardResult]) {
         if (result.error) throw result.error;
       }
 
@@ -310,6 +315,8 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
         playerRank,
         products: productResult.data ?? [],
         activeCosmeticKey: settingsResult.data?.active_cosmetic_key ?? null,
+        activeCosmetics: settingsResult.data?.active_cosmetics ?? {},
+        worldPairRewards: rewardResult.data ?? [],
         publishedLevels,
         ownedProductIds: (ownedCosmetics ?? []).map((row) => row.product_id),
       });
@@ -521,6 +528,34 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
     }
   });
 
+  router.get('/store/cosmetics/:playerId', requireUser, async (req, res, next) => {
+    try {
+      const playerId = z.string().uuid().safeParse(req.params.playerId);
+      if (!playerId.success) return res.status(400).json({ error: 'invalid_player_id' });
+      if (!(await ownedPlayer(req.user.id, playerId.data))) return res.status(403).json({ error: 'player_not_owned' });
+      const [{ data: products, error: productsError }, { data: ownedRows, error: ownedError },
+        { data: settings, error: settingsError }, { data: wallet, error: walletError }] = await Promise.all([
+        supabase.from('store_products').select('id,product_key,title_ar,description_ar,grants')
+          .eq('product_type', 'cosmetic').eq('is_active', true).order('product_key'),
+        supabase.from('player_cosmetics').select('product_id').eq('player_id', playerId.data),
+        supabase.from('player_settings').select('active_cosmetic_key,active_cosmetics')
+          .eq('player_id', playerId.data).maybeSingle(),
+        supabase.from('player_wallets').select('coins_balance').eq('player_id', playerId.data).maybeSingle(),
+      ]);
+      for (const result of [
+        { error: productsError }, { error: ownedError }, { error: settingsError }, { error: walletError },
+      ]) if (result.error) throw result.error;
+      return res.json({
+        ok: true,
+        products: products ?? [],
+        ownedProductIds: (ownedRows ?? []).map((row) => row.product_id),
+        activeCosmeticKey: settings?.active_cosmetic_key ?? null,
+        activeCosmetics: settings?.active_cosmetics ?? {},
+        coinsBalance: Number(wallet?.coins_balance ?? 0),
+      });
+    } catch (error) { next(error); }
+  });
+
   router.post('/store/purchase-cosmetic', actionLimiter, requireUser, async (req, res, next) => {
     try {
       const parsed = purchaseSchema.safeParse(req.body);
@@ -601,6 +636,71 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
     } catch (error) {
       next(error);
     }
+  });
+
+  router.get('/notifications/:playerId', requireUser, async (req, res, next) => {
+    try {
+      const playerId = z.string().uuid().safeParse(req.params.playerId);
+      if (!playerId.success) return res.status(400).json({ error: 'invalid_player_id' });
+      if (!(await ownedPlayer(req.user.id, playerId.data))) return res.status(403).json({ error: 'player_not_owned' });
+      const { data, error } = await supabase.from('player_notifications')
+        .select('id,title_ar,body_ar,created_at,read_at')
+        .eq('player_id', playerId.data)
+        .order('created_at', { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      res.json({ ok: true, notifications: data ?? [] });
+    } catch (error) { next(error); }
+  });
+
+  router.post('/notifications/read', requireUser, async (req, res, next) => {
+    try {
+      const parsed = z.object({ playerId: z.string().uuid(), notificationId: z.string().uuid() }).strict().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
+      if (!(await ownedPlayer(req.user.id, parsed.data.playerId))) return res.status(403).json({ error: 'player_not_owned' });
+      const { data, error } = await supabase.from('player_notifications')
+        .update({ read_at: new Date().toISOString() })
+        .eq('id', parsed.data.notificationId)
+        .eq('player_id', parsed.data.playerId)
+        .is('read_at', null)
+        .select('id,read_at').maybeSingle();
+      if (error) throw error;
+      res.json({ ok: true, updated: Boolean(data), notification: data ?? null });
+    } catch (error) { next(error); }
+  });
+
+  router.get('/world-rewards/:playerId', requireUser, async (req, res, next) => {
+    try {
+      const playerId = z.string().uuid().safeParse(req.params.playerId);
+      if (!playerId.success) return res.status(400).json({ error: 'invalid_player_id' });
+      if (!(await ownedPlayer(req.user.id, playerId.data))) return res.status(403).json({ error: 'player_not_owned' });
+      const { data, error } = await supabase.rpc('get_world_pair_reward_status', {
+        p_parent_user_id: req.user.id,
+        p_player_id: playerId.data,
+      });
+      if (error) throw error;
+      return res.json({ ok: true, pairs: Array.isArray(data) ? data : [] });
+    } catch (error) { next(error); }
+  });
+
+  router.post('/world-rewards/claim', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = z.object({
+        playerId: z.string().uuid(),
+        pairNumber: z.number().int().min(1).max(5),
+        requestId: z.string().uuid(),
+      }).strict().safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_request' });
+      if (!(await ownedPlayer(req.user.id, parsed.data.playerId))) return res.status(403).json({ error: 'player_not_owned' });
+      const { data, error } = await supabase.rpc('claim_world_pair_reward', {
+        p_parent_user_id: req.user.id,
+        p_player_id: parsed.data.playerId,
+        p_pair_number: parsed.data.pairNumber,
+        p_request_id: parsed.data.requestId,
+      });
+      if (error) throw error;
+      res.json({ ok: true, ...data });
+    } catch (error) { next(error); }
   });
 
   router.get('/tournaments/:playerId', requireUser, async (req, res, next) => {
