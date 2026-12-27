@@ -64,12 +64,12 @@
 
 انشر مجلد `backend` باستخدام Node.js 22 أو Dockerfile المرفق على خدمة تدعم HTTPS. أضف متغيرات الخادم في لوحة الاستضافة، ولا ترفع ملف `.env`. عيّن `CORS_ORIGINS` إلى نطاق اللعبة ولوحة الإدارة الفعليين، ثم اختبر `/api/v1/health`، تسجيل الدخول، إنشاء ملف لاعب، بدء مرحلة، إرسال إجابة صحيحة وخاطئة، وربط تقدم الضيف.
 
-استخدم مجموعة Codemagic الحالية `ALABQARI_SUPABASE` (وأنشئها فقط إذا لم تكن موجودة)، وأضف إليها: `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`API_BASE_URL` و`VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`. علّم القيم السرية Secret، ثم أضف المجموعة إلى قسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
+استخدم مجموعة Codemagic الحالية `ALABQARI_SUPABASE_PROD` (وأنشئها فقط إذا لم تكن موجودة)، وأضف إليها: `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`API_BASE_URL` و`VITE_SUPABASE_URL` و`VITE_SUPABASE_PUBLISHABLE_KEY`. علّم القيم السرية Secret، ثم أضف المجموعة إلى قسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
 
 ```yaml
 environment:
   groups:
-    - ALABQARI_SUPABASE
+    - ALABQARI_SUPABASE_PROD
   flutter: 3.50.4
   node: 22
   java: 17
@@ -147,7 +147,7 @@ node scripts/validate_release.mjs
 
 ## إعداد Backend السحابي
 
-لإظهار المنافسة السحابية والبطولات وتحديات الأصدقاء، انشر مجلد `backend` على خدمة HTTPS، ثم أضف `API_BASE_URL` إلى مجموعة Codemagic `ALABQARI_SUPABASE` بقيمة عنوان الخدمة دون مسار `/api`. يجب أن تحتوي بيئة استضافة Backend على `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`CORS_ORIGINS`. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في التطبيق أو مجموعة متغيرات Flutter. عند غياب `API_BASE_URL` تظهر للمستخدم رسالة بسيطة بأن المنافسة عبر الإنترنت غير متاحة بدلاً من تفاصيل تقنية.
+لإظهار المنافسة السحابية والبطولات وتحديات الأصدقاء، انشر مجلد `backend` على خدمة HTTPS، ثم أضف `API_BASE_URL` إلى مجموعة Codemagic `ALABQARI_SUPABASE_PROD` بقيمة عنوان الخدمة دون مسار `/api`. يجب أن تحتوي بيئة استضافة Backend على `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`CORS_ORIGINS`. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في التطبيق أو مجموعة متغيرات Flutter. عند غياب `API_BASE_URL` تظهر للمستخدم رسالة بسيطة بأن المنافسة عبر الإنترنت غير متاحة بدلاً من تفاصيل تقنية.
 
 
 ## تحويل عالم الأشكال إلى عالم المتاهات
