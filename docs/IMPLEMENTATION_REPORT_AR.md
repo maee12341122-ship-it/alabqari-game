@@ -278,7 +278,7 @@
 
 - `node scripts/validate_release.mjs`: **ناجح** بعد التحقق من 10 عوالم و1,000 مرحلة و1,000/1,000 تقييم و39 migration ووجود صور الشخصيات الثماني وربط المفاتيح.
 - `npm --prefix backend run check`: **ناجح**.
-- `npm --prefix backend test`: **43 ناجحاً و1 لم يبدأ** بسبب اعتماد `express` غير مثبت؛ لا تُعد المجموعة الكاملة ناجحة.
+- `npm --prefix backend test`: **44 ناجحاً و1 لم يبدأ** بسبب اعتماد `express` غير مثبت؛ لا تُعد المجموعة الكاملة ناجحة.
 - `npm --prefix admin run build`: لم يبدأ لأن `vite` غير مثبت.
 - Flutter Analyze/Test والبناء لم تُشغّل لعدم وجود Flutter/Dart SDK. اختبار `mascot_catalog_test.dart` مضاف لكنه غير مشغّل.
 - لم يتم تنفيذ أي ترحيل على Supabase Staging أو اختبار Push مع بيانات Firebase حقيقية.
@@ -358,9 +358,9 @@
 
 ### نتائج الاختبارات المسجلة في هذه البيئة
 
-- `node scripts/validate_release.mjs`: نجح؛ 10 عوالم، 1,000 مرحلة، قبول المقيّم الخادمي لجميع المراحل 1,000/1,000، 39 ترحيلاً، والتحقق البنيوي من GLB لجميع النماذج الـ15.
+- `node scripts/validate_release.mjs`: نجح؛ 10 عوالم، 1,000 مرحلة، قبول المقيّم الخادمي لجميع المراحل 1,000/1,000، 40 ترحيلاً، والتحقق البنيوي من GLB لجميع النماذج الـ15.
 - `node --test backend/test/catalog_scale.test.js backend/test/engagement_routes.test.js backend/test/evaluate.test.js backend/test/push.test.js backend/test/tournament_rules.test.js`: **43/43 ناجحة**.
-- `npm --prefix backend test`: فشل تشغيل ملف واحد قبل بدء الاختبارات بسبب `ERR_MODULE_NOT_FOUND: express`; نجحت بقية 43 اختباراً.
+- `npm --prefix backend test`: فشل تشغيل ملف واحد قبل بدء الاختبارات بسبب `ERR_MODULE_NOT_FOUND: express`; نجحت بقية 44 اختباراً.
 - `npm --prefix admin run build`: لم يبدأ بسبب `vite: not found`.
 - `node --check` لملفات JavaScript المحددة، وفحص YAML عبر PyYAML، و`bash -n app/tool/bootstrap_platforms.sh`: ناجحة.
 - Flutter SDK وDart غير متوفرين؛ لم يتم تشغيل Flutter Analyze/Test أو بناء Android APK/AAB أو Web. لم تُنفّذ ترحيلات Supabase على قاعدة حقيقية ولم يُجر اختبار Push حي.
@@ -372,3 +372,55 @@
 - نموذج كل إكسسوار يعرض منفرداً؛ لم يُنفّذ بعد تركيب قبعة أو نظارة أو زي على جسم الشخصية داخل اللعبة.
 - فحص الويب ذو البنود الـ18 يحتاج تشغيل نسخة منشورة في متصفح فعلي. لم يتم اعتباره ناجحاً هنا.
 - لم يتم رفع أي ملف أو تنفيذ commit/push إلى GitHub.
+
+
+## معالجة سجل Flutter Analyze وترحيل FCM إلى Firebase Installation ID — 27 ديسمبر 2026
+
+### المصدر المرجعي
+
+أعيد فحص المستودع `maee12341122-ship-it/alabqari-game` على الفرع `main`. أحدث commit وقت هذه المراجعة: `37a60b0fa7034e740ef6d35cf6b9c4b66ed6c890` (2026-12-27 01:50:31 UTC). طابقت ملفات Flutter/Backend الأساسية الموجودة في مساحة العمل مع SHA ملفات GitHub قبل تعديلها؛ لم أعد البناء على نسخة أقدم. لم يتم رفع أي تعديل إلى GitHub.
+
+### ملخص سجل المستخدم
+
+نجح `flutter pub get` في السجل المرفوع، لكن `flutter analyze` وجد 23 issue: خطأ نوع في قاعدة Sembast المحلية، استدعاء matcher `isAfter` غير موجود، واستيرادات غير ضرورية، API Firebase متقادمة، تنبيهات بناء الجمل الشرطية، واستخدام BuildContext بعد await، واستيراد نسبي في اختبار الكتالوج.
+
+### التعديلات المنفذة
+
+- `app/lib/core/local_game_database.dart`: إزالة import زائد، constructor initializing formal، وتصحيح تحويل generic value.
+- `app/lib/core/platform/local_database_factory_io.dart` و`local_database_factory_web.dart`: إزالة imports غير الضرورية.
+- `app/lib/core/push_notification_service.dart`: استخدام FID callbacks و`register()`، والاحتفاظ بربط FID لحساب اللاعب وتحديثه على الخادم، وفصل FID عن اللاعب عند logout من دون إلغاء تسجيل Firebase العالمي للجهاز.
+- `app/test/attempt_cooldown_service_test.dart`: إصلاح matcher `isAfter` غير الموجود.
+- `app/test/mascot_catalog_test.dart`: استخدام package import.
+- `app/lib/features/home_screen.dart` و`engagement_hub_screen.dart`: إصلاح curly braces وBuildContext mounted checks وإزالة cast غير اللازم.
+- `app/lib/features/store_screen.dart` و`app/lib/widgets/mascot_3d_preview.dart`: استبدال `flutter/material.dart` بـ `material_ui/material_ui.dart`.
+- `app/lib/core/api_client.dart`: إضافة `registerDeviceFid` و`unregisterDeviceFid`، مع إبقاء API القديمة للتوافق مع النسخ القديمة.
+- `app/android/app/src/main/AndroidManifest.xml`: تفعيل إعداد FID على Android.
+- `backend/src/engagement_routes.js`: إضافة مسارات تسجيل/إلغاء تسجيل FID مع تحقق ملكية اللاعب عبر Backend.
+- `backend/src/push.js`: إرسال FIDs باستخدام الحقل `fid` ورموز الإصدارات القديمة باستخدام `token`.
+- `backend/test/push.test.js`: إضافة اختبار FID وتحديث الاختبارات لتغطي نوعي المعرف.
+- `supabase/migrations/0040_firebase_installation_ids.sql`: إضافة `fcm_fid`، وفصل تسجيل FID وإلغاء تسجيله بـ RPC محمية، وتحديث RPC الطابور لإرجاع `identifier_kind` مع الحفاظ على السجلات القديمة.
+- `scripts/validate_release.mjs`: التحقق من 40 ترحيلاً ومن عقد FID وتوافق إرسال القديم والجديد.
+- تحديث `README.md`, `DO_THIS_FIRST_AR.md`, `RELEASE_STATUS.md`, و`docs/PUSH_NOTIFICATIONS_SETUP_AR.md`.
+
+### تفاصيل Migration 0040
+
+لا تحذف أي row من تقدم اللاعبين أو سجل الإشعارات. يسمح العمود الجديد `fcm_fid` بتخزين FID، ويظل `fcm_token` محفوظاً للسجلات القديمة. RPC `register_player_push_fid` تتحقق من `service_role` وملكية اللاعب، وتربط الجهاز بملف لاعب واحد. RPC `unregister_player_push_fid` تفصل تسجيل الجهاز عن اللاعب وتوقف تسليماته المعلقة. `claim_due_player_push_deliveries` تعيد معرف الوجهة ونوعه كي يستخدم Backend الحقل الصحيح عند الإرسال. يجب تطبيق `0040` بعد `0039` وبعد معرفة آخر migration مطبقة فعلياً.
+
+### الاختبارات التي شغّلتها بعد التعديل
+
+- `node --check backend/src/engagement_routes.js`: ناجح.
+- `node --check backend/src/push.js`: ناجح.
+- `node --check scripts/validate_release.mjs`: ناجح.
+- `node --test backend/test/push.test.js`: **6/6 ناجحة**.
+- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم خادمي، و40 migration.
+
+### ما لم يتم التحقق منه
+
+لم تتوفر Flutter/Dart SDK في حاوية التحرير؛ لذلك لم يُعد تشغيل `flutter analyze` أو `flutter test` بعد التعديل، ولا يُعلن السجل النهائي لـ Analyze ناجحاً. لم تنفذ Migration `0040` على Supabase Staging، ولم يختبر FID مع Firebase Project حقيقي. لم يتم بناء APK/AAB/Web أو Admin في هذه الدورة. يلزم تشغيل هذه الفحوص في Codemagic بعد رفع الحزمة يدوياً وإعداد الأسرار والقيم العامة.
+
+
+### متابعة إصلاح الاختبار المعزول — سجل Codemagic (19)
+
+أضيفت `LocalGameDatabase.installInMemoryForTest()` لاستخدام قاعدة Sembast داخل الذاكرة خلف واجهة singleton في اختبارات الخدمات. عُدّل `attempt_cooldown_service_test.dart` ليستعمل هذا المخزن بدل إعداد SharedPreferences قديم، حتى لا يحاول الاختبار فتح ملف Android أو IndexedDB.
+
+أعيد تشغيل مجموعة Node المستقلة الموسعة بما فيها اختبارات engagement routes وPush، ونجحت **44/44**. وعند تشغيل `npm --prefix backend test` كاملاً ظهرت 45 حالة: 44 ناجحة وواحدة لم تبدأ بسبب عدم وجود `express` في `node_modules`. نجح مدقق الإصدار (`40` migration، `1,000/1,000` تقييم مرحلة)، وBackend syntax check، وAdmin JavaScript syntax check. لم تتوفر Flutter/Dart لإعادة تشغيل Analyze/Test، لذلك إصلاحات السجل لم تُثبت بعد بإعادة تشغيل `flutter analyze` في Codemagic. لم تنفذ Migration `0040` على Supabase ولم يتم اختبار FID مع Firebase فعلي.

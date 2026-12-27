@@ -2,7 +2,7 @@
 
 ## المتطلبات
 
-الإشعارات داخل اللعبة موجودة بالفعل في قاعدة البيانات. هذا التحديث يضيف إرسال إشعارات النظام عبر FCM إلى أجهزة Android والويب. لا يحتوي Flutter على أي مفتاح إداري؛ رمز FCM الخاص بالجهاز يُرسل إلى Backend بعد التحقق من ملكية ملف اللاعب.
+الإشعارات داخل اللعبة موجودة بالفعل في قاعدة البيانات. هذا التحديث يضيف إرسال إشعارات النظام عبر FCM إلى أجهزة Android والويب. لا يحتوي Flutter على أي مفتاح إداري؛ معرّف Firebase Installation ID (FID) للجهاز يُرسل إلى Backend بعد التحقق من ملكية ملف اللاعب. تبقى رموز التسجيل القديمة مدعومة مؤقتاً للأجهزة التي لم تحدّث التطبيق بعد.
 
 ## Firebase Console
 
@@ -11,8 +11,9 @@
 3. أضف تطبيق Web.
 4. فعّل Firebase Cloud Messaging.
 5. أنشئ Web Push certificate (VAPID key) من إعدادات Cloud Messaging.
-6. أنشئ Service Account مخصصًا لخدمة Backend، بصلاحية إرسال رسائل FCM فقط قدر الإمكان.
-7. لا تضف ملف Service Account أو `google-services.json` الخاص أو أي مفتاح سري إلى GitHub.
+6. اسمح باستخدام Firebase Installation IDs. Android يفعّل ذلك من `app/android/app/src/main/AndroidManifest.xml` بواسطة `firebase_messaging_installation_id_enabled=true`.
+7. أنشئ Service Account مخصصًا لخدمة Backend، بصلاحية إرسال رسائل FCM فقط قدر الإمكان.
+8. لا تضف ملف Service Account أو `google-services.json` الخاص أو أي مفتاح سري إلى GitHub.
 
 ## متغيرات Flutter/Codemagic العامة
 
@@ -43,16 +44,16 @@
 
 ## تشغيل قاعدة البيانات
 
-Migration `0039_fcm_device_registration_and_push_delivery.sql` تعتمد على `0034` الذي ينشئ `player_notifications`. تحقّق من آخر Migration مطبقة على Supabase، وخذ نسخة احتياطية، ثم طبّق الترحيلات المتبقية على Staging أولًا، بما فيها `0039` بعد `0038`.
+Migration `0039_fcm_device_registration_and_push_delivery.sql` تعتمد على `0034` الذي ينشئ `player_notifications`. تضيف Migration `0040_firebase_installation_ids.sql` عمود FID وتغيّر RPC تسجيل الأجهزة وطابور الإرسال ليُرجع نوع المعرف. تحقّق من آخر Migration مطبقة على Supabase، وخذ نسخة احتياطية، ثم طبّق `0039` بعد `0038` و`0040` بعد `0039` على Staging أولاً.
 
 ## سلوك التشغيل
 
-- بعد موافقة اللاعب على الإشعارات، يسجل التطبيق رمز الجهاز عبر `/api/v1/devices/register`.
+- بعد موافقة اللاعب على الإشعارات، يشترك التطبيق في `FirebaseMessaging.instance.onRegistered` ثم يستدعي `register()`، ويرسل FID إلى `/api/v1/devices/register-fid`. يبقى `/api/v1/devices/register` لقبول رموز الأجهزة من إصدارات التطبيق الأقدم فقط.
 - يسجل Trigger مهمة Push لكل سجل جديد في صندوق إشعارات اللاعب.
 - يعالج Backend طابور الإرسال كل 30 ثانية عبر RPC محمي بدور Service Role.
-- الرموز غير الصالحة تُعطّل ولا يعاد استخدامها.
+- معرفات FID غير الصالحة أو أجهزة التسجيل القديمة غير الصالحة تُعطّل ولا يعاد استخدامها. يستخدم Backend حقل `fid` لإرسال FIDs وحقل `token` لسجلات النسخ القديمة.
 - الإرسال الفاشل يعاد بمهلة تصاعدية حتى 12 محاولة، ثم يوضع في حالة `failed` أو `skipped` إذا لم يوجد جهاز مسجل.
-- عند تسجيل الخروج، يعطّل التطبيق تسجيل الجهاز لهذا اللاعب.
+- عند تسجيل الخروج، يفصل التطبيق FID عن ملف اللاعب عبر `/api/v1/devices/unregister-fid`، لكنه لا يلغي تثبيت Firebase نفسه؛ يمكن ربط نفس الجهاز بحساب آخر عند تسجيل الدخول لاحقاً.
 
 ## الاختبار قبل الإنتاج
 
