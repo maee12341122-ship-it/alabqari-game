@@ -15,6 +15,7 @@ import '../core/local_progress_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../game_engine/abqari_ambient_game.dart';
+import '../widgets/mascot_3d_preview.dart';
 import 'hint_assistant.dart';
 import 'replacement_puzzle_panels.dart';
 
