@@ -227,7 +227,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final generation = ++_cloudPanelGeneration;
     final now = DateTime.now();
     if (!force && _lastCloudPanelRefresh != null &&
-        now.difference(_lastCloudPanelRefresh!) < const Duration(minutes: 1)) return;
+        now.difference(_lastCloudPanelRefresh!) < const Duration(minutes: 1)) {
+      return;
+    }
     _lastCloudPanelRefresh = now;
     _cloudPanelsLoading = true;
     try {
@@ -258,6 +260,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   Future<void> _claimWorldPairReward(Map<String, dynamic> pair) async {
     final playerId = await _store.activePlayerId();
+    if (!mounted) return;
     final token = AppConfig.supabaseConfigured
         ? Supabase.instance.client.auth.currentSession?.accessToken
         : null;
@@ -305,6 +308,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await _refreshCloudPanels(force: true);
     if (!mounted) return;
     final playerId = await _store.activePlayerId();
+    if (!mounted) return;
     final token = AppConfig.supabaseConfigured
         ? Supabase.instance.client.auth.currentSession?.accessToken
         : null;
@@ -312,7 +316,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
-        builder: (context, updateDialog) => AlertDialog(
+        builder: (dialogStateContext, updateDialog) => AlertDialog(
           title: const Text('إشعارات اللعبة'),
           content: SizedBox(
             width: 420,
@@ -321,7 +325,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ? const Center(child: Text('لا توجد إشعارات حالياً.'))
                 : ListView.separated(
                     itemCount: rows.length,
-                    separatorBuilder: (_, __) => const Divider(height: 16),
+                    separatorBuilder: (_, _) => const Divider(height: 16),
                     itemBuilder: (context, index) {
                       final row = rows[index];
                       final isRead = row['read_at'] != null;
@@ -341,13 +345,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               );
                               row['read_at'] = DateTime.now().toIso8601String();
                               updateDialog(() {});
-                              if (mounted) setState(() {
-                                _notifications = rows;
-                              });
+                              if (mounted) {
+                                setState(() {
+                                  _notifications = rows;
+                                });
+                              }
                             } catch (_) {
-                              if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('تعذر تحديث حالة الإشعار.')),
-                              );
+                              if (dialogContext.mounted) {
+                                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                  const SnackBar(content: Text('تعذر تحديث حالة الإشعار.')),
+                                );
+                              }
                             }
                           },
                           child: const Text('تمت القراءة'),
@@ -396,12 +404,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         );
         await guard.markEventSynced(requestId);
       } catch (error) {
-        final permanent = error is ApiException &&
-            const {400, 403, 404, 422}.contains(error.statusCode);
-        if (permanent) {
+        if (error is ApiException &&
+            const {400, 403, 404, 422}.contains(error.statusCode)) {
           await guard.markEventFailed(
             requestId,
-            reason: 'http_${(error as ApiException).statusCode}',
+            reason: 'http_${error.statusCode}',
           );
           // A permanently invalid event is terminal; continue with the next
           // chronological event rather than blocking the whole outbox forever.

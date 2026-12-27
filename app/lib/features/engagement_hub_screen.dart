@@ -282,15 +282,19 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         xp: (result['xp_balance'] as num?)?.toInt() ?? wallet['xp'] ?? 0,
       );
       await _load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result['already_claimed'] == true
-          ? 'سبق استلام مكافأة هذين العالمين.'
-          : 'تم استلام المكافأة المضمونة: ${result['coins_awarded'] ?? 0} عملة و${result['xp_awarded'] ?? 0} XP.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(result['already_claimed'] == true
+            ? 'سبق استلام مكافأة هذين العالمين.'
+            : 'تم استلام المكافأة المضمونة: ${result['coins_awarded'] ?? 0} عملة و${result['xp_awarded'] ?? 0} XP.')),
+        );
+      }
     } catch (error) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString().replaceFirst('StateError: ', ''))),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.toString().replaceFirst('StateError: ', ''))),
+        );
+      }
     }
   }
 
@@ -304,9 +308,11 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       );
       await _load();
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر تحديث حالة الإشعار.')),
-      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر تحديث حالة الإشعار.')),
+        );
+      }
     }
   }
 
