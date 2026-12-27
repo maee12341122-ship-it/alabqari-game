@@ -15,6 +15,7 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import '../game_engine/abqari_ambient_game.dart';
 import 'hint_assistant.dart';
+import 'replacement_puzzle_panels.dart';
 
 Set<String> _hintEliminatedKeys(
   Iterable<String> optionKeys,
@@ -28,8 +29,9 @@ Set<String> _hintEliminatedKeys(
 }
 
 class WorldLevelsScreen extends StatefulWidget {
-  const WorldLevelsScreen({super.key, required this.world});
+  const WorldLevelsScreen({super.key, required this.world, this.friendChallengeId});
   final GameWorld world;
+  final String? friendChallengeId;
 
   @override
   State<WorldLevelsScreen> createState() => _WorldLevelsScreenState();
@@ -64,6 +66,21 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
               child: CustomScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
+                  if (widget.friendChallengeId != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(color: const Color(0xFFE6F7F4), borderRadius: BorderRadius.circular(16), border: Border.all(color: AbqariColors.turquoise)),
+                          child: const Row(children: [
+                            Icon(Icons.groups_rounded, color: AbqariColors.turquoise),
+                            SizedBox(width: 10),
+                            Expanded(child: Text('تحدي صديق: يمكنك اختيار أي مرحلة في هذا العالم. أكمل جميع المراحل لاحتساب النتيجة.', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w700, height: 1.4))),
+                          ]),
+                        ),
+                      ),
+                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
                     sliver: SliverToBoxAdapter(
@@ -90,7 +107,7 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                         final level = widget.world.levels[index];
                         final previous = index == 0 ? null : progress[widget.world.levels[index - 1].id];
                         final previousLevel = index == 0 ? null : widget.world.levels[index - 1];
-                        final unlocked = index == 0 || (previous?.completed == true && previous?.contentVersion == previousLevel?.contentVersion);
+                        final unlocked = widget.friendChallengeId != null || index == 0 || (previous?.completed == true && previous?.contentVersion == previousLevel?.contentVersion);
                         final result = progress[level.id];
                         final currentVersionResult = result?.contentVersion == level.contentVersion;
                         return _LevelTile(
@@ -103,6 +120,7 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(
                                     level: level,
                                     worldLevels: widget.world.levels,
+                                    friendChallengeId: widget.friendChallengeId,
                                   )));
                                   await _refresh();
                                 }
@@ -415,7 +433,7 @@ class _GameScreenState extends State<GameScreen> {
     if (!mounted) return;
     if (goToNextLevel == true && nextLevel != null) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => GameScreen(level: nextLevel, worldLevels: widget.worldLevels),
+        builder: (_) => GameScreen(level: nextLevel, worldLevels: widget.worldLevels, friendChallengeId: widget.friendChallengeId),
       ));
     } else {
       Navigator.of(context).pop();
@@ -612,6 +630,37 @@ class _GameScreenState extends State<GameScreen> {
                     score: 1000 - min(700, seconds * 5),
                     stars: _starsByDuration(seconds),
                     answers: {'answer': answer},
+                  );
+                },
+              )
+            else if (kind == 'spot_difference')
+              SpotDifferenceGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                hintStage: _hintStage,
+                onMistake: _registerWrongAnswer,
+                onComplete: (selected, mistakes) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  final stars = mistakes == 0 && seconds <= 45 ? 3 : (mistakes <= 2 ? 2 : 1);
+                  return _finish(
+                    score: max(100, 1100 - seconds * 5 - mistakes * 35),
+                    stars: stars,
+                    answers: {'differences': selected, 'mistakes': mistakes},
+                  );
+                },
+              )
+            else if (kind == 'code_breaker')
+              CodeBreakerGamePanel(
+                key: ValueKey(widget.level.id),
+                content: content,
+                onMistake: _registerWrongAnswer,
+                onComplete: (code, mistakes) {
+                  final seconds = DateTime.now().difference(_startedAt).inSeconds;
+                  final stars = mistakes == 0 && seconds <= 60 ? 3 : (mistakes <= 2 ? 2 : 1);
+                  return _finish(
+                    score: max(100, 1200 - seconds * 5 - mistakes * 45),
+                    stars: stars,
+                    answers: {'code': code, 'mistakes': mistakes},
                   );
                 },
               )

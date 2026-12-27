@@ -70,9 +70,7 @@ class SettingsScreen extends StatelessWidget {
                       dropdownColor: Colors.white,
                       decoration: const InputDecoration(border: OutlineInputBorder(), isDense: true),
                       items: const [
-                        DropdownMenuItem(value: 'system', child: Text('حسب إعداد الجهاز')),
-                        DropdownMenuItem(value: 'light', child: Text('فاتح')),
-                        DropdownMenuItem(value: 'dark', child: Text('داكن')),
+                        DropdownMenuItem(value: 'light', child: Text('فاتح — موحّد في كل التطبيق')),
                       ],
                       onChanged: (value) {
                         unawaited(AppFeedback.tap());

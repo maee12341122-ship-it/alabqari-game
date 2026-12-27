@@ -45,6 +45,10 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   String? _playerId;
   String? _token;
   List<GameLevel> _catalogLevels = [];
+  List<GameWorld> _catalogWorlds = [];
+  RealtimeChannel? _realtimeChannel;
+  Timer? _realtimeReloadTimer;
+  String? _realtimePlayerId;
   bool _offlineSnapshot = false;
   bool _partialSnapshot = false;
 
@@ -136,13 +140,14 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     };
   }
 
-  Future<void> _load() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
+  Future<void> _load({bool silent = false}) async {
+    if (mounted) setState(() { if (!silent) _loading = true; _error = null; });
     try {
       final rawCatalog = await rootBundle.loadString('assets/content/levels.json');
       final catalog = GameCatalog.fromJson(
         Map<String, dynamic>.from(jsonDecode(rawCatalog) as Map),
       );
+      _catalogWorlds = catalog.worlds;
       _catalogLevels = catalog.worlds
           .expand((world) => world.levels)
           .toList(growable: false);
@@ -150,6 +155,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       _token = AppConfig.supabaseConfigured
           ? Supabase.instance.client.auth.currentSession?.accessToken
           : null;
+      _ensureRealtimeSubscription();
       final cached = await _readCachedSnapshot();
 
       if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured ||
@@ -176,6 +182,29 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         return;
       }
 
+      // Paint the last local snapshot immediately; the network refresh below
+      // updates it without bringing back a blocking full-screen spinner.
+      if (cached != null) {
+        if (mounted) {
+          setState(() {
+            _snapshot = cached;
+            _offlineSnapshot = false;
+            _partialSnapshot = true;
+            _loading = false;
+          });
+        }
+      } else {
+        final localSnapshot = _buildOfflineSnapshot(catalog);
+        if (mounted) {
+          setState(() {
+            _snapshot = localSnapshot;
+            _offlineSnapshot = true;
+            _partialSnapshot = false;
+            _loading = false;
+          });
+        }
+      }
+
       final data = await _api.snapshot(
         playerId: _playerId!,
         accessToken: _token!,
@@ -200,33 +229,41 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       }
 
       var partial = false;
-      try {
-        final friends = await _api.friendChallenges(
-          playerId: _playerId!, accessToken: _token!,
-        );
-        data['friendChallenges'] = friends['challenges'] ?? [];
-      } catch (_) {
-        partial = true;
-        data['friendChallenges'] = cached?['friendChallenges'] ?? [];
-      }
-      try {
-        final inbox = await _api.notifications(
-          playerId: _playerId!, accessToken: _token!,
-        );
-        data['notifications'] = inbox['notifications'] ?? [];
-      } catch (_) {
-        partial = true;
-        data['notifications'] = cached?['notifications'] ?? [];
-      }
-      try {
-        final tournaments = await _api.tournaments(
-          playerId: _playerId!, accessToken: _token!,
-        );
-        data['tournaments'] = tournaments['tournaments'] ?? [];
-      } catch (_) {
-        partial = true;
-        data['tournaments'] = cached?['tournaments'] ?? [];
-      }
+      await Future.wait<void>([
+        () async {
+          try {
+            final friends = await _api.friendChallenges(
+              playerId: _playerId!, accessToken: _token!,
+            );
+            data['friendChallenges'] = friends['challenges'] ?? [];
+          } catch (_) {
+            partial = true;
+            data['friendChallenges'] = cached?['friendChallenges'] ?? [];
+          }
+        }(),
+        () async {
+          try {
+            final inbox = await _api.notifications(
+              playerId: _playerId!, accessToken: _token!,
+            );
+            data['notifications'] = inbox['notifications'] ?? [];
+          } catch (_) {
+            partial = true;
+            data['notifications'] = cached?['notifications'] ?? [];
+          }
+        }(),
+        () async {
+          try {
+            final tournaments = await _api.tournaments(
+              playerId: _playerId!, accessToken: _token!,
+            );
+            data['tournaments'] = tournaments['tournaments'] ?? [];
+          } catch (_) {
+            partial = true;
+            data['tournaments'] = cached?['tournaments'] ?? [];
+          }
+        }(),
+      ]);
 
       await _writeCachedSnapshot(data);
       if (!mounted) return;
@@ -255,6 +292,90 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       });
       debugPrint('Engagement hub is using its offline snapshot: $error');
     }
+  }
+
+  void _ensureRealtimeSubscription() {
+    if (!AppConfig.supabaseConfigured || _playerId == null || _token == null) {
+      if (_realtimeChannel != null) {
+        final old = _realtimeChannel!;
+        _realtimeChannel = null;
+        _realtimePlayerId = null;
+        unawaited(Supabase.instance.client.removeChannel(old));
+      }
+      return;
+    }
+    if (_realtimePlayerId == _playerId && _realtimeChannel != null) return;
+    final old = _realtimeChannel;
+    _realtimeChannel = null;
+    if (old != null) unawaited(Supabase.instance.client.removeChannel(old));
+    _realtimePlayerId = _playerId;
+    final client = Supabase.instance.client;
+    final playerFilter = PostgresChangeFilter(
+      type: PostgresChangeFilterType.eq,
+      column: 'player_id',
+      value: _playerId!,
+    );
+    var channel = client.channel('alabqari-engagement-$_playerId');
+    for (final table in const [
+      'player_wallets',
+      'player_progress',
+      'player_task_progress',
+      'player_achievements',
+      'player_notifications',
+      'season_player_scores',
+      'challenge_results',
+      'friend_challenge_entries',
+      'tournament_participants',
+      'tournament_round_entries',
+    ]) {
+      channel = channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        filter: playerFilter,
+        callback: (_) => _scheduleRealtimeReload(),
+      );
+    }
+    for (final table in const ['tournaments', 'tournament_rounds']) {
+      channel = channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        callback: (_) => _scheduleRealtimeReload(),
+      );
+    }
+    channel = channel
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'friend_challenges',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'creator_player_id',
+          value: _playerId!,
+        ),
+        callback: (_) => _scheduleRealtimeReload(),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'friend_challenges',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'opponent_player_id',
+          value: _playerId!,
+        ),
+        callback: (_) => _scheduleRealtimeReload(),
+      );
+    _realtimeChannel = channel;
+    channel.subscribe();
+  }
+
+  void _scheduleRealtimeReload() {
+    _realtimeReloadTimer?.cancel();
+    _realtimeReloadTimer = Timer(const Duration(milliseconds: 450), () {
+      if (mounted && !_loading) unawaited(_load(silent: true));
+    });
   }
 
   String _newRequestId() {
@@ -408,6 +529,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
 
   @override
   void dispose() {
+    _realtimeReloadTimer?.cancel();
+    final channel = _realtimeChannel;
+    if (channel != null) unawaited(Supabase.instance.client.removeChannel(channel));
     _tabs.dispose();
     _api.close();
     super.dispose();
@@ -621,51 +745,111 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
 
   Future<void> _createFriendChallenge() async {
     unawaited(AppFeedback.tap());
-    if (_playerId == null || _token == null || _catalogLevels.isEmpty) return;
-    String selectedLevel = _catalogLevels.first.id;
-    final levelId = await showDialog<String>(
+    if (_playerId == null || _token == null || _catalogLevels.isEmpty || _catalogWorlds.isEmpty) return;
+    var scope = 'level';
+    var selectedLevel = _catalogLevels.first.id;
+    var selectedWorld = _catalogWorlds.first.id;
+    final selection = await showDialog<Map<String, String>>(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('إنشاء تحدي لصديق'),
-          content: DropdownButtonFormField<String>(
-            initialValue: selectedLevel,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'اختر اللغز'),
-            items: _catalogLevels.map((level) => DropdownMenuItem(
-              value: level.id,
-              child: Text('${level.title} · ${level.difficulty}', overflow: TextOverflow.ellipsis),
-            )).toList(),
-            onChanged: (value) {
-              if (value != null) setDialogState(() => selectedLevel = value);
-            },
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('حدد نوع التحدي الذي ستلعبانه:'),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'level',
+                  groupValue: scope,
+                  title: const Text('مرحلة واحدة'),
+                  subtitle: const Text('يقارن أفضل نتيجة في لغز واحد.'),
+                  onChanged: (value) => setDialogState(() => scope = value!),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'world',
+                  groupValue: scope,
+                  title: const Text('عالم كامل'),
+                  subtitle: const Text('أكملوا مراحل العالم واجمعوا النقاط.'),
+                  onChanged: (value) => setDialogState(() => scope = value!),
+                ),
+                const SizedBox(height: 8),
+                if (scope == 'level')
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedLevel,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'اختر المرحلة'),
+                    items: _catalogWorlds.expand((world) => world.levels.map((level) => DropdownMenuItem(
+                      value: level.id,
+                      child: Text('${world.title} · ${level.number} · ${level.title}', overflow: TextOverflow.ellipsis),
+                    ))).toList(),
+                    onChanged: (value) { if (value != null) setDialogState(() => selectedLevel = value); },
+                  )
+                else
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedWorld,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'اختر العالم'),
+                    items: _catalogWorlds.map((world) => DropdownMenuItem(
+                      value: world.id,
+                      child: Text('${world.title} · ${world.levels.length} مرحلة', overflow: TextOverflow.ellipsis),
+                    )).toList(),
+                    onChanged: (value) { if (value != null) setDialogState(() => selectedWorld = value); },
+                  ),
+              ],
+            ),
           ),
           actions: [
-            TextButton(onPressed: () { Navigator.pop(context); }, child: const Text('إلغاء')),
-            FilledButton(onPressed: () { unawaited(AppFeedback.tap()); Navigator.pop(context, selectedLevel); }, child: const Text('إنشاء رمز')),
+            TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: () {
+                unawaited(AppFeedback.tap());
+                Navigator.pop(context, scope == 'level'
+                    ? {'scope': 'level', 'levelId': selectedLevel}
+                    : {'scope': 'world', 'worldId': selectedWorld});
+              },
+              child: const Text('إنشاء رمز'),
+            ),
           ],
         ),
       ),
     );
-    if (levelId == null) return;
+    if (selection == null) return;
     try {
       final response = await _api.createFriendChallenge(
-        playerId: _playerId!, levelId: levelId, accessToken: _token!,
+        playerId: _playerId!,
+        levelId: selection['levelId'],
+        worldId: selection['worldId'],
+        accessToken: _token!,
       );
       final challenge = Map<String, dynamic>.from(response['challenge'] as Map);
       final code = challenge['invite_code']?.toString() ?? '';
       if (code.isNotEmpty) await Clipboard.setData(ClipboardData(text: code));
       if (!mounted) return;
+      final targetLabel = selection['scope'] == 'world'
+          ? _catalogWorlds.firstWhere((world) => world.id == selection['worldId']).title
+          : _catalogLevels.firstWhere((level) => level.id == selection['levelId']).title;
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           title: const Text('تم إنشاء التحدي'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('أرسل هذا الرمز إلى صديقك. صلاحية الرمز 48 ساعة.'),
+            Text(selection['scope'] == 'world'
+                ? 'تحدي العالم: $targetLabel. أرسل الرمز لصديقك لإكمال جميع المراحل.'
+                : 'تحدي المرحلة: $targetLabel. أرسل الرمز لصديقك لمقارنة النتيجة.'),
             const SizedBox(height: 14),
             SelectableText(code, style: const TextStyle(fontSize: 26, letterSpacing: 3, fontWeight: FontWeight.w900, color: AbqariColors.purple)),
             const SizedBox(height: 6),
-            const Text('تم نسخ الرمز إلى الحافظة.', style: TextStyle(color: AbqariColors.muted, fontSize: 12)),
+            Text(
+              selection['scope'] == 'world'
+                  ? 'تم نسخ الرمز إلى الحافظة. صلاحية تحدي العالم 7 أيام.'
+                  : 'تم نسخ الرمز إلى الحافظة. صلاحية تحدي المرحلة 48 ساعة.',
+              style: const TextStyle(color: AbqariColors.muted, fontSize: 12),
+            ),
           ]),
           actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('حسناً'))],
         ),
@@ -760,11 +944,17 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           ...rows.map((challenge) {
             final status = challenge['status']?.toString() ?? '';
             final levelId = challenge['levelId']?.toString();
+            final scope = challenge['scope']?.toString() ?? 'level';
             GameLevel? level;
             for (final candidate in _catalogLevels) {
               if (candidate.id == levelId) { level = candidate; break; }
             }
             final challengeLevel = level;
+            final worldId = challenge['worldId']?.toString();
+            GameWorld? challengeWorld;
+            for (final candidate in _catalogWorlds) {
+              if (candidate.id == worldId) { challengeWorld = candidate; break; }
+            }
             final creatorScore = challenge['creatorScore'] as num?;
             final opponentScore = challenge['opponentScore'] as num?;
             final isCreator = challenge['isCreator'] == true;
@@ -774,12 +964,24 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               child: Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(challenge['levelTitle']?.toString() ?? 'تحدي صديق', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+                  Text(
+                    scope == 'world'
+                        ? 'تحدي العالم: ${challenge['worldTitle'] ?? 'عالم العبقري'}'
+                        : challenge['levelTitle']?.toString() ?? 'تحدي صديق',
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy),
+                  ),
+                  if (scope == 'world') ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      'إنجازك: ${(isCreator ? challenge['creatorCompletedLevels'] : challenge['opponentCompletedLevels']) ?? 0}/${challenge['targetLevelCount'] ?? 0} · الصديق: ${(isCreator ? challenge['opponentCompletedLevels'] : challenge['creatorCompletedLevels']) ?? 0}/${challenge['targetLevelCount'] ?? 0}',
+                      style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w800, fontSize: 12),
+                    ),
+                  ],
                   const SizedBox(height: 5),
                   Text(
                     status == 'completed'
                       ? 'انتهى التحدي · نتيجتك ${isCreator ? creatorScore ?? 0 : opponentScore ?? 0} · نتيجة الصديق ${isCreator ? opponentScore ?? 0 : creatorScore ?? 0}'
-                      : status == 'waiting' ? 'بانتظار انضمام صديقك' : status == 'active' ? 'التحدي نشط · أكمل اللغز لاحتساب نتيجتك' : 'حالة التحدي: $status',
+                      : status == 'waiting' ? 'بانتظار انضمام صديقك' : status == 'active' ? (scope == 'world' ? 'التحدي نشط · أكمل جميع مراحل العالم' : 'التحدي نشط · أكمل اللغز لاحتساب نتيجتك') : 'حالة التحدي: $status',
                     style: const TextStyle(color: AbqariColors.muted, fontSize: 12),
                   ),
                   if (invite != null && status == 'waiting')
@@ -791,18 +993,27 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                         tooltip: 'نسخ الرمز',
                       ),
                     ]),
-                  if (status == 'active' && challengeLevel != null)
+                  if (status == 'active' && ((scope == 'world' && challengeWorld != null) || (scope == 'level' && challengeLevel != null)))
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: FilledButton.tonalIcon(
                         onPressed: !_onlineActionsAvailable ? null : () async {
-                          await Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => GameScreen(level: challengeLevel, friendChallengeId: challenge['id']?.toString()),
-                          ));
+                          if (scope == 'world' && challengeWorld != null) {
+                            await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => WorldLevelsScreen(
+                                world: challengeWorld!,
+                                friendChallengeId: challenge['id']?.toString(),
+                              ),
+                            ));
+                          } else if (challengeLevel != null) {
+                            await Navigator.of(context).push(MaterialPageRoute(
+                              builder: (_) => GameScreen(level: challengeLevel!, friendChallengeId: challenge['id']?.toString()),
+                            ));
+                          }
                           await _load();
                         },
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: const Text('العب التحدي'),
+                        label: Text(scope == 'world' ? 'ابدأ تحدي العالم' : 'العب التحدي'),
                       ),
                     ),
                 ]),

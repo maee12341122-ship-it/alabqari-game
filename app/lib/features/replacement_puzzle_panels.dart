@@ -1,0 +1,324 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import '../core/app_settings.dart';
+import '../core/theme.dart';
+
+class SpotDifferenceGamePanel extends StatefulWidget {
+  const SpotDifferenceGamePanel({
+    super.key,
+    required this.content,
+    required this.onComplete,
+    this.hintStage = 0,
+    this.onMistake,
+  });
+
+  final Map<String, dynamic> content;
+  final int hintStage;
+  final Future<void> Function(List<int> selected, int mistakes) onComplete;
+  final Future<void> Function()? onMistake;
+
+  @override
+  State<SpotDifferenceGamePanel> createState() => _SpotDifferenceGamePanelState();
+}
+
+class _SpotDifferenceGamePanelState extends State<SpotDifferenceGamePanel> {
+  final Set<int> _selected = <int>{};
+  bool _checking = false;
+  int _mistakes = 0;
+  String? _message;
+
+  List<String> get _reference => List<String>.from(widget.content['reference_tiles'] as List);
+  List<String> get _target => List<String>.from(widget.content['target_tiles'] as List);
+  Set<int> get _expected => Set<int>.from(widget.content['difference_indices'] as List);
+  int get _size => (widget.content['grid_size'] as num).toInt();
+
+  void _toggle(int index) {
+    if (_checking) return;
+    unawaited(AppFeedback.tap());
+    setState(() {
+      if (!_selected.add(index)) _selected.remove(index);
+      _message = null;
+    });
+  }
+
+  Future<void> _check() async {
+    if (_checking || _selected.isEmpty) return;
+    if (_selected.length == _expected.length && _selected.containsAll(_expected)) {
+      setState(() {
+        _checking = true;
+        _message = 'أحسنت! اكتشفت جميع الاختلافات.';
+      });
+      unawaited(AppFeedback.success());
+      await Future<void>.delayed(const Duration(milliseconds: 280));
+      if (mounted) {
+        await widget.onComplete((_selected.toList()..sort()), _mistakes);
+      }
+      return;
+    }
+    setState(() {
+      _mistakes++;
+      _selected.clear();
+      _message = 'هناك خانة ناقصة أو اختيار غير صحيح. قارن الشبكتين مرة أخرى.';
+    });
+    unawaited(AppFeedback.error());
+    await widget.onMistake?.call();
+  }
+
+  Widget _grid(List<String> tiles, {required bool selectable}) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: tiles.length,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: _size,
+        crossAxisSpacing: 5,
+        mainAxisSpacing: 5,
+        childAspectRatio: 1,
+      ),
+      itemBuilder: (context, index) {
+        final selected = _selected.contains(index);
+        return Material(
+          color: selected ? const Color(0xFFD7F5F1) : const Color(0xFFF5F8FC),
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: selectable ? () => _toggle(index) : null,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 140),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: selected ? AbqariColors.turquoise : const Color(0xFFDCE5EC),
+                  width: selected ? 2.5 : 1,
+                ),
+              ),
+              child: Text(tiles[index], style: const TextStyle(fontSize: 23)),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final expectedCount = _expected.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(child: _section('الشكل الأصلي', _grid(_reference, selectable: false))),
+          const SizedBox(width: 10),
+          Expanded(child: _section('الشكل الثاني', _grid(_target, selectable: true))),
+        ]),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF7F5),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: Row(children: [
+            const Icon(Icons.touch_app_rounded, color: AbqariColors.navy),
+            const SizedBox(width: 8),
+            Expanded(child: Text(
+              'حدد الاختلافات: ${_selected.length} من $expectedCount',
+              style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900),
+            )),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: _checking || _selected.isEmpty ? null : _check,
+          icon: const Icon(Icons.check_circle_outline_rounded),
+          label: const Text('تحقق من الاختيارات'),
+        ),
+        if (_message != null) ...[
+          const SizedBox(height: 10),
+          Text(_message!, textAlign: TextAlign.center, style: TextStyle(
+            color: _checking ? AbqariColors.success : AbqariColors.danger,
+            fontWeight: FontWeight.w800,
+            height: 1.5,
+          )),
+        ],
+      ],
+    );
+  }
+
+  Widget _section(String title, Widget child) => Container(
+    padding: const EdgeInsets.all(9),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: AbqariColors.border),
+    ),
+    child: Column(children: [
+      Text(title, textAlign: TextAlign.center, style: const TextStyle(
+        color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 12,
+      )),
+      const SizedBox(height: 8),
+      child,
+    ]),
+  );
+}
+
+class CodeBreakerGamePanel extends StatefulWidget {
+  const CodeBreakerGamePanel({
+    super.key,
+    required this.content,
+    required this.onComplete,
+    this.onMistake,
+  });
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(String code, int mistakes) onComplete;
+  final Future<void> Function()? onMistake;
+
+  @override
+  State<CodeBreakerGamePanel> createState() => _CodeBreakerGamePanelState();
+}
+
+class _CodeBreakerGamePanelState extends State<CodeBreakerGamePanel> {
+  final TextEditingController _controller = TextEditingController();
+  bool _checking = false;
+  int _mistakes = 0;
+  String? _message;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_checking) return;
+    final code = _controller.text.trim().replaceAllMapped(
+      RegExp(r'[٠-٩۰-۹]'),
+      (match) {
+        final digit = match[0]!.codeUnitAt(0);
+        final western = digit >= 0x06F0 ? digit - 0x06F0 : digit - 0x0660;
+        return String.fromCharCode(0x30 + western);
+      },
+    );
+    if (!RegExp(r'^[1-9][0-9]{3}$').hasMatch(code)) {
+      setState(() => _message = 'أدخل أربعة أرقام، ويجب ألا يبدأ الرمز بصفر.');
+      return;
+    }
+    if (code.split('').toSet().length != 4) {
+      setState(() => _message = 'استخدم أربعة أرقام مختلفة دون تكرار.');
+      return;
+    }
+    if (code == widget.content['answer']?.toString()) {
+      setState(() {
+        _checking = true;
+        _message = 'رائع! فتحت شفرة الكنز.';
+      });
+      unawaited(AppFeedback.success());
+      await Future<void>.delayed(const Duration(milliseconds: 280));
+      if (mounted) await widget.onComplete(code, _mistakes);
+      return;
+    }
+    setState(() {
+      _mistakes++;
+      _message = 'هذه ليست الشفرة. ارجع إلى الأدلة وحاول من جديد.';
+    });
+    unawaited(AppFeedback.error());
+    await widget.onMistake?.call();
+    _controller.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clues = (widget.content['clues'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFECF8F6), Color(0xFFFFF7E6)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: const Column(children: [
+            Icon(Icons.lock_open_rounded, color: AbqariColors.purple, size: 32),
+            SizedBox(height: 7),
+            Text('شفرة الكنز', style: TextStyle(color: AbqariColors.navy, fontSize: 19, fontWeight: FontWeight.w900)),
+            SizedBox(height: 4),
+            Text('كل شفرة تتكون من 4 أرقام مختلفة.', textAlign: TextAlign.center,
+              style: TextStyle(color: AbqariColors.muted, height: 1.5)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        const Text('أدلة الشفرة', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+        const SizedBox(height: 8),
+        ...clues.asMap().entries.map((entry) {
+          final clue = entry.value;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AbqariColors.border),
+            ),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: const Color(0xFFF0EAFE), borderRadius: BorderRadius.circular(10)),
+                child: Text('${entry.key + 1}', style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text((clue['guess'] ?? '').toString().split('').join('  '),
+                style: const TextStyle(letterSpacing: 2, fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy))),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('في مكانه: ${clue['exact']}', style: const TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w800, fontSize: 11)),
+                Text('في مكان آخر: ${clue['misplaced']}', style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w800, fontSize: 11)),
+              ]),
+            ]),
+          );
+        }),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _controller,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 26, letterSpacing: 12, color: AbqariColors.navy, fontWeight: FontWeight.w900),
+          decoration: const InputDecoration(
+            labelText: 'أدخل الشفرة المكوّنة من أربعة أرقام',
+            counterText: '',
+            prefixIcon: Icon(Icons.password_rounded),
+          ),
+          onChanged: (_) { if (_message != null) setState(() => _message = null); },
+        ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: _checking ? null : _submit,
+          icon: const Icon(Icons.lock_open_rounded),
+          label: const Text('افتح الكنز'),
+        ),
+        if (_message != null) ...[
+          const SizedBox(height: 10),
+          Text(_message!, textAlign: TextAlign.center, style: TextStyle(
+            color: _checking ? AbqariColors.success : AbqariColors.danger,
+            fontWeight: FontWeight.w800,
+            height: 1.5,
+          )),
+        ],
+      ],
+    );
+  }
+}

@@ -32,9 +32,14 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
   late final Future<GameCatalog> _catalogFuture = _loadCatalog();
+  GameCatalog? _publishedCatalogOverride;
   late final LocalProgressStore _store = ref.read(localProgressProvider);
   final ApiClient _api = ApiClient();
   Timer? _syncTimer;
+  Timer? _realtimeRefreshTimer;
+  Timer? _contentRefreshTimer;
+  RealtimeChannel? _realtimeChannel;
+  String? _realtimePlayerId;
   StreamSubscription<AuthState>? _authSubscription;
   bool _syncInFlight = false;
   Map<String, int> _wallet = {'xp': 0, 'coins': 0};
@@ -52,18 +57,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _cloudPanelGeneration = 0;
 
   Future<GameCatalog> _loadCatalog() async {
+    // The packaged catalog is the first paint source. Do not make the home
+    // screen wait for a remote request or a slow Yemen network connection.
     final raw = await rootBundle.loadString('assets/content/levels.json');
     final bundled = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    if (!AppConfig.supabaseConfigured) return bundled;
+    if (AppConfig.supabaseConfigured) {
+      unawaited(_refreshPublishedCatalog(bundled));
+    }
+    return bundled;
+  }
 
-    // Remote content is optional; the bundled catalog is the offline fallback.
-    // Bound the whole remote operation so a slow database cannot hold the home
-    // screen on its loading indicator indefinitely.
+  Future<void> _refreshPublishedCatalog(GameCatalog bundled) async {
     try {
-      return await _loadPublishedCatalog(bundled)
+      final published = await _loadPublishedCatalog(bundled)
           .timeout(const Duration(seconds: 12));
+      if (!mounted) return;
+      setState(() => _publishedCatalogOverride = published);
+      await _refreshStats();
     } catch (_) {
-      return bundled;
+      // Keep the packaged catalog visible and playable when the network is slow.
     }
   }
 
@@ -151,7 +163,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final wallet = await _store.wallet();
     final progress = await _store.allProgress();
     final streak = await _store.streakDays();
-    final catalog = await _catalogFuture;
+    final catalog = _publishedCatalogOverride ?? await _catalogFuture;
     final currentLevels = catalog.worlds.expand((world) => world.levels);
     final completed = currentLevels.where((level) => _isCompleted(level, progress)).length;
     final activeLevelId = await _store.activeLevelId();
@@ -498,6 +510,100 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> _ensureHomeRealtimeSubscription() async {
+    if (!AppConfig.supabaseConfigured) return;
+    final playerId = await _store.activePlayerId();
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    if (playerId == null || token == null) {
+      final old = _realtimeChannel;
+      _realtimeChannel = null;
+      _realtimePlayerId = null;
+      if (old != null) unawaited(Supabase.instance.client.removeChannel(old));
+      return;
+    }
+    if (_realtimePlayerId == playerId && _realtimeChannel != null) return;
+    final old = _realtimeChannel;
+    _realtimeChannel = null;
+    if (old != null) unawaited(Supabase.instance.client.removeChannel(old));
+    _realtimePlayerId = playerId;
+    final filter = PostgresChangeFilter(
+      type: PostgresChangeFilterType.eq,
+      column: 'player_id',
+      value: playerId,
+    );
+    var channel = Supabase.instance.client.channel('alabqari-home-$playerId');
+    for (final table in const [
+      'player_wallets',
+      'player_progress',
+      'player_task_progress',
+      'player_achievements',
+      'player_notifications',
+      'season_player_scores',
+      'challenge_results',
+      'friend_challenge_entries',
+    ]) {
+      channel = channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        filter: filter,
+        callback: (_) => _scheduleHomeRealtimeRefresh(),
+      );
+    }
+    for (final table in const [
+      'game_worlds',
+      'game_modes',
+      'game_levels',
+      'level_content',
+    ]) {
+      channel = channel.onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: table,
+        callback: (_) => _schedulePublishedContentRefresh(),
+      );
+    }
+    channel = channel
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'friend_challenges',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'creator_player_id', value: playerId),
+        callback: (_) => _scheduleHomeRealtimeRefresh(),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.all,
+        schema: 'public',
+        table: 'friend_challenges',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'opponent_player_id', value: playerId),
+        callback: (_) => _scheduleHomeRealtimeRefresh(),
+      );
+    _realtimeChannel = channel;
+    channel.subscribe();
+  }
+
+  void _schedulePublishedContentRefresh() {
+    _contentRefreshTimer?.cancel();
+    _contentRefreshTimer = Timer(const Duration(milliseconds: 900), () async {
+      if (!mounted) return;
+      try {
+        final bundled = _publishedCatalogOverride ?? await _catalogFuture;
+        await _refreshPublishedCatalog(bundled);
+      } catch (_) {
+        // Keep the last good catalog if a publication update is temporarily unavailable.
+      }
+    });
+  }
+
+  void _scheduleHomeRealtimeRefresh() {
+    _realtimeRefreshTimer?.cancel();
+    _realtimeRefreshTimer = Timer(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+      unawaited(_refreshStats());
+      unawaited(_refreshCloudPanels(force: true));
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -506,12 +612,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       try {
         _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
           if (state.event == AuthChangeEvent.signedIn && mounted) {
+            unawaited(_ensureHomeRealtimeSubscription());
             unawaited(_refreshStats());
             unawaited(_refreshAdminAccess());
             unawaited(_trySyncPending());
             unawaited(_syncPendingHintUnlocks());
             unawaited(_refreshCloudPanels(force: true));
           } else if (state.event == AuthChangeEvent.signedOut && mounted) {
+            final old = _realtimeChannel;
+            _realtimeChannel = null;
+            _realtimePlayerId = null;
+            if (old != null) unawaited(Supabase.instance.client.removeChannel(old));
             _adminCheckGeneration++;
             _cloudPanelGeneration++;
             setState(() {
@@ -523,6 +634,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         });
       } catch (_) {}
     }
+    unawaited(_ensureHomeRealtimeSubscription());
     unawaited(_refreshStats());
     unawaited(_refreshAdminAccess());
     unawaited(_trySyncPending());
@@ -537,6 +649,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _onActivePlayerChanged() {
     if (!mounted) return;
+    unawaited(_ensureHomeRealtimeSubscription());
     unawaited(_refreshStats());
     unawaited(_trySyncPending());
     unawaited(_syncPendingHintUnlocks());
@@ -547,6 +660,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void dispose() {
     LocalProgressStore.activePlayerRevision.removeListener(_onActivePlayerChanged);
     _syncTimer?.cancel();
+    _realtimeRefreshTimer?.cancel();
+    _contentRefreshTimer?.cancel();
+    final channel = _realtimeChannel;
+    _realtimeChannel = null;
+    if (channel != null) unawaited(Supabase.instance.client.removeChannel(channel));
     unawaited(_authSubscription?.cancel());
     _api.close();
     super.dispose();
@@ -569,7 +687,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               if (!snapshot.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final catalog = snapshot.data!;
+              final catalog = _publishedCatalogOverride ?? snapshot.data!;
               return RefreshIndicator(
                 onRefresh: _refreshStats,
                 child: CustomScrollView(
