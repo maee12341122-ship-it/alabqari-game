@@ -20,7 +20,7 @@ class AppSettingsController extends ChangeNotifier {
   static const _highContrastKey = 'alabqari.settings.high_contrast.v1';
 
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
-  String _theme = 'system';
+  String _theme = 'light';
   double _textScale = 1;
   bool _soundEnabled = true;
   bool _hapticsEnabled = true;
@@ -30,12 +30,9 @@ class AppSettingsController extends ChangeNotifier {
   bool _changedBeforeLoad = false;
 
   bool get loaded => _loaded;
-  ThemeMode get themeMode => switch (_theme) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
-  String get themePreference => _theme;
+  // AL ABQARI uses one consistent light appearance across every screen.
+  ThemeMode get themeMode => ThemeMode.light;
+  String get themePreference => 'light';
   double get textScale => _textScale;
   bool get soundEnabled => _soundEnabled;
   bool get hapticsEnabled => _hapticsEnabled;
@@ -45,7 +42,9 @@ class AppSettingsController extends ChangeNotifier {
   Future<void> load() async {
     if (_loaded) return;
     try {
-      final savedTheme = await _preferences.getString(_themeKey) ?? 'system';
+      // Read the old preference only for migration compatibility; the app is
+      // intentionally unified on light mode now.
+      await _preferences.getString(_themeKey);
       final savedTextScale = await _preferences.getDouble(_textScaleKey) ?? 1;
       final savedSound = await _preferences.getBool(_soundKey) ?? true;
       final savedHaptics = await _preferences.getBool(_hapticsKey) ?? true;
@@ -54,7 +53,7 @@ class AppSettingsController extends ChangeNotifier {
       // A user may change settings while a slow platform store is loading.
       // Do not overwrite those newer choices with the older snapshot.
       if (!_changedBeforeLoad) {
-        _theme = {'system', 'light', 'dark'}.contains(savedTheme) ? savedTheme : 'system';
+        _theme = 'light';
         _textScale = savedTextScale.clamp(0.9, 1.3).toDouble();
         _soundEnabled = savedSound;
         _hapticsEnabled = savedHaptics;
@@ -63,7 +62,7 @@ class AppSettingsController extends ChangeNotifier {
       }
     } catch (_) {
       // Settings are optional; safe defaults keep the application usable.
-      _theme = 'system';
+      _theme = 'light';
       _textScale = 1;
       _soundEnabled = true;
       _hapticsEnabled = true;
@@ -84,11 +83,12 @@ class AppSettingsController extends ChangeNotifier {
   }
 
   Future<void> setThemePreference(String value) async {
-    if (!{'system', 'light', 'dark'}.contains(value)) return;
+    // Keep compatibility with old settings callers while enforcing the
+    // application's single light palette.
     _changedBeforeLoad = true;
-    _theme = value;
+    _theme = 'light';
     notifyListeners();
-    await _persist(_preferences.setString(_themeKey, value));
+    await _persist(_preferences.setString(_themeKey, 'light'));
   }
 
   Future<void> setTextScale(double value) async {

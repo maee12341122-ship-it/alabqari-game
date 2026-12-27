@@ -87,12 +87,19 @@ class EngagementApi {
 
   Future<Map<String, dynamic>> createFriendChallenge({
     required String playerId,
-    required String levelId,
+    String? levelId,
+    String? worldId,
     required String accessToken,
-  }) async => _map(await _rpc('alabqari_create_friend_challenge', {
-        'p_player_id': playerId,
-        'p_level_id': levelId,
-      }, accessToken));
+  }) async {
+    if ((levelId == null) == (worldId == null)) {
+      throw ArgumentError('اختر مرحلة واحدة أو عالماً واحداً فقط.');
+    }
+    return _map(await _rpc('alabqari_create_friend_challenge_v2', {
+      'p_player_id': playerId,
+      'p_level_id': levelId,
+      'p_world_id': worldId,
+    }, accessToken));
+  }
 
   Future<Map<String, dynamic>> joinFriendChallenge({
     required String playerId,
