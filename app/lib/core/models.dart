@@ -33,6 +33,7 @@ class GameWorld {
     required this.description,
     required this.modeKey,
     required this.levels,
+    this.coverAssetPath,
   });
 
   final String id;
@@ -41,6 +42,7 @@ class GameWorld {
   final String description;
   final String modeKey;
   final List<GameLevel> levels;
+  final String? coverAssetPath;
 
   factory GameWorld.fromJson(Map<String, dynamic> json) => GameWorld(
         id: json['id'] as String,
@@ -48,6 +50,7 @@ class GameWorld {
         title: json['title_ar'] as String,
         description: json['description_ar'] as String,
         modeKey: json['mode_key'] as String,
+        coverAssetPath: json['cover_asset_path'] as String?,
         levels: ((json['levels'] as List)
               .map((item) => GameLevel.fromJson(
                   Map<String, dynamic>.from(item as Map)))
