@@ -10,6 +10,7 @@ import 'core/firebase_config.dart';
 import 'core/push_notification_service.dart';
 import 'core/auth_recovery.dart';
 import 'core/app_settings.dart';
+import 'core/ads_service.dart';
 import 'core/theme.dart';
 import 'features/welcome_screen.dart';
 
@@ -51,6 +52,9 @@ Future<void> main() async {
       debugPrint('Supabase initialization failed; starting in offline mode: $error');
     }
   }
+  // Start optional ads without delaying the first screen. Guests and profiles
+  // with unknown age are conservatively served child-safe ad requests.
+  unawaited(AdsService.instance.initialize());
   runApp(const ProviderScope(child: AbqariApp()));
 }
 
