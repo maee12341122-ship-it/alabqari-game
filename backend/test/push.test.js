@@ -31,7 +31,8 @@ const delivery = (overrides = {}) => ({
   notification_id: 'notification-1',
   player_id: 'player-1',
   device_registration_id: 'device-row-1',
-  device_token: 'valid-device-token-value-00000000000',
+  device_identifier: 'valid-device-token-value-00000000000',
+  identifier_kind: 'token',
   platform: 'android',
   title_ar: 'رسالة اختبار',
   body_ar: 'محتوى اختبار',
@@ -65,6 +66,26 @@ test('sends each durable notification/device delivery and records its message id
   assert.equal(finish.args.p_message_id, 'projects/test/messages/1');
 });
 
+test('new Firebase Installation IDs are sent using the Admin SDK fid field', async () => {
+  const fid = 'cAbCDEFGhijkLMNopQRstu';
+  const supabase = createSupabaseStub([delivery({
+    device_identifier: fid,
+    identifier_kind: 'fid',
+  })]);
+  let sentMessage;
+  const messaging = {
+    send: async (message) => {
+      sentMessage = message;
+      return 'projects/test/messages/fid-1';
+    },
+  };
+
+  const result = await dispatchPendingPushNotifications({ supabase, messaging });
+  assert.deepEqual(result, { enabled: true, claimed: 1, sent: 1, failed: 0, skipped: 0 });
+  assert.equal(sentMessage.fid, fid);
+  assert.equal('token' in sentMessage, false);
+});
+
 test('invalid device tokens are disabled and their delivery is skipped', async () => {
   const supabase = createSupabaseStub([delivery()]);
   const messaging = {
@@ -85,7 +106,7 @@ test('invalid device tokens are disabled and their delivery is skipped', async (
 });
 
 test('an empty device token is skipped without sending', async () => {
-  const supabase = createSupabaseStub([delivery({ device_token: null })]);
+  const supabase = createSupabaseStub([delivery({ device_identifier: null })]);
   const messaging = { send: async () => { throw new Error('should_not_send'); } };
   const result = await dispatchPendingPushNotifications({ supabase, messaging });
   assert.equal(result.skipped, 1);
