@@ -392,61 +392,81 @@ test('matching stages contain unique left and right values in complete pairs', (
     }
   });
 
-test('all maze stages have connected, bounded paths and stable world metadata', () {
-  final maze = catalog.worlds.firstWhere((world) => world.slug == 'maze');
-  expect(maze.modeKey, 'maze');
-  expect(maze.levels.length, 100);
-  for (final level in maze.levels) {
-    final content = level.content;
-    final size = (content['grid_size'] as num).toInt();
-    final total = size * size;
-    final start = (content['start_cell'] as num).toInt();
-    final goal = (content['goal_cell'] as num).toInt();
-    final blocked = (content['blocked_edges'] as List)
-        .map((edge) => List<int>.from(edge as List))
-        .toList();
-    final solution = List<int>.from(content['solution'] as List);
-    expect(size, inInclusiveRange(5, 9), reason: 'maze ${level.number}');
-    final expectedDifficulty = level.number <= 20
-        ? 'easy'
-        : level.number <= 40
-            ? 'medium'
-            : level.number <= 60
-                ? 'hard'
-                : level.number <= 80
-                    ? 'expert'
-                    : 'master';
-    expect(level.difficulty, expectedDifficulty, reason: 'maze ${level.number} difficulty');
-    expect(start, 0);
-    expect(goal, total - 1);
-    expect(blocked.isNotEmpty, isTrue);
-    final edgeKeys = <String>{};
-    for (final edge in blocked) {
-      expect(edge.length, 2);
-      expect(edge.every((cell) => cell >= 0 && cell < total), isTrue);
-      final a = edge[0], b = edge[1];
-      final adjacent = ((a ~/ size) - (b ~/ size)).abs() + ((a % size) - (b % size)).abs();
-      expect(adjacent, 1, reason: 'maze ${level.number} has a non-adjacent wall');
-      final key = a < b ? '$a-$b' : '$b-$a';
-      expect(edgeKeys.add(key), isTrue, reason: 'maze ${level.number} has duplicate walls');
+  test('maze-engine stages have connected, bounded paths and stable world metadata', () {
+    final maze = catalog.worlds.firstWhere((world) => world.slug == 'maze');
+    expect(maze.modeKey, 'maze');
+    expect(maze.levels.length, 100);
+
+    // The maze world intentionally mixes all puzzle engines. Only levels whose
+    // content kind is `maze` carry grid and route fields.
+    final mazeLevels = maze.levels
+        .where((level) => level.content['kind'] == 'maze')
+        .toList(growable: false);
+    expect(mazeLevels, isNotEmpty,
+        reason: 'the maze world must contain playable maze-engine stages');
+
+    for (final level in mazeLevels) {
+      final content = level.content;
+      final size = (content['grid_size'] as num).toInt();
+      final total = size * size;
+      final start = (content['start_cell'] as num).toInt();
+      final goal = (content['goal_cell'] as num).toInt();
+      final blocked = (content['blocked_edges'] as List)
+          .map((edge) => List<int>.from(edge as List))
+          .toList();
+      final solution = List<int>.from(content['solution'] as List);
+
+      expect(size, inInclusiveRange(5, 9), reason: 'maze ${level.number}');
+      final expectedDifficulty = level.number <= 20
+          ? 'easy'
+          : level.number <= 40
+              ? 'medium'
+              : level.number <= 60
+                  ? 'hard'
+                  : level.number <= 80
+                      ? 'expert'
+                      : 'master';
+      expect(level.difficulty, expectedDifficulty,
+          reason: 'maze ${level.number} difficulty');
+      expect(start, 0);
+      expect(goal, total - 1);
+      expect(blocked, isNotEmpty);
+
+      final edgeKeys = <String>{};
+      for (final edge in blocked) {
+        expect(edge.length, 2);
+        expect(edge.every((cell) => cell >= 0 && cell < total), isTrue);
+        final a = edge[0], b = edge[1];
+        final adjacent = ((a ~/ size) - (b ~/ size)).abs() +
+            ((a % size) - (b % size)).abs();
+        expect(adjacent, 1,
+            reason: 'maze ${level.number} has a non-adjacent wall');
+        final key = a < b ? '$a-$b' : '$b-$a';
+        expect(edgeKeys.add(key), isTrue,
+            reason: 'maze ${level.number} has duplicate walls');
+      }
+
+      expect(solution.length, greaterThan(1));
+      expect(solution.first, start);
+      expect(solution.last, goal);
+      expect(solution.toSet().length, solution.length,
+          reason: 'maze ${level.number} path revisits cells');
+      for (var index = 1; index < solution.length; index++) {
+        final a = solution[index - 1], b = solution[index];
+        final adjacent = ((a ~/ size) - (b ~/ size)).abs() +
+            ((a % size) - (b % size)).abs();
+        expect(adjacent, 1,
+            reason: 'maze ${level.number} path jumps cells');
+        final key = a < b ? '$a-$b' : '$b-$a';
+        expect(edgeKeys.contains(key), isFalse,
+            reason: 'maze ${level.number} path crosses a wall');
+      }
+
+      expect(content['world_slug'], 'maze');
+      expect(content['level_number'], level.number);
+      expect((content['hints'] as List).length, 3);
     }
-    expect(solution.length, greaterThan(1));
-    expect(solution.first, start);
-    expect(solution.last, goal);
-    expect(solution.toSet().length, solution.length, reason: 'maze ${level.number} path revisits cells');
-    final blockedKeys = edgeKeys;
-    for (var index = 1; index < solution.length; index++) {
-      final a = solution[index - 1], b = solution[index];
-      final adjacent = ((a ~/ size) - (b ~/ size)).abs() + ((a % size) - (b % size)).abs();
-      expect(adjacent, 1, reason: 'maze ${level.number} path jumps cells');
-      final key = a < b ? '$a-$b' : '$b-$a';
-      expect(blockedKeys.contains(key), isFalse, reason: 'maze ${level.number} path crosses a wall');
-    }
-    expect(content['world_slug'], 'maze');
-    expect(content['level_number'], level.number);
-    expect((content['hints'] as List).length, 3);
-  }
-});
+  });
 
 test('every world has exactly one hundred stages and world identity keys are unique', () {
   final slugs = catalog.worlds.map((world) => world.slug).toSet();
