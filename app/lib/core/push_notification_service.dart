@@ -121,7 +121,7 @@ class PushNotificationService {
       await messaging.register(
         vapidKey: kIsWeb ? AbqariFirebaseConfig.webVapidKey : null,
       );
-      return registration.future.timeout(
+      return await registration.future.timeout(
         const Duration(seconds: 15),
         onTimeout: () => false,
       );
