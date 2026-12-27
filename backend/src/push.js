@@ -77,16 +77,23 @@ export async function dispatchPendingPushNotifications({ supabase, messaging, li
   let failed = 0;
   let skipped = 0;
   for (const delivery of deliveries) {
-    const token = typeof delivery.device_token === 'string' ? delivery.device_token : '';
-    if (token.length < 20) {
+    const identifier = typeof delivery.device_identifier === 'string'
+      ? delivery.device_identifier
+      : '';
+    const identifierKind = delivery.identifier_kind === 'fid' ? 'fid' : 'token';
+    const minimumLength = identifierKind === 'fid' ? 10 : 20;
+    if (identifier.length < minimumLength) {
       await finishDelivery(supabase, delivery.delivery_id, 0, 0, 'no_active_device', null);
       skipped += 1;
       continue;
     }
 
     try {
+      const destination = identifierKind === 'fid'
+        ? { fid: identifier }
+        : { token: identifier };
       const messageId = await messaging.send({
-        token,
+        ...destination,
         notification: {
           title: String(delivery.title_ar ?? 'العبقري').slice(0, 100),
           body: String(delivery.body_ar ?? '').slice(0, 1000),
