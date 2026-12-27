@@ -368,7 +368,7 @@ async function verifyAdmin() {
 const ADMIN_TABS_BY_ROLE = {
   owner: ['overview', 'analytics', 'worlds', 'levels', 'media', 'releases', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard', 'team'],
   admin: ['overview', 'analytics', 'worlds', 'levels', 'media', 'releases', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard'],
-  analyst: ['overview', 'analytics', 'players', 'audit', 'leaderboard'],
+  analyst: ['overview', 'players', 'audit', 'leaderboard'],
   content_editor: ['overview', 'worlds', 'levels', 'media', 'releases', 'achievements', 'engagement'],
   support: ['overview', 'players', 'audit'],
 };
@@ -428,6 +428,13 @@ async function countRows(table) {
 }
 
 async function loadTab(tab) {
+  const allowedTabs = new Set(ADMIN_TABS_BY_ROLE[role] ?? ['overview']);
+  if (!allowedTabs.has(tab)) {
+    currentTab = 'overview';
+    const target = document.querySelector('#content');
+    if (target) target.innerHTML = '<div class="warning">ليس لديك صلاحية لفتح هذا القسم.</div>';
+    return;
+  }
   currentTab = tab;
   const titleMap = { overview: 'نظرة عامة', analytics: 'التحليلات والتقارير', team: 'فريق الإدارة والصلاحيات', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', media: 'الصور والوسائط', releases: 'إطلاق المحتوى', players: 'ملفات اللاعبين', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات', tournaments: 'البطولات متعددة الجولات', notifications: 'إشعارات اللاعبين', leaderboard: 'لوحة المتصدرين' };
   document.querySelector('#page-title').textContent = titleMap[tab] ?? 'الإدارة';
