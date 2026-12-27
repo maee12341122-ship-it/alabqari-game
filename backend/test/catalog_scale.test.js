@@ -14,6 +14,10 @@ function correctSubmission(content) {
       return { matches: content.pairs.map((pair) => ({ left: pair.left, right: pair.right })), mistakes: 0 };
     case 'ordering':
       return { order: [...content.answer] };
+    case 'spot_difference':
+      return { differences: [...content.difference_indices], mistakes: 0 };
+    case 'code_breaker':
+      return { code: content.answer, mistakes: 0 };
     case 'maze':
       return { path: [...content.solution] };
     default:
@@ -58,7 +62,7 @@ test('all 1,000 bundled stages are accepted by the same server evaluator used on
 });
 
 test('all ten worlds mix the eleven puzzle engines without adjacent repetition', () => {
-  const expectedEngines = ['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'];
+  const expectedEngines = ['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'];
   for (const world of catalog.worlds) {
     const ordered = [...world.levels].sort((a, b) => a.level_number - b.level_number);
     const kinds = ordered.map((level) => level.content.kind);

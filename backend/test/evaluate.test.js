@@ -9,6 +9,8 @@ function correctCatalogSubmission(content) {
     case 'memory': return { matchedPairs: content.pairs.length, mistakes: 0 };
     case 'matching': return { matches: content.pairs.map((pair) => ({ left: pair.left, right: pair.right })), mistakes: 0 };
     case 'ordering': return { order: [...content.answer] };
+    case 'spot_difference': return { differences: [...content.difference_indices], mistakes: 0 };
+    case 'code_breaker': return { code: content.answer, mistakes: 0 };
     case 'maze': return { path: [...content.solution] };
     default: return { answer: Array.isArray(content.answer) ? content.answer.join('') : content.answer };
   }
@@ -235,12 +237,37 @@ test('spatial engine rejects wrong choices, duplicate cells and false declared r
 });
 
 
-test('all ten distributed spatial stages pass the same server-side rotation evaluator', () => {
-  const stages = allCatalogStages.filter((level) => level.content.kind === 'spatial');
+test('all ten replacement spot-difference stages are validated from their tile differences', async () => {
+  const { resolveSpotDifferenceCells } = await import('../src/evaluate.js');
+  const stages = allCatalogStages.filter((level) => level.content.kind === 'spot_difference');
   assert.equal(stages.length, 10);
   for (const stage of stages) {
-    const result = evaluateLevel(stage.content, { answer: stage.content.answer }, 30);
-    assert.equal(result.accepted, true, `${stage.worldSlug} level ${stage.level_number}`);
+    const expected = resolveSpotDifferenceCells(stage.content);
+    assert.deepEqual(expected, [...stage.content.difference_indices].sort((a, b) => a - b));
+    assert.equal(evaluateLevel(stage.content, { differences: expected, mistakes: 0 }, 30).accepted, true,
+      `${stage.worldSlug} level ${stage.level_number}`);
+  }
+  const content = { kind: 'spot_difference', grid_size: 3,
+    reference_tiles: ['A','B','C','D','E','F','G','H','I'],
+    target_tiles: ['A','X','C','D','E','F','G','H','Y'], difference_indices: [1,8] };
+  assert.equal(evaluateLevel(content, { differences: [1,8], mistakes: 0 }, 12).accepted, true);
+  assert.deepEqual(evaluateLevel(content, { differences: [1,7], mistakes: 0 }, 12),
+    { accepted: false, reason: 'incorrect_answer' });
+  assert.equal(evaluateLevel({ ...content, difference_indices: [1,7] }, { differences: [1,7], mistakes: 0 }, 12).reason,
+    'invalid_spot_difference_content');
+});
+
+test('all 100 treasure-code stages have one unique answer and pass server-side clues', async () => {
+  const { resolveCodeBreakerAnswer } = await import('../src/evaluate.js');
+  const stages = allCatalogStages.filter((level) => level.content.kind === 'code_breaker');
+  assert.equal(stages.length, 100);
+  for (const stage of stages) {
+    assert.equal(resolveCodeBreakerAnswer(stage.content), stage.content.answer,
+      `${stage.worldSlug} level ${stage.level_number} must have one unique solution`);
+    assert.equal(evaluateLevel(stage.content, { code: stage.content.answer, mistakes: 0 }, 30).accepted, true,
+      `${stage.worldSlug} level ${stage.level_number}`);
+    assert.equal(evaluateLevel(stage.content, { code: '1234', mistakes: 0 }, 30).accepted,
+      stage.content.answer === '1234');
   }
 });
 
