@@ -89,6 +89,8 @@ export async function dispatchPendingPushNotifications({ supabase, messaging, li
     }
 
     try {
+      const imageUrl = typeof delivery.image_url === 'string' && delivery.image_url.startsWith('https://')
+        ? delivery.image_url : null;
       const destination = identifierKind === 'fid'
         ? { fid: identifier }
         : { token: identifier };
@@ -97,6 +99,7 @@ export async function dispatchPendingPushNotifications({ supabase, messaging, li
         notification: {
           title: String(delivery.title_ar ?? 'العبقري').slice(0, 100),
           body: String(delivery.body_ar ?? '').slice(0, 1000),
+          ...(imageUrl ? { imageUrl } : {}),
         },
         data: {
           notificationId: String(delivery.notification_id),
@@ -106,7 +109,7 @@ export async function dispatchPendingPushNotifications({ supabase, messaging, li
           priority: 'high',
           notification: { tag: String(delivery.notification_id) },
         },
-        webpush: { notification: { tag: String(delivery.notification_id), renotify: false, requireInteraction: false } },
+        webpush: { notification: { tag: String(delivery.notification_id), renotify: false, requireInteraction: false, ...(imageUrl ? { image: imageUrl } : {}) } },
       });
       const status = await finishDelivery(
         supabase,

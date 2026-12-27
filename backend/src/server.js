@@ -37,6 +37,21 @@ app.listen(port, '0.0.0.0', () => {
     }
   };
   void dispatchNotifications();
+  const dispatchReleases = async () => {
+    try {
+      const { data, error } = await supabase.rpc('admin_process_due_releases', { p_limit: 25 });
+      if (error) {
+        if (error.code !== 'PGRST202' && error.code !== '42883') {
+          console.error('Content release scheduler failed:', error.message);
+        }
+        return;
+      }
+      if (Number(data) > 0) console.log(`Applied ${data} scheduled content release(s)`);
+    } catch (error) {
+      console.error('Content release scheduler failed:', error?.message ?? 'unknown_error');
+    }
+  };
+  void dispatchReleases();
   const dispatchPush = async () => {
     if (!pushMessaging) return;
     try {
@@ -53,7 +68,10 @@ app.listen(port, '0.0.0.0', () => {
     }
   };
   const scheduler = setInterval(() => {
-    void dispatchNotifications().finally(dispatchPush);
+    void dispatchNotifications().finally(() => {
+      void dispatchPush();
+      void dispatchReleases();
+    });
   }, 30_000);
   scheduler.unref?.();
   void dispatchPush();

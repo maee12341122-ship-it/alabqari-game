@@ -670,7 +670,7 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
       if (!playerId.success) return res.status(400).json({ error: 'invalid_player_id' });
       if (!(await ownedPlayer(req.user.id, playerId.data))) return res.status(403).json({ error: 'player_not_owned' });
       const { data, error } = await supabase.from('player_notifications')
-        .select('id,title_ar,body_ar,created_at,read_at')
+        .select('id,title_ar,body_ar,image_url,created_at,read_at')
         .eq('player_id', playerId.data)
         .order('created_at', { ascending: false })
         .limit(100);

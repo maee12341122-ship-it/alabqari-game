@@ -144,6 +144,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
     audience: z.enum(['all_active', 'selected']),
     selectedPlayerIds: z.array(z.string().uuid()).max(1000).default([]),
     scheduledAt: z.string().datetime({ offset: true }).optional(),
+    imageUrl: z.string().url().max(2048).startsWith('https://').nullable().optional(),
     requestId: z.string().uuid(),
   }).strict().refine((value) => value.audience !== 'selected' || value.selectedPlayerIds.length > 0);
   const adminLeaderboardSeasonSchema = z.object({
@@ -539,6 +540,28 @@ export function createApp({ supabase, allowedOrigins = [] }) {
     }
   });
 
+  app.get('/api/v1/admin/notifications/:jobId/summary', requireUser, async (req, res, next) => {
+    try {
+      const jobId = z.string().uuid().safeParse(req.params.jobId);
+      if (!jobId.success) return res.status(400).json({ error: 'invalid_notification_job_id' });
+      const actor = await requireAdminActor(req.user.id, ['owner', 'admin', 'analyst', 'support']);
+      if (!actor) return res.status(403).json({ error: 'admin_permission_required' });
+      const { data: job, error: jobError } = await supabase.from('admin_notification_jobs')
+        .select('id,title_ar,status,recipient_count,scheduled_at,sent_at,error_code')
+        .eq('id', jobId.data).maybeSingle();
+      if (jobError) throw jobError;
+      if (!job) return res.status(404).json({ error: 'notification_job_not_found' });
+      const { data: deliveries, error: deliveryError } = await supabase.from('player_push_deliveries')
+        .select('status,player_notifications!inner(job_id)')
+        .eq('player_notifications.job_id', job.id)
+        .limit(10000);
+      if (deliveryError) throw deliveryError;
+      const counts = { pending: 0, sending: 0, sent: 0, failed: 0, skipped: 0 };
+      for (const row of deliveries ?? []) if (Object.hasOwn(counts, row.status)) counts[row.status]++;
+      return res.json({ ok: true, job, inboxRecipients: Number(job.recipient_count ?? 0), push: counts, pushDeviceDeliveries: (deliveries ?? []).length });
+    } catch (error) { next(error); }
+  });
+
   app.post('/api/v1/admin/notifications', actionLimiter, requireUser, async (req, res, next) => {
     try {
       const parsed = adminNotificationSchema.safeParse(req.body);
@@ -562,6 +585,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
         p_selected_player_ids: parsed.data.audience === 'selected' ? selectedIds : [],
         p_scheduled_at: scheduledAt,
         p_request_id: parsed.data.requestId,
+        p_image_url: parsed.data.imageUrl ?? null,
       });
       if (error) {
         if (error.code === '42501') return res.status(403).json({ error: 'admin_permission_required' });
