@@ -49,7 +49,7 @@
 
 ## 4) Codemagic وBackend
 
-استخدم مجموعة البيئة الحالية `ALABQARI_SUPABASE_PROD`، وتأكد من وجود:
+استخدم مجموعة البيئة الحالية `ALABQARI_SUPABASE`، وتأكد من وجود:
 
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
