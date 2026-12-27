@@ -1294,9 +1294,19 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           ...items.map((item) {
         final unread = item['read_at'] == null;
         final date = DateTime.tryParse(item['created_at']?.toString() ?? '');
+        final imageUrl = item['image_url']?.toString();
+        final hasImage = imageUrl != null && imageUrl.startsWith('https://');
         return Card(child: ListTile(
-          leading: Icon(unread ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
-            color: unread ? AbqariColors.turquoise : AbqariColors.muted),
+          leading: hasImage
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
+                  child: Image.network(
+                    imageUrl!, width: 54, height: 54, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.notifications_none_rounded),
+                  ),
+                )
+              : Icon(unread ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                  color: unread ? AbqariColors.turquoise : AbqariColors.muted),
           title: Text(item['title_ar']?.toString() ?? 'إشعار',
             style: TextStyle(fontWeight: unread ? FontWeight.w900 : FontWeight.w600)),
           subtitle: Text('${item['body_ar'] ?? ''}\n${date == null ? '' : date.toLocal().toString().substring(0, 16)}'),
@@ -1319,6 +1329,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final asset = _mascotAssetForCosmetic(cosmeticKey);
     final model = AbqariMascotCatalog.modelForCosmetic(cosmeticKey);
     final emoji = grants['emoji']?.toString() ?? '✨';
+    final imageUrl = grants['image_url']?.toString();
+    final hasRemoteImage = imageUrl != null && imageUrl.startsWith('https://');
     final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
     await showDialog<void>(
       context: context,
@@ -1337,7 +1349,13 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                   color: AbqariColors.sky,
                   borderRadius: BorderRadius.circular(22),
                 ),
-                child: model != null
+                child: hasRemoteImage
+                    ? Image.network(
+                        imageUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Center(child: Text(emoji, style: const TextStyle(fontSize: 76))),
+                      )
+                    : model != null
                     ? Mascot3DPreview(
                         modelAsset: model,
                         alt: product['title_ar']?.toString() ?? 'شخصية من مغامرة المحيط',
@@ -1386,6 +1404,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
         final isOwned = owned.contains(id);
         final cosmeticKey = grants['cosmetic_key']?.toString();
+        final imageUrl = grants['image_url']?.toString();
+        final hasRemoteImage = imageUrl != null && imageUrl.startsWith('https://');
         final slotKey = grants['slot_key']?.toString() ?? 'avatar';
         final isEquipped = isOwned && cosmeticKey != null &&
             (activeCosmetics[slotKey]?.toString() == cosmeticKey ||
@@ -1395,7 +1415,17 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             onTap: () => _previewStoreProduct(product, grants),
             leading: CircleAvatar(
               backgroundColor: isEquipped ? const Color(0xFFFFF1CC) : null,
-              child: _mascotAssetForCosmetic(cosmeticKey) == null
+              child: hasRemoteImage
+                  ? ClipOval(
+                      child: Image.network(
+                        imageUrl!,
+                        width: 42,
+                        height: 42,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const Icon(Icons.auto_awesome_rounded),
+                      ),
+                    )
+                  : _mascotAssetForCosmetic(cosmeticKey) == null
                   ? Text(grants['emoji']?.toString() ?? (isEquipped ? '✅' : '✨'),
                       style: const TextStyle(fontSize: 25))
                   : Padding(

@@ -83,7 +83,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final client = Supabase.instance.client;
     final worldRows = await client
         .from('game_worlds')
-        .select('id,slug,title_ar,description_ar,sort_order')
+        .select('id,slug,title_ar,description_ar,sort_order,cover_asset_path')
         .eq('status', 'published')
         .order('sort_order');
     if (worldRows.isEmpty) return bundled;
@@ -154,6 +154,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         description: world['description_ar'] as String? ?? '',
         modeKey: worldModes.first['mode_key'] as String,
         levels: worldLevels,
+        coverAssetPath: world['cover_asset_path'] as String?,
       ));
     }
     return resultWorlds.isEmpty ? bundled : GameCatalog(resultWorlds);
@@ -343,10 +344,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     itemBuilder: (context, index) {
                       final row = rows[index];
                       final isRead = row['read_at'] != null;
+                      final imageUrl = row['image_url']?.toString();
+                      final hasImage = imageUrl != null && imageUrl.startsWith('https://');
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: Icon(isRead ? Icons.drafts_outlined : Icons.mark_email_unread_rounded,
-                            color: isRead ? AbqariColors.muted : AbqariColors.turquoise),
+                        leading: hasImage
+                            ? ClipRRect(
+                                borderRadius: BorderRadius.circular(9),
+                                child: Image.network(
+                                  imageUrl!, width: 48, height: 48, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.notifications_none_rounded),
+                                ),
+                              )
+                            : Icon(isRead ? Icons.drafts_outlined : Icons.mark_email_unread_rounded,
+                                color: isRead ? AbqariColors.muted : AbqariColors.turquoise),
                         title: Text(row['title_ar']?.toString() ?? 'إشعار'),
                         subtitle: Text('${row['body_ar'] ?? ''}\n${row['created_at'] ?? ''}'),
                         trailing: isRead ? const Icon(Icons.check, color: AbqariColors.success) : TextButton(
@@ -1203,7 +1214,15 @@ class _WorldCard extends StatelessWidget {
                     decoration: BoxDecoration(color: style.$1, borderRadius: BorderRadius.circular(18)),
                     child: Padding(
                       padding: const EdgeInsets.all(3),
-                      child: Image.asset(style.$3, fit: BoxFit.contain),
+                      child: world.coverAssetPath != null && world.coverAssetPath!.startsWith('https://')
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(15),
+                              child: Image.network(
+                                world.coverAssetPath!, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Image.asset(style.$3, fit: BoxFit.contain),
+                              ),
+                            )
+                          : Image.asset(style.$3, fit: BoxFit.contain),
                     ),
                   ),
                   const Spacer(),

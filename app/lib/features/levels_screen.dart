@@ -517,6 +517,31 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ),
             const SizedBox(height: 16),
+            if ((content['image_url'] as String?)?.startsWith('https://') ?? false) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  width: double.infinity,
+                  constraints: const BoxConstraints(maxHeight: 220),
+                  color: AbqariColors.surface,
+                  child: Image.network(
+                    content['image_url'] as String,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      height: 120,
+                      child: Center(child: Icon(Icons.broken_image_outlined, color: AbqariColors.muted, size: 36)),
+                    ),
+                    loadingBuilder: (context, child, progress) => progress == null
+                        ? child
+                        : const SizedBox(
+                            height: 120,
+                            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+                          ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+            ],
             Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             HintAssistant(

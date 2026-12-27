@@ -142,6 +142,8 @@ class _StoreScreenState extends State<StoreScreen> {
     final asset = _mascotAssetForCosmetic(cosmeticKey);
     final model = AbqariMascotCatalog.modelForCosmetic(cosmeticKey);
     final emoji = grants['emoji']?.toString() ?? '🌊';
+    final imageUrl = grants['image_url']?.toString();
+    final hasRemoteImage = imageUrl != null && imageUrl.startsWith('https://');
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -161,7 +163,13 @@ class _StoreScreenState extends State<StoreScreen> {
                   border: Border.all(color: AbqariColors.turquoise.withValues(alpha: 0.35)),
                 ),
                 alignment: Alignment.center,
-                child: model != null
+                child: hasRemoteImage
+                    ? Image.network(
+                        imageUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 82)),
+                      )
+                    : model != null
                     ? Mascot3DPreview(
                         modelAsset: model,
                         alt: product['title_ar']?.toString() ?? 'شخصية من مغامرة المحيط',
@@ -265,6 +273,8 @@ class _StoreScreenState extends State<StoreScreen> {
     final equipped = _isEquipped(product);
     final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
     final emoji = grants['emoji']?.toString() ?? '🌊';
+    final imageUrl = grants['image_url']?.toString();
+    final hasRemoteImage = imageUrl != null && imageUrl.startsWith('https://');
     final busy = _busyProductId == id;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -287,7 +297,18 @@ class _StoreScreenState extends State<StoreScreen> {
                 borderRadius: BorderRadius.circular(18),
                 onTap: () => _previewProduct(product),
                 child: Center(
-                  child: _mascotAssetForCosmetic(grants['cosmetic_key']?.toString()) == null
+                  child: hasRemoteImage
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(16),
+                          child: Image.network(
+                            imageUrl!,
+                            width: 70,
+                            height: 70,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 30)),
+                          ),
+                        )
+                      : _mascotAssetForCosmetic(grants['cosmetic_key']?.toString()) == null
                       ? Text(emoji, style: const TextStyle(fontSize: 30))
                       : Padding(
                           padding: const EdgeInsets.all(2),
