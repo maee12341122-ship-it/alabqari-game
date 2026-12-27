@@ -8,7 +8,7 @@
 - أضيف Firebase Messaging للـ Flutter Android/Web مع طلب موافقة اللاعب بشكل صريح من تبويب الإشعارات، وتسجيل token وتحديثه وإلغاء التسجيل عند الخروج، والتعامل مع فتح الإشعار.
 - أضيف Firebase Admin sender اختياري في Backend، يعتمد فقط على حساب خدمة موجود في بيئة الخادم. أضيفت Migration `0039_fcm_device_registration_and_push_delivery.sql` بطابور مستقل لكل notification/device، وصلاحيات Service Role فقط، وإعادة محاولة، وتعطيل رموز الأجهزة غير الصالحة.
 - أضيف Web service-worker template يُولّد أثناء Codemagic فقط عند وجود إعدادات Firebase العامة، وملف تعليمات `docs/PUSH_NOTIFICATIONS_SETUP_AR.md`.
-- اختبارات FCM unit الجديدة: `backend/test/push.test.js`، ومدقق الإصدار أصبح يتحقق من 39 Migration وبنية مخزن اللعب وPush.
+- اختبارات FCM unit الجديدة: `backend/test/push.test.js`، ومدقق الإصدار أصبح يتحقق من 40 Migration وبنية مخزن اللعب وPush.
 
 ## ما أُنجز في دورة التطوير الحالية
 
@@ -34,16 +34,16 @@
 
 - Flutter: `app/assets/content/levels.json`, `app/lib/core/api_client.dart`, `app/lib/core/attempt_cooldown_service.dart`, `app/lib/features/home_screen.dart`, `app/lib/features/account_screen.dart`, `app/lib/features/store_screen.dart`, `app/test/attempt_cooldown_service_test.dart`.
 - Backend/Admin: `backend/src/app.js`, `backend/src/engagement_routes.js`, `admin/src/main.js`, `admin/src/styles.css`.
-- قاعدة البيانات: migrations `0034` إلى `0039`.
+- قاعدة البيانات: migrations `0034` إلى `0040`.
 - أدوات التحقق والوثائق: `scripts/validate_release.mjs`, `README.md`, `DO_THIS_FIRST_AR.md`, `RELEASE_STATUS.md`, `docs/IMPLEMENTATION_REPORT_AR.md`.
 
 ## الاختبارات التي نُفذت فعلياً في بيئة العمل
 
-- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم مقبول من Backend، 11 محركاً في كل عالم، ولا تكرار محرك متجاور، و39 ترحيلاً متسلسلاً.
+- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم مقبول من Backend، 11 محركاً في كل عالم، ولا تكرار محرك متجاور، و40 ترحيلاً متسلسلاً.
 - `npm --prefix backend run check`: ناجح لفحوص صياغة ملفات Backend (بما فيها `src/push.js`).
-- `node --test backend/test/push.test.js`: **5/5 ناجحة**؛ تشمل تعطيل FCM دون إعدادات، نجاح الإرسال، تعطيل token غير صالح، عدم وجود جهاز، وإعادة محاولة أخطاء Firebase المؤقتة.
+- `node --test backend/test/push.test.js`: **6/6 ناجحة**؛ تشمل تعطيل FCM دون إعدادات، نجاح الإرسال، إرسال FID ورمز FCM القديم، تعطيل token غير صالح، عدم وجود جهاز، وإعادة محاولة أخطاء Firebase المؤقتة.
 - `node --check` نجح لـ `backend/src/push.js`, `backend/src/server.js`, `backend/src/engagement_routes.js`, `scripts/configure_firebase_web.mjs`, `backend/test/push.test.js`, و`scripts/validate_release.mjs`.
-- اختبارات Node المستقلة الحالية `catalog_scale`, `engagement_routes`, `evaluate`, `push`, `tournament_rules`: **43/43 ناجحة**؛ اختبار Push وحده **5/5** ضمن هذه المجموعة.
+- اختبارات Node المستقلة الحالية `catalog_scale`, `engagement_routes`, `evaluate`, `push`, `tournament_rules`: **44/44 ناجحة**؛ اختبار Push وحده **6/6** ضمن هذه المجموعة.
 - `node --check admin/src/main.js`: ناجح.
 - `node --check scripts/validate_release.mjs`: ناجح.
 - تم تحليل YAML بواسطة PyYAML `safe_load`، ثم تشغيل `bash -n` لكل كتلة shell مستخرجة من Workflow؛ جميع الكتل الثماني اجتازت فحص الصياغة.
@@ -51,10 +51,10 @@
 
 ## ما لم يتم تشغيله أو إثباته
 
-- Flutter SDK/Dart غير متوفرين في بيئة العمل: لم يتم تشغيل `flutter analyze` أو `flutter test`، بما في ذلك اختبار Outbox الجديد. لذلك تغييرات Dart لم تُثبت بعملية compile محلية.
-- `npm --prefix backend test`: شغّل 44 اختباراً؛ نجح 43 وفشل ملف `test/account_deletion.test.js` قبل بدء اختباراته بسبب عدم تثبيت `express` (`ERR_MODULE_NOT_FOUND`). مجموعة الاختبارات الأخرى المستقلة نجحت 43/43؛ لا تعتبر مجموعة Backend الكاملة ناجحة.
+- Flutter SDK/Dart غير متوفرين في بيئة التحرير الحالية: سجل Codemagic المرفوع يؤكد نجاح `flutter pub get` لكنه أوقف `flutter analyze` عند 23 issue؛ لم أستطع إعادة تشغيل Analyze أو Test بعد تصحيحها هنا، بما في ذلك اختبار Outbox الجديد. لذلك تغييرات Dart لم تُثبت بعملية compile محلية.
+- `npm --prefix backend test`: شغّل 45 حالة؛ نجحت 44 وفشل ملف `test/account_deletion.test.js` قبل بدء اختباراته بسبب عدم تثبيت `express` (`ERR_MODULE_NOT_FOUND`). مجموعة الاختبارات الأخرى المستقلة نجحت 44/44؛ لا تعتبر مجموعة Backend الكاملة ناجحة.
 - Vite واعتماديات Admin غير مثبتة: لم يتم بناء لوحة الإدارة (`npm run build`).
-- PostgreSQL/psql أو Supabase Staging غير متصل: لم تنفذ migrations `0034`–`0039` فعلياً، ولم تختبر RLS أو RPC أو التزامن على قاعدة حقيقية.
+- PostgreSQL/psql أو Supabase Staging غير متصل: لم تنفذ migrations `0034`–`0040` فعلياً، ولم تختبر RLS أو RPC أو التزامن على قاعدة حقيقية.
 - لم يتم بناء APK/AAB أو Web Release ولم يتم الاختبار الفعلي على هاتف/متصفح.
 - لم تُنفذ قائمة تدقيق الويب ذات البنود الـ18 بواسطة جلسة متصفح منشورة؛ تمت مراجعة بنية ملفات الموقع ووجود ملفات favicon وOG و404 فقط.
 - لم تُختبر وظائف لوحة الإدارة الحية ضد حسابات أدوار فعلية.
@@ -124,9 +124,9 @@
 
 ### نتائج الفحص في هذه المراجعة
 
-- `node scripts/validate_release.mjs`: **ناجح**؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 إجابة مقبولة من Backend evaluator، و39 Migration، و15 GLB اجتازت فحص الحاوية/JSON/glTF scene graph.
+- `node scripts/validate_release.mjs`: **ناجح**؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 إجابة مقبولة من Backend evaluator، و40 Migration، و15 GLB اجتازت فحص الحاوية/JSON/glTF scene graph.
 - اختبارات Node المستقلة (`catalog_scale`, `engagement_routes`, `evaluate`, `push`, `tournament_rules`): **43/43 ناجحة**.
-- `npm --prefix backend test`: **43 ناجحاً و1 فشل قبل بدء الاختبار**؛ ملف `account_deletion.test.js` لا يستطيع تحميل `express` لأن اعتماديات Backend غير مثبتة. هذا ليس نجاحاً للمجموعة الكاملة.
+- `npm --prefix backend test`: **44 ناجحاً و1 فشل قبل بدء الاختبار**؛ ملف `account_deletion.test.js` لا يستطيع تحميل `express` لأن اعتماديات Backend غير مثبتة. هذا ليس نجاحاً للمجموعة الكاملة.
 - `npm --prefix admin run build`: لم يبدأ لأن `vite` غير مثبت (`vite: not found`).
 - `node --check` لمدقق الإصدار وملفات JavaScript و`bash -n app/tool/bootstrap_platforms.sh` وقراءة `codemagic.yaml` بواسطة PyYAML: **ناجحة**.
 - لم تتوفر Flutter/Dart؛ لم يتم تشغيل `flutter pub get`, `flutter analyze`, `flutter test` أو بناء APK/AAB/Web.
@@ -144,6 +144,44 @@
 
 1. تثبيت الاعتماديات من ملفات المشروع وتشغيل Flutter/Android/Web/Admin build في Codemagic أو بيئة مطابقة.
 2. إعداد Firebase فعلياً، وإضافة مفاتيح العميل وVAPID في Codemagic وحساب الخدمة في Backend، ثم اختبار إشعارات على أجهزة.
-3. تطبيق `0034`–`0039` حسب `supabase migration list --linked` بعد Backup على Staging، ثم اختبار RLS/RPC والعزل.
+3. تطبيق `0034`–`0040` حسب `supabase migration list --linked` بعد Backup على Staging، ثم اختبار RLS/RPC والعزل.
 4. بناء الموقع ونشره وإجراء فحص التفاعل 18 نقطة على متصفحات وأحجام حقيقية.
 5. إنشاء Rig وحركات للشخصيات، وتركيب الإكسسوارات على نموذج الشخصية داخل مشهد اللعب؛ المعاينات الحالية مستقلة وليست نظام Avatar compositing.
+
+
+## إصلاح Flutter Analyze وترحيل FCM إلى FID — 27 ديسمبر 2026
+
+تمت مراجعة سجل Codemagic المرفوع `resolve_flutter_dependencies_and_run_quality_gates.log (19).txt`. أظهر السجل نجاح `flutter pub get`، ثم أظهر خطأين و21 ملاحظة تحليلية. عولجت في المصدر نقاط التحليل التالية:
+
+- `local_game_database.dart`: إزالة الاستيرادات الزائدة، استخدام initializing formal للـ legacy preferences، وإرجاع القيمة عبر cast عام آمن بعد فحص النوع.
+- محولات Sembast لنظام IO والويب: إزالة استيرادات الحزمة الأساسية التي تغطيها محولات المنصة.
+- `attempt_cooldown_service_test.dart`: استبدال matcher غير الموجود `isAfter(...)` بفحص `DateTime.isAfter()` و`isTrue`.
+- `mascot_catalog_test.dart`: تحويل الاستيراد إلى `package:alabqari/...`.
+- `home_screen.dart` و`engagement_hub_screen.dart`: إضافة كتل `if`، وحماية BuildContext بعد نقاط await باستخدام سياق الحوار المناسب، وإزالة cast غير الضروري.
+- `store_screen.dart` و`mascot_3d_preview.dart`: التحول إلى `material_ui` المتوافق مع نسخة Flutter المستخدمة بالمشروع.
+- `push_notification_service.dart`: إزالة API المتقادمة `getToken`, `onTokenRefresh`, `deleteToken` واستبدالها بـ `register`, `onRegistered`, `onUnregistered`.
+
+تمت مواءمة Backend وSupabase مع FID: أضيفت API `register-fid` و`unregister-fid`، ويدعم المرسل حقل `fid` لسجلات التطبيق الجديد وحقل `token` لسجلات الإصدارات القديمة. تضيف Migration `0040_firebase_installation_ids.sql` العمود وRPCs المحمية وتعيد شكل RPC حجز الطابور مع `identifier_kind`، دون حذف سجلات تقدم اللاعب أو رموز الأجهزة القديمة.
+
+### الفحوص التي أُعيد تشغيلها في بيئة العمل الحالية
+
+- `node --check backend/src/engagement_routes.js`: ناجح.
+- `node --check backend/src/push.js`: ناجح.
+- `node --check scripts/validate_release.mjs`: ناجح.
+- `node --test backend/test/push.test.js`: **6/6 ناجحة**، بما فيها اختبار إرسال FID باستخدام حقل `fid` واختبار استمرار الإرسال إلى الرمز القديم باستخدام `token`.
+- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم Backend، و40 ترحيلاً متسلسلاً.
+
+### فحوص لم يمكن إعادة تشغيلها
+
+لا توجد Flutter/Dart SDK في بيئة التحرير الحالية؛ لذلك لم أعد تشغيل `flutter analyze` أو `flutter test` بعد تصحيح الملف المرفوع. التعديلات عالجت البنود الواردة في السجل، لكن لا أسجل Analyze النهائي ناجحاً قبل تشغيله فعلياً في Codemagic أو بيئة Flutter. كذلك لم يتم تطبيق Migration `0040` على Supabase Staging، ولم يُختبر FID مع مشروع Firebase حي. يلزم تشغيل Flutter Analyze/Test وAndroid/Web build ثم اختبار 0039 و0040 على Staging قبل الإنتاج.
+
+لم يتم تنفيذ أي commit أو push إلى GitHub.
+
+
+### تحديث التحقق بعد مراجعة سجل Flutter Analyze المرفوع
+
+- أصلح اختبار محاولات عدم الاتصال ليستخدم قاعدة Sembast داخل الذاكرة عبر `LocalGameDatabase.installInMemoryForTest()`؛ لم يعد يعتمد على استبدال SharedPreferences الذي لم يعد مخزن هذا النظام.
+- شملت فحوص Node المستقلة بعد التعديل: `catalog_scale`, `engagement_routes`, `evaluate`, `push`, `tournament_rules`، وكانت النتيجة **44/44 ناجحة**.
+- `npm --prefix backend run check`، `node --check admin/src/main.js`، `node --check scripts/validate_release.mjs` ومدقق الإصدار كلها ناجحة.
+- سجل المستخدم يؤكد نجاح `flutter pub get` في Codemagic، ثم فشل التحليل قبل التصحيح. بيئة التحرير الحالية لا تحتوي Flutter/Dart؛ لذلك لم يُعد تشغيل `flutter analyze` أو `flutter test` هنا، ولا يُعلن نجاحهما. يلزم إعادة تشغيل Quality Gates في Codemagic للتحقق من زوال 23 ملاحظة السجل فعلياً.
+- لم تُطبّق Migration `0040` على Supabase، ولم يُختبر FID مع Firebase حي. يلزم Staging وإعداد Firebase قبل الإرسال الفعلي.
