@@ -424,3 +424,16 @@
 أضيفت `LocalGameDatabase.installInMemoryForTest()` لاستخدام قاعدة Sembast داخل الذاكرة خلف واجهة singleton في اختبارات الخدمات. عُدّل `attempt_cooldown_service_test.dart` ليستعمل هذا المخزن بدل إعداد SharedPreferences قديم، حتى لا يحاول الاختبار فتح ملف Android أو IndexedDB.
 
 أعيد تشغيل مجموعة Node المستقلة الموسعة بما فيها اختبارات engagement routes وPush، ونجحت **44/44**. وعند تشغيل `npm --prefix backend test` كاملاً ظهرت 45 حالة: 44 ناجحة وواحدة لم تبدأ بسبب عدم وجود `express` في `node_modules`. نجح مدقق الإصدار (`40` migration، `1,000/1,000` تقييم مرحلة)، وBackend syntax check، وAdmin JavaScript syntax check. لم تتوفر Flutter/Dart لإعادة تشغيل Analyze/Test، لذلك إصلاحات السجل لم تُثبت بعد بإعادة تشغيل `flutter analyze` في Codemagic. لم تنفذ Migration `0040` على Supabase ولم يتم اختبار FID مع Firebase فعلي.
+
+
+## إصلاح تعارض ترحيلات SQL وفشل Release Validator — 27 ديسمبر 2026
+
+أظهرت نسخة المشروع المرفقة 43 ملف SQL، مع وجود ملفين يحملان الرقم `0041`، بينما كان `scripts/validate_release.mjs` يتوقع 40 ملفاً فقط حتى `0040`. تمت المحافظة على هوية وترتيب الترحيلين اللذين تعتمد عليهما طبقة Supabase الجديدة (`0041_authenticated_game_rpcs.sql` ثم `0042_engagement_snapshot_rpc.sql`) ونقل ترحيل تدقيق المشرف المتكرر إلى `0043_admin_audit_level_content_ids.sql`. لم يتغير منطق الدالة في ترحيل التدقيق، عدا تحديث رقم الهيدر من 0041 إلى 0043.
+
+تحدث مدقق الإصدار ليتحقق من 43 ترحيلاً وتسلسل مستمر من `0001` حتى `0043`، ويتحقق بالاسم من ملفات 0041 و0042 و0043. كما تم تحديث أدلة الإعداد وحالة الإصدار لتوضيح التسلسل والتحذير من تطبيق ترحيل على قاعدة بيانات دون مطابقة سجل الإصدارات.
+
+### الاختبارات
+
+- `node --check scripts/validate_release.mjs`: ناجح.
+- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم مقبول من Backend، و43 migration متسلسلة.
+- لم يتم تطبيق أي Migration على Supabase، ولم يتم تشغيل Codemagic أو بناء Android/Web ضمن هذا الإصلاح.

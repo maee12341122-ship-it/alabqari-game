@@ -20,6 +20,7 @@
 - `app/lib/core/app_config.dart`: جعل توفر خدمات السحابة تابعاً لإعداد Supabase وليس `API_BASE_URL`.
 - `supabase/migrations/0041_authenticated_game_rpcs.sql`: واجهات RPC للمستخدم المصادق عليه؛ تتحقق من `auth.uid()` وملكية ملف اللاعب، وتبقي الجداول الحساسة مغلقة أمام الكتابة المباشرة.
 - `supabase/migrations/0042_engagement_snapshot_rpc.sql`: قراءة بيانات مركز التفاعل في RPC واحدة.
+- `supabase/migrations/0043_admin_audit_level_content_ids.sql`: تصحيح معرفات السجلات التي يسجلها تدقيق المشرف، مع الحفاظ على `0041` و`0042` الحاليين.
 - `supabase/functions/alabqari-push-dispatch/`: وظيفة Edge لإرسال FCM فقط.
 
 ## قاعدة الأمان
@@ -29,7 +30,7 @@
 ## خطوات التركيب
 
 1. خذ نسخة احتياطية من قاعدة البيانات الحالية قبل تطبيق أي migration.
-2. تأكد أن سجل migrations الحالي ينتهي عند `0040`، وأن `0041` و`0042` غير مطبقتين مسبقاً. لا تعِد تطبيق migration بالمعرف نفسه إذا كانت قاعدة البيانات لديك تحتوي ترحيلاً مختلفاً بنفس الرقم؛ راجع سجل `supabase_migrations.schema_migrations` أولاً.
+2. افحص سجل migrations الفعلي قبل التطبيق. يجب أن تتطابق الإصدارات `0041` و`0042` مع `authenticated_game_rpcs` و`engagement_snapshot_rpc`، وأن يكون `0043` غير مطبق. إذا كان رقم `0041` أو `0042` مسجلاً باسم/محتوى آخر، فتوقف ولا تنفذ `db push` قبل تسوية سجل الإصدارات؛ لا تعِد تطبيق migration مختلفة تحت رقم سبق تسجيله. ترحيل التدقيق الذي كان يحمل الرقم المكرر `0041` أصبح الآن `0043_admin_audit_level_content_ids.sql` وهو `create or replace function` لا يغيّر بيانات اللاعبين.
 3. انسخ مجلدي `supabase/migrations` و`supabase/functions` من الحزمة إلى المشروع مع الحفاظ على المسارات.
 4. طبّق migrations بالترتيب من مجلد المشروع:
 
