@@ -1,0 +1,5 @@
+--- a/app/test/content_catalog_test.dart
++++ b/app/test/content_catalog_test.dart
+@@
+-      expect(answer, matches(RegExp('^\\d{$codeLength}\\$')),
++      expect(answer, matches(RegExp('^\\d{$codeLength}\$')),
