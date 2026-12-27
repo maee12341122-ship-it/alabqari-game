@@ -453,10 +453,13 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 40, `expected 40 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 43, `expected 43 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, admin audit, FCM push, and FID migration must be ordered');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0040');
+assert(migrations[40] === '0041_authenticated_game_rpcs.sql', 'migration 0041 must retain the authenticated game RPC entry points');
+assert(migrations[41] === '0042_engagement_snapshot_rpc.sql', 'migration 0042 must install the engagement snapshot after the owned-player RPC');
+assert(migrations[42] === '0043_admin_audit_level_content_ids.sql', 'migration 0043 must contain the admin audit entity-id correction');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0043');
 const adminRewardsSql = fs.readFileSync(path.join(migrationsDir, migrations[33]), 'utf8');
 const engineMixSql = fs.readFileSync(path.join(migrationsDir, migrations[34]), 'utf8');
 const leaderboardSql = fs.readFileSync(path.join(migrationsDir, migrations[35]), 'utf8');
