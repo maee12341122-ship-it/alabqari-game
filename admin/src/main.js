@@ -4,6 +4,8 @@ import './styles.css';
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+const MEDIA_BUCKET = 'alabqari-public-media';
+const MEDIA_MAX_BYTES = 10 * 1024 * 1024;
 const root = document.querySelector('#app');
 const ready = Boolean(SUPABASE_URL?.startsWith('https://') && SUPABASE_KEY?.startsWith('sb_publishable_'));
 const supabase = ready ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
@@ -364,10 +366,10 @@ async function verifyAdmin() {
 }
 
 const ADMIN_TABS_BY_ROLE = {
-  owner: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard'],
-  admin: ['overview', 'worlds', 'levels', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard'],
-  analyst: ['overview', 'players', 'audit', 'leaderboard'],
-  content_editor: ['overview', 'worlds', 'levels', 'achievements', 'engagement'],
+  owner: ['overview', 'analytics', 'worlds', 'levels', 'media', 'releases', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard', 'team'],
+  admin: ['overview', 'analytics', 'worlds', 'levels', 'media', 'releases', 'players', 'achievements', 'products', 'audit', 'engagement', 'tournaments', 'notifications', 'leaderboard'],
+  analyst: ['overview', 'analytics', 'players', 'audit', 'leaderboard'],
+  content_editor: ['overview', 'worlds', 'levels', 'media', 'releases', 'achievements', 'engagement'],
   support: ['overview', 'players', 'audit'],
 };
 
@@ -379,8 +381,11 @@ function renderShell() {
         <div class="nav-label">إدارة المنصة</div>
         <nav id="nav">
           <button data-tab="overview" class="nav-item active">▦ <span>نظرة عامة</span></button>
+          <button data-tab="analytics" class="nav-item">📊 <span>التحليلات</span></button>
           <button data-tab="worlds" class="nav-item">🌍 <span>العوالم والأنماط</span></button>
           <button data-tab="levels" class="nav-item">🧩 <span>المراحل والمحتوى</span></button>
+          <button data-tab="media" class="nav-item">🖼️ <span>الصور والوسائط</span></button>
+          <button data-tab="releases" class="nav-item">🚀 <span>إطلاق المحتوى</span></button>
           <button data-tab="players" class="nav-item">👥 <span>ملفات اللاعبين</span></button>
           <button data-tab="achievements" class="nav-item">🏆 <span>الإنجازات</span></button>
           <button data-tab="products" class="nav-item">🛍 <span>المنتجات والمتجر</span></button>
@@ -389,6 +394,7 @@ function renderShell() {
           <button data-tab="tournaments" class="nav-item">🏅 <span>البطولات متعددة الجولات</span></button>
           <button data-tab="notifications" class="nav-item">🔔 <span>إشعارات اللاعبين</span></button>
           <button data-tab="leaderboard" class="nav-item">🏅 <span>لوحة المتصدرين</span></button>
+          <button data-tab="team" class="nav-item">🛡️ <span>فريق الإدارة والصلاحيات</span></button>
         </nav>
         <div class="sidebar-bottom"><span class="role-pill">${escapeHtml(role)}</span><button id="logout" class="logout">تسجيل الخروج</button></div>
       </aside>
@@ -423,14 +429,18 @@ async function countRows(table) {
 
 async function loadTab(tab) {
   currentTab = tab;
-  const titleMap = { overview: 'نظرة عامة', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', players: 'ملفات اللاعبين', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات', tournaments: 'البطولات متعددة الجولات', notifications: 'إشعارات اللاعبين', leaderboard: 'لوحة المتصدرين' };
+  const titleMap = { overview: 'نظرة عامة', analytics: 'التحليلات والتقارير', team: 'فريق الإدارة والصلاحيات', worlds: 'العوالم والأنماط', levels: 'المراحل والمحتوى', media: 'الصور والوسائط', releases: 'إطلاق المحتوى', players: 'ملفات اللاعبين', achievements: 'الإنجازات', products: 'المنتجات والمتجر', audit: 'سجل الإدارة', engagement: 'المهام والتحديات', tournaments: 'البطولات متعددة الجولات', notifications: 'إشعارات اللاعبين', leaderboard: 'لوحة المتصدرين' };
   document.querySelector('#page-title').textContent = titleMap[tab] ?? 'الإدارة';
   const target = document.querySelector('#content');
   target.innerHTML = '<div class="loading">جارٍ تحميل البيانات…</div>';
   try {
     if (tab === 'overview') await renderOverview(target);
+    if (tab === 'analytics') await renderAnalytics(target);
+    if (tab === 'team') await renderAdminTeam(target);
     if (tab === 'worlds') await renderWorlds(target);
     if (tab === 'levels') await renderLevels(target);
+    if (tab === 'media') await renderMediaLibrary(target);
+    if (tab === 'releases') await renderReleases(target);
     if (tab === 'players') await renderPlayers(target);
     if (tab === 'achievements') await renderAchievements(target);
     if (tab === 'products') await renderProducts(target);
@@ -447,11 +457,187 @@ async function loadTab(tab) {
 async function renderOverview(target) {
   const tables = ['game_worlds', 'game_modes', 'game_levels', 'player_profiles', 'player_progress', 'daily_challenges', 'purchases'];
   const counts = await Promise.all(tables.map(countRows));
-  const labels = ['العوالم', 'أنماط اللعب', 'المراحل', 'ملفات اللاعبين', 'سجلات التقدم', 'التحديات', 'المشتريات'];
+  const [publishedLevels, activePlayers, activityResult, auditResult, releaseCount, mediaCount] = await Promise.all([
+    supabase.from('game_levels').select('id', { count: 'exact', head: true }).eq('status', 'published'),
+    supabase.from('player_profiles').select('id', { count: 'exact', head: true }).eq('is_active', true),
+    supabase.from('player_daily_activity').select('player_id,activity_date').gte('activity_date', new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10)).order('activity_date'),
+    supabase.from('admin_audit_logs').select('id,action,entity_type,entity_id,created_at').order('created_at', { ascending: false }).limit(6),
+    supabase.from('admin_release_items').select('id', { count: 'exact', head: true }).eq('status', 'scheduled'),
+    supabase.from('admin_media_assets').select('id', { count: 'exact', head: true }).eq('status', 'active'),
+  ]);
+  for (const result of [publishedLevels, activePlayers, activityResult, auditResult, releaseCount, mediaCount]) {
+    if (result.error) throw result.error;
+  }
+  const labels = ['العوالم', 'أنماط اللعب', 'كل المراحل', 'ملفات اللاعبين', 'سجلات التقدم', 'التحديات اليومية', 'المشتريات'];
+  const extraLabels = ['مراحل منشورة', 'لاعبون نشطون', 'إطلاقات مجدولة', 'ملفات الوسائط'];
+  const daily = new Map();
+  for (let offset = 6; offset >= 0; offset--) {
+    const date = new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    daily.set(date, new Set());
+  }
+  for (const row of activityResult.data ?? []) daily.get(row.activity_date)?.add(row.player_id);
+  const maxActivity = Math.max(1, ...[...daily.values()].map((set) => set.size));
+  const activityBars = [...daily.entries()].map(([date, players]) => `
+    <div class="activity-column" title="${date}: ${players.size} لاعب">
+      <div class="activity-bar-wrap"><span class="activity-bar" style="height:${Math.max(4, Math.round(players.size / maxActivity * 100))}%"></span></div>
+      <small>${new Date(`${date}T00:00:00`).toLocaleDateString('ar', { weekday: 'short' })}</small>
+      <strong>${players.size.toLocaleString('ar')}</strong>
+    </div>`).join('');
+  const auditRows = (auditResult.data ?? []).map((item) => `<tr><td><strong>${escapeHtml(item.action)}</strong><small>${escapeHtml(item.entity_type)} · ${escapeHtml(String(item.entity_id ?? '').slice(0, 18))}</small></td><td>${new Date(item.created_at).toLocaleString('ar')}</td></tr>`).join('') || '<tr><td colspan="2">لا توجد عمليات مسجلة.</td></tr>';
+  const quickActions = [
+    ['levels', '＋ إضافة مرحلة'], ['media', '▧ رفع صورة أو صوت'],
+    ['releases', '↗ جدولة إطلاق'], ['notifications', '♧ إرسال إشعار'],
+    ['analytics', '📊 تقارير الأداء'],
+  ].filter(([tab]) => (ADMIN_TABS_BY_ROLE[role] ?? []).includes(tab));
   target.innerHTML = `
-    <div class="welcome-card"><div><p class="eyebrow">PRODUCT STATUS</p><h2>مركز تشغيل منصة العبقري</h2><p>تابع محتوى اللعبة واللاعبين والاقتصاد وسجل التغييرات من مكان واحد.</p></div><div class="welcome-emoji">🚀</div></div>
-    <div class="stat-grid">${counts.map((count, index) => `<article class="stat-card"><span>${labels[index]}</span><strong>${count.toLocaleString('ar')}</strong></article>`).join('')}</div>
-    <div class="section-card"><h3>حالة إصدار المحتوى</h3><p class="muted">الإصدار المستهدف يحتوي على ١٠ عوالم و١٠٠٠ مرحلة. حالة النشر الفعلية تعتمد على تطبيق جميع ترحيلات Supabase ومراجعة المحتوى قبل فتحه للاعبين.</p><div class="inline-status"><span class="dot green"></span> لوحة الإدارة متصلة بقاعدة البيانات</div></div>`;
+    <div class="welcome-card"><div><p class="eyebrow">AL ABQARI · LIVE OPERATIONS</p><h2>مركز قيادة العبقري</h2><p>إدارة المحتوى والوسائط والإطلاقات واللاعبين من مكان واحد. الأرقام أدناه تُقرأ مباشرة من قاعدة البيانات.</p></div><div class="welcome-emoji">🌊</div></div>
+    <div class="quick-actions">${quickActions.map(([tab, label]) => `<button class="quick-action" data-jump="${tab}">${label}</button>`).join('')}</div>
+    <div class="stat-grid">${[...counts, publishedLevels.count ?? 0, activePlayers.count ?? 0, releaseCount.count ?? 0, mediaCount.count ?? 0].map((count, index) => `<article class="stat-card"><span>${labels[index] ?? extraLabels[index - labels.length]}</span><strong>${Number(count ?? 0).toLocaleString('ar')}</strong></article>`).join('')}</div>
+    <div class="dashboard-grid">
+      <section class="section-card"><div class="section-heading"><div><h3>نشاط اللاعبين · آخر ٧ أيام</h3><p class="muted">عدد اللاعبين الذين سجلوا نشاطاً يومياً.</p></div><span class="dashboard-icon">📈</span></div><div class="activity-chart">${activityBars}</div><p class="fine-print">يُحسب اللاعب مرة واحدة لكل يوم، اعتماداً على player_daily_activity.</p></section>
+      <section class="section-card"><div class="section-heading"><div><h3>صحة المحتوى</h3><p class="muted">حالة العوالم والمراحل قبل فتحها للاعبين.</p></div><span class="dashboard-icon">🧩</span></div>
+        <div class="health-row"><span>مراحل منشورة</span><strong>${Number(publishedLevels.count ?? 0).toLocaleString('ar')}</strong></div>
+        <div class="health-row"><span>إطلاقات تنتظر موعدها</span><strong>${Number(releaseCount.count ?? 0).toLocaleString('ar')}</strong></div>
+        <div class="health-row"><span>وسائط نشطة</span><strong>${Number(mediaCount.count ?? 0).toLocaleString('ar')}</strong></div>
+        <div class="inline-status"><span class="dot green"></span> إحصائيات قاعدة البيانات متاحة</div>
+      </section>
+    </div>
+    <section class="section-card"><div class="section-heading"><div><h3>آخر عمليات الإدارة</h3><p class="muted">سجل تدقيق حديث للعمليات المهمة.</p></div><button class="small-action" data-jump="audit">عرض السجل الكامل</button></div>
+      <div class="table-card"><table><thead><tr><th>العملية</th><th>التاريخ</th></tr></thead><tbody>${auditRows}</tbody></table></div>
+    </section>`;
+  target.querySelectorAll('[data-jump]').forEach((button) => button.addEventListener('click', () => {
+    const tab = button.dataset.jump;
+    const nav = document.querySelector(`[data-tab="${tab}"]`);
+    if (nav) nav.click();
+  }));
+}
+
+async function renderAnalytics(target) {
+  const since = new Date(Date.now() - 29 * 86400000).toISOString();
+  const sinceDate = since.slice(0, 10);
+  const [attemptResult, activityResult, purchaseResult, playerCountResult] = await Promise.all([
+    supabase.from('level_attempts')
+      .select('id,player_id,level_id,completed,score,played_at')
+      .eq('validation_status', 'accepted').gte('played_at', since)
+      .order('played_at', { ascending: false }).limit(10000),
+    supabase.from('player_daily_activity')
+      .select('player_id,activity_date').gte('activity_date', sinceDate)
+      .order('activity_date').limit(20000),
+    supabase.from('purchases')
+      .select('id,status,amount_minor,currency_code,created_at')
+      .gte('created_at', since).limit(10000),
+    supabase.from('player_profiles').select('id', { count: 'exact', head: true }).eq('is_active', true),
+  ]);
+  for (const result of [attemptResult, activityResult, purchaseResult, playerCountResult]) {
+    if (result.error) throw result.error;
+  }
+  const attempts = attemptResult.data ?? [];
+  const activities = activityResult.data ?? [];
+  const purchases = purchaseResult.data ?? [];
+  const completed = attempts.filter((item) => item.completed).length;
+  const activePlayerIds = new Set(activities.map((item) => item.player_id));
+  const daily = new Map();
+  for (let offset = 13; offset >= 0; offset--) {
+    const date = new Date(Date.now() - offset * 86400000).toISOString().slice(0, 10);
+    daily.set(date, new Set());
+  }
+  for (const row of activities) daily.get(row.activity_date)?.add(row.player_id);
+  const maximum = Math.max(1, ...[...daily.values()].map((players) => players.size));
+  const bars = [...daily.entries()].map(([date, players]) => `
+    <div class="activity-column" title="${date}: ${players.size} لاعب">
+      <div class="activity-bar-wrap"><span class="activity-bar" style="height:${Math.max(4, Math.round(players.size / maximum * 100))}%"></span></div>
+      <small>${new Date(`${date}T00:00:00`).toLocaleDateString('ar', { day: 'numeric', month: 'short' })}</small>
+      <strong>${players.size.toLocaleString('ar')}</strong>
+    </div>`).join('');
+  const byLevel = new Map();
+  for (const attempt of attempts) {
+    const current = byLevel.get(attempt.level_id) ?? { attempts: 0, completed: 0, scoreTotal: 0 };
+    current.attempts++;
+    if (attempt.completed) current.completed++;
+    current.scoreTotal += Number(attempt.score ?? 0);
+    byLevel.set(attempt.level_id, current);
+  }
+  const levelIds = [...byLevel.keys()];
+  const { data: levelRows, error: levelsError } = levelIds.length
+    ? await supabase.from('game_levels').select('id,level_number,title_ar,mode_id').in('id', levelIds)
+    : { data: [], error: null };
+  if (levelsError) throw levelsError;
+  const levelMap = new Map((levelRows ?? []).map((level) => [level.id, level]));
+  const hardest = [...byLevel.entries()]
+    .filter(([, metrics]) => metrics.attempts >= 5)
+    .map(([id, metrics]) => ({ id, ...metrics, level: levelMap.get(id), rate: metrics.completed / metrics.attempts }))
+    .sort((a, b) => a.rate - b.rate || b.attempts - a.attempts)
+    .slice(0, 10);
+  const verifiedPurchases = purchases.filter((purchase) => purchase.status === 'verified');
+  const revenueByCurrency = new Map();
+  for (const purchase of verifiedPurchases) {
+    const currency = purchase.currency_code || 'غير محدد';
+    revenueByCurrency.set(currency, (revenueByCurrency.get(currency) ?? 0) + Number(purchase.amount_minor ?? 0));
+  }
+  const revenueText = revenueByCurrency.size
+    ? [...revenueByCurrency.entries()].map(([currency, amount]) => `${amount.toLocaleString('ar')} ${escapeHtml(currency)} (وحدات صغرى)`).join(' · ')
+    : 'لا توجد مشتريات موثقة في الفترة';
+  const completionRate = attempts.length ? Math.round(completed / attempts.length * 100) : 0;
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>تحليلات الأداء · آخر ٣٠ يوماً</h2><p class="muted">تُحسب المؤشرات من المحاولات المقبولة والنشاط اليومي والمشتريات الموثقة فقط. البيانات المعروضة محدودة بآخر ١٠ آلاف محاولة و١٠ آلاف عملية شراء.</p></div><span class="metric-chip">${new Date(since).toLocaleDateString('ar')} – الآن</span></div>
+    <div class="stat-grid">
+      <article class="stat-card"><span>لاعبون نشطون بالفترة</span><strong>${activePlayerIds.size.toLocaleString('ar')}</strong></article>
+      <article class="stat-card"><span>ملفات اللاعبين النشطة حالياً</span><strong>${Number(playerCountResult.count ?? 0).toLocaleString('ar')}</strong></article>
+      <article class="stat-card"><span>المحاولات المقبولة</span><strong>${attempts.length.toLocaleString('ar')}</strong></article>
+      <article class="stat-card"><span>المراحل المكتملة</span><strong>${completed.toLocaleString('ar')}</strong></article>
+      <article class="stat-card"><span>نسبة إكمال المحاولات</span><strong>${completionRate.toLocaleString('ar')}٪</strong></article>
+      <article class="stat-card"><span>المشتريات الموثقة</span><strong>${verifiedPurchases.length.toLocaleString('ar')}</strong></article>
+    </div>
+    <section class="section-card"><div class="section-heading"><div><h3>نشاط يومي · آخر ١٤ يوماً</h3><p class="muted">عدد اللاعبين الفريدين الذين سجلوا نشاطاً في كل يوم.</p></div></div><div class="activity-chart">${bars}</div></section>
+    <div class="dashboard-grid">
+      <section class="section-card"><h3>المراحل التي تحتاج مراجعة</h3><p class="muted">أقل معدلات إكمال بين المراحل التي لديها خمس محاولات مقبولة على الأقل. لا يعني ذلك وجود خطأ مؤكد في المرحلة.</p><div class="table-card"><table><thead><tr><th>المرحلة</th><th>المحاولات</th><th>الإكمال</th></tr></thead><tbody>
+        ${hardest.map((item) => `<tr><td><strong>${escapeHtml(item.level?.title_ar ?? `مرحلة ${item.level?.level_number ?? ''}`)}</strong><small>${escapeHtml(String(item.id).slice(0, 8))}…</small></td><td>${item.attempts.toLocaleString('ar')}</td><td>${Math.round(item.rate * 100).toLocaleString('ar')}٪</td></tr>`).join('') || '<tr><td colspan="3">لا توجد عينة كافية بعد.</td></tr>'}
+      </tbody></table></div></section>
+      <section class="section-card"><h3>المشتريات الموثقة حسب العملة</h3><p class="muted">القيمة معروضة بوحداتها الصغرى كما وردت في سجلات الدفع، ولا يتم تحويل العملات أو افتراض عدد المنازل العشرية.</p><p><strong>${revenueText}</strong></p><div class="health-row"><span>عمليات موثقة</span><strong>${verifiedPurchases.length.toLocaleString('ar')}</strong></div><div class="health-row"><span>كل العمليات خلال الفترة</span><strong>${purchases.length.toLocaleString('ar')}</strong></div></section>
+    </div>`;
+}
+
+async function renderAdminTeam(target) {
+  const canManage = role === 'owner';
+  const { data, error } = await supabase.from('admin_members')
+    .select('user_id,role,is_active,created_at').order('created_at', { ascending: true });
+  if (error) throw error;
+  const members = data ?? [];
+  const roles = ['owner', 'admin', 'content_editor', 'analyst', 'support'];
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>فريق الإدارة والصلاحيات</h2><p class="muted">إدارة الوصول إلى لوحة العبقري حسب الدور. لا تُنشأ حسابات دخول من هنا؛ أضف UUID لحساب موجود ومسجل في Supabase Auth.</p></div></div>
+    <div class="warning">هذه الصفحة للمالك فقط عند إجراء التغييرات. لا تشارك Service Role Key. تعطيل العضوية يمنع الحساب من دخول لوحة الإدارة ولا يحذف حسابه أو بياناته.</div>
+    ${canManage ? `<form id="admin-member-add" class="form-card grid-form"><label>معرّف حساب Auth (UUID)<input name="user_id" required placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></label><label>الدور<select name="role">${roles.map((value) => `<option value="${value}">${value}</option>`).join('')}</select></label><label>الحالة<select name="is_active"><option value="true">نشط</option><option value="false">معطّل</option></select></label><button class="primary">إضافة / تحديث صلاحية</button></form>` : '<div class="warning">عرض فقط. تعديل أعضاء الإدارة متاح للمالك الأساسي.</div>'}
+    <div class="table-card"><table><thead><tr><th>معرّف المستخدم</th><th>الدور</th><th>الحالة</th><th>تاريخ الإضافة</th>${canManage ? '<th>حفظ التغيير</th>' : ''}</tr></thead><tbody>
+      ${members.map((member) => `<tr><td><code>${escapeHtml(member.user_id)}</code></td><td>${canManage ? `<select data-member-role="${member.user_id}">${roles.map((value) => `<option value="${value}" ${member.role === value ? 'selected' : ''}>${value}</option>`).join('')}</select>` : escapeHtml(member.role)}</td><td>${canManage ? `<select data-member-active="${member.user_id}"><option value="true" ${member.is_active ? 'selected' : ''}>نشط</option><option value="false" ${!member.is_active ? 'selected' : ''}>معطّل</option></select>` : member.is_active ? 'نشط' : 'معطّل'}</td><td>${new Date(member.created_at).toLocaleString('ar')}</td>${canManage ? `<td><button class="small-action" data-save-member="${member.user_id}">حفظ</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${canManage ? 5 : 4}">لا يوجد أعضاء.</td></tr>`}
+    </tbody></table></div>`;
+  if (!canManage) return;
+  const saveMember = async (userId, nextRole, isActive) => {
+    setBusy(true);
+    const { data: result, error: saveError } = await supabase.rpc('admin_manage_member', {
+      p_target_user_id: userId, p_role: nextRole, p_is_active: isActive,
+    });
+    setBusy(false);
+    if (saveError) return notify(saveError.message, true);
+    if (!result?.ok) return notify('لم يتم تأكيد تحديث العضوية.', true);
+    notify('تم تحديث صلاحيات عضو الإدارة وتسجيل العملية.');
+    await loadTab('team');
+  };
+  document.querySelector('#admin-member-add')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(event.currentTarget);
+    const userId = String(values.get('user_id') ?? '').trim();
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) return notify('أدخل UUID صالحاً لحساب موجود.', true);
+    await saveMember(userId, String(values.get('role')), values.get('is_active') === 'true');
+  });
+  document.querySelectorAll('[data-save-member]').forEach((button) => button.addEventListener('click', async () => {
+    const userId = button.dataset.saveMember;
+    const nextRole = document.querySelector(`[data-member-role="${userId}"]`)?.value;
+    const isActive = document.querySelector(`[data-member-active="${userId}"]`)?.value === 'true';
+    if (!roles.includes(nextRole)) return notify('الدور المحدد غير صالح.', true);
+    if (!window.confirm('تأكيد تعديل صلاحيات هذا الحساب؟')) return;
+    await saveMember(userId, nextRole, isActive);
+  }));
 }
 
 async function loadWorldModeData() {
@@ -474,11 +660,12 @@ async function renderWorlds(target) {
       <label>الاسم العربي<input name="title_ar" required maxlength="80" /></label>
       <label>الاسم الإنجليزي<input name="title_en" maxlength="80" /></label>
       <label>الوصف العربي<input name="description_ar" maxlength="240" /></label>
+      <label>رابط غلاف العالم العام<input name="cover_asset_path" type="url" maxlength="2048" placeholder="انسخ الرابط من مكتبة الوسائط" /></label>
       <label>ترتيب العرض<input name="sort_order" type="number" min="0" value="10" /></label>
       <button class="primary">إضافة عالم مع نمط لعب</button>
     </form>
-    <div class="table-card"><table><thead><tr><th>العالم</th><th>Slug</th><th>أنماط اللعب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
-      ${cachedWorlds.map((world) => `<tr><td><strong>${escapeHtml(world.title_ar)}</strong><small>${escapeHtml(world.title_en ?? '')}</small></td><td><code>${escapeHtml(world.slug)}</code></td><td>${cachedModes.filter((mode) => mode.world_id === world.id).length}</td><td>${statusBadge(world.status)}</td><td><button class="small-action" data-toggle-world="${world.id}" data-status="${world.status}">${world.status === 'published' ? 'إلغاء النشر' : 'نشر'}</button></td></tr>`).join('')}
+    <div class="table-card"><table><thead><tr><th>العالم</th><th>الغلاف</th><th>Slug</th><th>أنماط اللعب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
+      ${cachedWorlds.map((world) => `<tr><td><strong>${escapeHtml(world.title_ar)}</strong><small>${escapeHtml(world.title_en ?? '')}</small></td><td>${world.cover_asset_path ? `<a href="${escapeHtml(world.cover_asset_path)}" target="_blank" rel="noopener">معاينة</a>` : 'بدون غلاف'}<button class="small-action" data-edit-world-cover="${world.id}">تعديل</button></td><td><code>${escapeHtml(world.slug)}</code></td><td>${cachedModes.filter((mode) => mode.world_id === world.id).length}</td><td>${statusBadge(world.status)}</td><td><button class="small-action" data-toggle-world="${world.id}" data-status="${world.status}">${world.status === 'published' ? 'إلغاء النشر' : 'نشر'}</button></td></tr>`).join('')}
     </tbody></table></div>`;
   document.querySelector('#world-form').addEventListener('submit', async (event) => {
     event.preventDefault();
@@ -488,7 +675,8 @@ async function renderWorlds(target) {
     setBusy(true);
     const { data: world, error } = await supabase.from('game_worlds').insert({
       slug, title_ar: data.title_ar, title_en: data.title_en || null,
-      description_ar: data.description_ar || null, sort_order: Number(data.sort_order), status: 'draft',
+      description_ar: data.description_ar || null, cover_asset_path: data.cover_asset_path || null,
+      sort_order: Number(data.sort_order), status: 'draft',
     }).select('id').single();
     if (error) { setBusy(false); return notify(error.message, true); }
     const { error: modeError } = await supabase.from('game_modes').insert({
@@ -500,17 +688,50 @@ async function renderWorlds(target) {
     notify('تم إنشاء العالم ونمط اللعب كمسودة.');
     await renderWorlds(target);
   });
+  document.querySelectorAll('[data-edit-world-cover]').forEach((button) => button.addEventListener('click', async () => {
+    const world = cachedWorlds.find((item) => item.id === button.dataset.editWorldCover);
+    if (!world) return;
+    const nextUrl = window.prompt('الصق رابط HTTPS من مكتبة الوسائط. اتركه فارغاً لإزالة الغلاف:', world.cover_asset_path ?? '');
+    if (nextUrl == null) return;
+    const cover = nextUrl.trim();
+    if (cover && !/^https:\/\//i.test(cover)) return notify('يجب أن يبدأ رابط الغلاف بـ https://.', true);
+    const { error: coverError } = await supabase.from('game_worlds')
+      .update({ cover_asset_path: cover || null }).eq('id', world.id);
+    if (coverError) return notify(coverError.message, true);
+    notify('تم تحديث غلاف العالم. سيظهر للاعبين الذين يستخدمون المحتوى المنشور بعد تحديث الكتالوج.');
+    await loadTab('worlds');
+  }));
   document.querySelectorAll('[data-toggle-world]').forEach((button) => button.addEventListener('click', async () => {
+    const worldId = button.dataset.toggleWorld;
     const status = button.dataset.status === 'published' ? 'draft' : 'published';
+    if (status === 'draft') {
+      const { data: publishedModes, error: childError } = await supabase.from('game_modes')
+        .select('id').eq('world_id', worldId).eq('status', 'published').limit(1);
+      if (childError) return notify(childError.message, true);
+      if ((publishedModes ?? []).length) {
+        return notify('لا يمكن إخفاء العالم قبل إلغاء نشر أنماط اللعب التابعة له. ابدأ بإخفاء الأنماط ثم أعد المحاولة.', true);
+      }
+      const { data: modes, error: modesError } = await supabase.from('game_modes').select('id').eq('world_id', worldId);
+      if (modesError) return notify(modesError.message, true);
+      const modeIds = (modes ?? []).map((item) => item.id);
+      if (modeIds.length) {
+        const { data: publishedLevels, error: levelError } = await supabase.from('game_levels')
+          .select('id').in('mode_id', modeIds).eq('status', 'published').limit(1);
+        if (levelError) return notify(levelError.message, true);
+        if ((publishedLevels ?? []).length) {
+          return notify('توجد مراحل منشورة ضمن هذا العالم. ألغِ نشر المراحل والأنماط التابعة أولاً.', true);
+        }
+      }
+    }
     setBusy(true);
-    const { error } = await supabase.from('game_worlds').update({ status }).eq('id', button.dataset.toggleWorld);
-    if (error) { setBusy(false); return notify(error.message, true); }
-    // Keep the world's primary mode aligned with its publication state; the
-    // client and published-content RLS both require the full chain to publish.
-    const { error: modeError } = await supabase.from('game_modes').update({ status }).eq('world_id', button.dataset.toggleWorld);
+    const { data: publication, error } = await supabase.rpc('admin_set_world_publication', {
+      p_world_id: worldId,
+      p_status: status,
+    });
     setBusy(false);
-    if (modeError) return notify(`تغيرت حالة العالم لكن تعذر تحديث أنماطه: ${modeError.message}`, true);
-    notify('تم تحديث حالة العالم وأنماطه.');
+    if (error) return notify(error.message, true);
+    if (!publication?.ok) return notify('لم يتم تأكيد تغيير حالة العالم.', true);
+    notify(status === 'published' ? 'تم نشر العالم وأنماطه في عملية واحدة.' : 'تم إخفاء العالم بعد التأكد من عدم وجود أبناء منشورين.');
     await renderWorlds(target);
   }));
 }
@@ -531,18 +752,18 @@ async function renderLevels(target) {
     <div class="table-card"><table><thead><tr><th>المرحلة</th><th>العالم / النمط</th><th>الصعوبة</th><th>الإصدار</th><th>الحالة</th><th></th></tr></thead><tbody>
       ${(levels ?? []).map((level) => `<tr><td><strong>${escapeHtml(level.title_ar ?? `مرحلة ${level.level_number}`)}</strong><small>#${level.level_number}</small></td><td>${escapeHtml(level.game_modes?.game_worlds?.title_ar ?? '')} / ${escapeHtml(level.game_modes?.title_ar ?? '')}</td><td>${escapeHtml(level.difficulty)}</td><td>${level.content_version}</td><td>${statusBadge(level.status)}</td><td><button class="small-action" data-edit-level="${level.id}">تحرير</button></td></tr>`).join('')}
     </tbody></table></div>
-    <dialog id="level-dialog" class="dialog"><form id="level-form" method="dialog"><div class="dialog-head"><h3 id="level-dialog-title">تحرير مرحلة</h3><button type="button" class="icon-action" id="close-dialog">✕</button></div><input type="hidden" name="id"/><label>نمط اللعب<select name="mode_id" required>${cachedModes.map((mode) => `<option value="${mode.id}">${escapeHtml(mode.title_ar)} · ${escapeHtml(mode.mode_key)}</option>`).join('')}</select></label><div class="two-col"><label>رقم المرحلة<input name="level_number" type="number" min="1" required /></label><label>الصعوبة<select name="difficulty"><option value="easy">سهل</option><option value="medium">متوسط</option><option value="hard">صعب</option><option value="expert">خبير</option></select></label></div><label>العنوان العربي<input name="title_ar" maxlength="120" /></label><label>محتوى المرحلة JSON<textarea name="content" rows="12" spellcheck="false" required></textarea></label><p class="fine-print">أنواع المحتوى المدعومة: memory (pairs)، choice (question/options/answer)، word (letters/answer/clue_ar/emoji)، sequence (sequence/options/answer)، ordering (items/answer arrays)، matching (pairs of left/right objects)، arithmetic (expression/answer)، اكتشف الاختلاف (grid_size/reference_tiles/target_tiles/difference_indices)، شفرة الكنز (code_length/clues/answer)، deduction (premises/options/deduction)، pattern (grid_size/symbols/grid/missing/row_step/column_step/offset/options/answer). يجب أن يطابق المحتوى محرك Flutter.</p><div class="dialog-actions"><button type="submit" class="primary">حفظ كمسودة</button><button type="button" class="secondary" id="publish-level">نشر المرحلة</button></div></form></dialog>`;
+    <dialog id="level-dialog" class="dialog"><form id="level-form" method="dialog"><div class="dialog-head"><h3 id="level-dialog-title">تحرير مرحلة</h3><button type="button" class="icon-action" id="close-dialog">✕</button></div><input type="hidden" name="id"/><label>نمط اللعب<select name="mode_id" required>${cachedModes.map((mode) => `<option value="${mode.id}">${escapeHtml(mode.title_ar)} · ${escapeHtml(mode.mode_key)}</option>`).join('')}</select></label><div class="two-col"><label>رقم المرحلة<input name="level_number" type="number" min="1" required /></label><label>الصعوبة<select name="difficulty"><option value="easy">سهل</option><option value="medium">متوسط</option><option value="hard">صعب</option><option value="expert">خبير</option></select></label></div><label>العنوان العربي<input name="title_ar" maxlength="120" /></label><label>صورة المرحلة (اختياري)<input name="image_url" type="url" maxlength="2048" placeholder="انسخ رابط الصورة من مكتبة الوسائط" /></label><label>محتوى المرحلة JSON<textarea name="content" rows="12" spellcheck="false" required></textarea></label><p class="fine-print">أنواع المحتوى المدعومة: memory (pairs)، choice (question/options/answer)، word (letters/answer/clue_ar/emoji)، sequence (sequence/options/answer)، ordering (items/answer arrays)، matching (pairs of left/right objects)، arithmetic (expression/answer)، اكتشف الاختلاف (grid_size/reference_tiles/target_tiles/difference_indices)، شفرة الكنز (code_length/clues/answer)، deduction (premises/options/deduction)، pattern (grid_size/symbols/grid/missing/row_step/column_step/offset/options/answer). يجب أن يطابق المحتوى محرك Flutter.</p><div class="dialog-actions"><button type="submit" class="primary">حفظ كمسودة</button><button type="button" class="secondary" id="publish-level">نشر المرحلة</button></div></form></dialog>`;
   const dialog = document.querySelector('#level-dialog');
   const form = document.querySelector('#level-form');
   document.querySelector('#close-dialog').addEventListener('click', () => dialog.close());
   document.querySelector('#new-level').addEventListener('click', () => {
-    form.reset(); form.elements.id.value = ''; document.querySelector('#level-dialog-title').textContent = 'إنشاء مرحلة'; dialog.showModal();
+    form.reset(); form.elements.id.value = ''; dialog.dataset.assetManifest = '[]'; document.querySelector('#level-dialog-title').textContent = 'إنشاء مرحلة'; dialog.showModal();
   });
   document.querySelectorAll('[data-edit-level]').forEach((button) => button.addEventListener('click', async () => {
     const id = button.dataset.editLevel;
     const [{ data: level, error: levelError }, { data: body, error: bodyError }] = await Promise.all([
       supabase.from('game_levels').select('*').eq('id', id).single(),
-      supabase.from('level_content').select('content').eq('level_id', id).single(),
+      supabase.from('level_content').select('content,asset_manifest').eq('level_id', id).single(),
     ]);
     if (levelError || bodyError) return notify(levelError?.message ?? bodyError?.message ?? 'تعذر جلب المرحلة.', true);
     form.elements.id.value = id;
@@ -550,7 +771,9 @@ async function renderLevels(target) {
     form.elements.level_number.value = level.level_number;
     form.elements.difficulty.value = level.difficulty;
     form.elements.title_ar.value = level.title_ar ?? '';
+    form.elements.image_url.value = body.content?.image_url ?? '';
     form.elements.content.value = JSON.stringify(body.content, null, 2);
+    dialog.dataset.assetManifest = JSON.stringify(body.asset_manifest ?? []);
     document.querySelector('#level-dialog-title').textContent = `تحرير المرحلة ${level.level_number}`;
     dialog.dataset.levelId = id;
     dialog.showModal();
@@ -564,7 +787,11 @@ async function renderLevels(target) {
     const data = Object.fromEntries(new FormData(currentForm));
     let content;
     try { content = JSON.parse(data.content); } catch { return notify('محتوى JSON غير صالح.', true); }
-    if (!content || typeof content !== 'object' || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
+    if (!content || typeof content !== 'object' || Array.isArray(content) || !['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'].includes(content.kind)) return notify('نوع المرحلة غير مدعوم في التطبيق الحالي.', true);
+    const imageUrl = String(data.image_url ?? '').trim();
+    if (imageUrl && (!/^https:\/\//i.test(imageUrl) || imageUrl.length > 2048)) return notify('رابط صورة المرحلة يجب أن يبدأ بـ https://.', true);
+    if (imageUrl) content.image_url = imageUrl;
+    else delete content.image_url;
     if (content.kind === 'choice' && (typeof content.question !== 'string' || !content.question.trim() || typeof content.answer !== 'string' || !Array.isArray(content.options) || content.options.length < 3 || content.options.length > 6 || content.options.some((option) => typeof option !== 'string' || !option.trim()) || new Set(content.options).size !== content.options.length || !content.options.includes(content.answer))) return notify('مرحلة الاختيار تحتاج سؤالاً واضحاً و٣ إلى ٦ خيارات نصية مختلفة وإجابة موجودة ضمن الخيارات.', true);
     if (content.kind === 'word' && (typeof content.answer !== 'string' || !content.answer.trim() || [...content.answer].length < 3 || [...content.answer].length > 8 || !Array.isArray(content.letters) || content.letters.length !== [...content.answer].length || content.letters.some((letter) => typeof letter !== 'string' || [...letter].length !== 1) || [...content.letters].sort().join('\u0000') !== [...content.answer].sort().join('\u0000') || typeof content.clue_ar !== 'string' || !content.clue_ar.trim() || typeof content.emoji !== 'string' || !content.emoji.trim())) return notify('مرحلة الكلمات تحتاج وصفاً ورمزاً وحروفاً منفصلة تطابق الكلمة المستهدفة.', true);
     if (content.kind === 'memory' && (!Array.isArray(content.pairs) || content.pairs.length < 3 || new Set(content.pairs).size !== content.pairs.length)) return notify('مرحلة الذاكرة تحتاج ثلاثة أزواج مختلفة على الأقل.', true);
@@ -603,7 +830,8 @@ async function renderLevels(target) {
       if (updateError) { setBusy(false); return notify(updateError.message, true); }
     }
     const { error: contentError } = await supabase.from('level_content').upsert({
-      level_id: id, schema_version: 1, content, asset_manifest: [],
+      level_id: id, schema_version: 1, content,
+      asset_manifest: JSON.parse(dialog.dataset.assetManifest || '[]'),
     }, { onConflict: 'level_id' });
     if (contentError) { setBusy(false); return notify(contentError.message, true); }
     if (publish) {
@@ -768,6 +996,7 @@ async function renderProducts(target) {
       <input type="hidden" name="id"/>
       <label>العنوان<input name="title_ar" maxlength="120" required/></label>
       <label>الوصف<textarea name="description_ar" rows="2" maxlength="350"></textarea></label>
+      <label>صورة المظهر / الشخصية (اختياري)<input name="image_url" type="url" maxlength="2048" placeholder="رابط صورة من مكتبة الوسائط"/></label>
       <label>تكلفة العملات<input name="coins_cost" type="number" min="1" max="20000" required/></label>
       <label>الحالة<select name="is_active"><option value="true">نشط</option><option value="false">معطل</option></select></label>
       <div class="dialog-actions"><button class="primary" type="submit">حفظ</button></div>
@@ -782,6 +1011,7 @@ async function renderProducts(target) {
     form.elements.id.value = item.id;
     form.elements.title_ar.value = item.title_ar ?? '';
     form.elements.description_ar.value = item.description_ar ?? '';
+    form.elements.image_url.value = item.grants?.image_url ?? '';
     form.elements.coins_cost.value = Number(item.grants?.coins_cost ?? 0);
     form.elements.is_active.value = String(item.is_active);
     dialog.showModal();
@@ -791,7 +1021,11 @@ async function renderProducts(target) {
     const values = new FormData(event.currentTarget);
     const item = cosmetics.find((row) => row.id === values.get('id'));
     if (!item) return notify('المنتج غير موجود.', true);
+    const imageUrl = String(values.get('image_url') ?? '').trim();
+    if (imageUrl && (!/^https:\/\//i.test(imageUrl) || imageUrl.length > 2048)) return notify('رابط صورة المظهر يجب أن يبدأ بـ https://.', true);
     const grants = { ...(item.grants ?? {}), coins_cost: Number(values.get('coins_cost')) };
+    if (imageUrl) grants.image_url = imageUrl;
+    else delete grants.image_url;
     const { error } = await supabase.from('store_products').update({
       title_ar: values.get('title_ar'),
       description_ar: values.get('description_ar'),
@@ -808,7 +1042,7 @@ async function renderProducts(target) {
 async function renderNotifications(target) {
   const canManage = ['owner', 'admin'].includes(role);
   const { data, error } = await supabase.from('admin_notification_jobs')
-    .select('id,title_ar,body_ar,audience,scheduled_at,status,recipient_count,created_at,error_code')
+    .select('id,title_ar,body_ar,image_url,audience,scheduled_at,status,recipient_count,created_at,error_code')
     .order('created_at', { ascending: false }).limit(100);
   if (error) throw error;
   target.innerHTML = `
@@ -818,13 +1052,28 @@ async function renderNotifications(target) {
       <label>الجمهور<select name="audience"><option value="all_active">جميع اللاعبين النشطين</option><option value="selected">لاعبون محددون</option></select></label>
       <label class="notification-recipients" hidden>معرفات اللاعبين (UUID لكل سطر أو مفصولة بفواصل)<textarea name="selectedPlayerIds" rows="3" placeholder="UUID"></textarea></label>
       <label>نص الإشعار<textarea name="body" rows="3" maxlength="1000" required></textarea></label>
+      <label>رابط صورة الإشعار (اختياري)<input name="imageUrl" type="url" maxlength="2048" placeholder="الصق رابط صورة من مكتبة الوسائط"/></label>
       <label>موعد الإرسال (اتركه فارغاً للإرسال الآن)<input name="scheduledAt" type="datetime-local" /></label>
       <button class="primary" type="submit" ${API_BASE_URL ? '' : 'disabled'}>حفظ وجدولة الإشعار</button>
     </form>` : '<div class="warning">هذه الصفحة للقراءة فقط؛ إنشاء الإشعارات متاح للمالك والمدير.</div>'}
-    <div class="table-card"><table><thead><tr><th>العنوان</th><th>الجمهور</th><th>وقت الجدولة</th><th>الحالة</th><th>عدد المستلمين</th><th>تاريخ الإنشاء</th></tr></thead><tbody>
-      ${(data ?? []).map((item) => `<tr><td><strong>${escapeHtml(item.title_ar)}</strong><small>${escapeHtml(item.body_ar)}</small></td><td>${item.audience === 'all_active' ? 'الجميع' : 'قائمة محددة'}</td><td>${new Date(item.scheduled_at).toLocaleString('ar')}</td><td><span class="status ${item.status === 'sent' ? 'published' : item.status === 'failed' ? 'archived' : 'draft'}">${item.status === 'sent' ? 'أُرسل' : item.status === 'failed' ? 'فشل' : 'بانتظار الموعد'}</span>${item.error_code ? `<small>${escapeHtml(item.error_code)}</small>` : ''}</td><td>${Number(item.recipient_count ?? 0).toLocaleString('ar')}</td><td>${new Date(item.created_at).toLocaleString('ar')}</td></tr>`).join('')}
+    <div class="table-card"><table><thead><tr><th>العنوان</th><th>الجمهور</th><th>وقت الجدولة</th><th>الحالة</th><th>عدد المستلمين</th><th>تاريخ الإنشاء</th><th>التسليم</th></tr></thead><tbody>
+      ${(data ?? []).map((item) => `<tr><td><strong>${escapeHtml(item.title_ar)}</strong><small>${escapeHtml(item.body_ar)}</small>${item.image_url ? `<a class="notification-image-link" href="${escapeHtml(item.image_url)}" target="_blank" rel="noopener">معاينة الصورة</a>` : ''}</td><td>${item.audience === 'all_active' ? 'الجميع' : 'قائمة محددة'}</td><td>${new Date(item.scheduled_at).toLocaleString('ar')}</td><td><span class="status ${item.status === 'sent' ? 'published' : item.status === 'failed' ? 'archived' : 'draft'}">${item.status === 'sent' ? 'أُرسل' : item.status === 'failed' ? 'فشل' : 'بانتظار الموعد'}</span>${item.error_code ? `<small>${escapeHtml(item.error_code)}</small>` : ''}</td><td>${Number(item.recipient_count ?? 0).toLocaleString('ar')}</td><td>${new Date(item.created_at).toLocaleString('ar')}</td><td><button class="small-action" data-notification-summary="${item.id}">تفاصيل الإرسال</button></td></tr>`).join('')}
     </tbody></table></div>
-    <p class="muted fine-print">الإشعارات الحالية تُرسل إلى صندوق الإشعارات داخل اللعبة. إشعارات Push للهاتف تتطلب إعداد مزود FCM/APNs ورموز الأجهزة ولم تُفعّل في هذه الحزمة.</p>`;
+    <p class="muted fine-print">تُنشأ الرسائل في صندوق اللعبة، ويقوم خادم Node.js بتوسيع الحملات المجدولة وإرسال Push عبر Firebase Cloud Messaging عند ضبط بيانات Firebase وتسجيل أجهزة اللاعبين. صورة الإشعار تظهر داخل صندوق اللعبة.</p>`;
+  document.querySelectorAll('[data-notification-summary]').forEach((button) => button.addEventListener('click', async () => {
+    if (!API_BASE_URL || !session?.access_token) return notify('إعداد API أو جلسة الدخول غير متاحة.', true);
+    button.disabled = true;
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/v1/admin/notifications/${button.dataset.notificationSummary}/summary`, {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? `HTTP ${response.status}`);
+      const push = result.push ?? {};
+      notify(`صندوق اللعبة: ${Number(result.inboxRecipients ?? 0)} · Push ناجح: ${push.sent ?? 0} · فشل: ${push.failed ?? 0} · ينتظر: ${(push.pending ?? 0) + (push.sending ?? 0)} · متجاوز: ${push.skipped ?? 0}`);
+    } catch (summaryError) { notify(summaryError.message ?? 'تعذر قراءة نتائج الإرسال.', true); }
+    finally { button.disabled = false; }
+  }));
   const form = document.querySelector('#notification-form');
   if (!form) return;
   const audience = form.elements.audience;
@@ -840,11 +1089,13 @@ async function renderNotifications(target) {
     const payload = {
       title: String(values.get('title') ?? '').trim(),
       body: String(values.get('body') ?? '').trim(),
+      imageUrl: String(values.get('imageUrl') ?? '').trim() || null,
       audience: audienceValue,
       selectedPlayerIds: audienceValue === 'selected' ? selectedPlayerIds : [],
       ...(scheduledRaw ? { scheduledAt: new Date(scheduledRaw).toISOString() } : {}),
     };
     if (audienceValue === 'selected' && selectedPlayerIds.length === 0) return notify('أدخل UUID واحداً على الأقل.', true);
+    if (payload.imageUrl && (!/^https:\/\//i.test(payload.imageUrl) || payload.imageUrl.length > 2048)) return notify('رابط صورة الإشعار يجب أن يبدأ بـ https://.', true);
     const notificationFingerprint = JSON.stringify(payload);
     if (form.dataset.requestFingerprint !== notificationFingerprint || !form.dataset.requestId) {
       form.dataset.requestFingerprint = notificationFingerprint;
@@ -868,6 +1119,242 @@ async function renderNotifications(target) {
     } catch (error) { notify(error.message ?? 'تعذر إنشاء الإشعار.', true); }
     finally { setBusy(false); }
   });
+}
+
+const MEDIA_CATEGORIES = [
+  ['world-covers', 'أغلفة العوالم'], ['characters', 'الشخصيات'],
+  ['level-images', 'صور المراحل'], ['backgrounds', 'الخلفيات'],
+  ['banners', 'البنرات والإعلانات'], ['icons', 'الأيقونات'],
+  ['audio', 'الأصوات'], ['other', 'أخرى'],
+];
+
+function formatFileSize(bytes) {
+  const value = Number(bytes ?? 0);
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MB`;
+}
+
+async function renderMediaLibrary(target) {
+  const canUpload = ['owner', 'admin', 'content_editor'].includes(role);
+  const canDelete = ['owner', 'admin'].includes(role);
+  const { data, error } = await supabase.from('admin_media_assets')
+    .select('id,object_path,file_name,category,mime_type,file_size,alt_text,status,created_at')
+    .order('created_at', { ascending: false }).limit(160);
+  if (error) throw error;
+  const assets = data ?? [];
+  const publicUrl = (path) => supabase.storage.from(MEDIA_BUCKET).getPublicUrl(path).data.publicUrl;
+  const renderCards = (rows) => rows.map((asset) => {
+    const url = publicUrl(asset.object_path);
+    const isImage = String(asset.mime_type).startsWith('image/');
+    return `<article class="media-card" data-media-card data-category="${escapeHtml(asset.category)}" data-status="${escapeHtml(asset.status)}">
+      <div class="media-preview">${isImage
+        ? `<img src="${escapeHtml(url)}" alt="${escapeHtml(asset.alt_text ?? asset.file_name)}" loading="lazy"/>`
+        : `<div class="media-audio">♫<small>معاينة الملف الصوتي</small><audio controls preload="none" src="${escapeHtml(url)}">متصفحك لا يدعم تشغيل الصوت.</audio></div>`}</div>
+      <div class="media-card-body"><div class="media-title-row"><strong title="${escapeHtml(asset.file_name)}">${escapeHtml(asset.file_name)}</strong>${asset.status === 'archived' ? '<span class="status archived">مؤرشف</span>' : '<span class="status published">نشط</span>'}</div>
+        <small>${escapeHtml(MEDIA_CATEGORIES.find(([key]) => key === asset.category)?.[1] ?? asset.category)} · ${formatFileSize(asset.file_size)}</small>
+        <small class="media-path" title="${escapeHtml(asset.object_path)}">${escapeHtml(asset.object_path)}</small>
+        <div class="media-actions"><button class="small-action" data-copy-media-url="${asset.id}">نسخ الرابط</button><button class="small-action" data-copy-media-path="${asset.id}">نسخ المسار</button>
+        ${canUpload ? `<button class="small-action" data-toggle-media="${asset.id}" data-next="${asset.status === 'active' ? 'archived' : 'active'}">${asset.status === 'active' ? 'أرشفة' : 'استعادة'}</button>` : ''}
+        ${canDelete ? `<button class="small-action danger-action" data-delete-media="${asset.id}">حذف الملف</button>` : ''}</div>
+      </div></article>`;
+  }).join('');
+
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>مكتبة الصور والوسائط</h2><p class="muted">ارفع أغلفة العوالم والشخصيات وصور المراحل والخلفيات والبنرات والأصوات. الملفات المنشورة في هذه المكتبة عامة للقراءة داخل اللعبة.</p></div><span class="metric-chip">${assets.length.toLocaleString('ar')} ملف</span></div>
+    <div class="warning">لا ترفع صوراً خاصة أو معلومات شخصية. هذه المكتبة مخصصة لأصول اللعبة العامة. الحد الأقصى ١٠ ميجابايت للملف، وتبقى الملفات المؤرشفة محفوظة ولا تُحذف تلقائياً.</div>
+    ${canUpload ? `<form id="media-upload-form" class="form-card media-upload-form">
+      <label>تصنيف الوسائط<select name="category">${MEDIA_CATEGORIES.map(([key, label]) => `<option value="${key}">${label}</option>`).join('')}</select></label>
+      <label>وصف بديل للصورة<input name="alt_text" maxlength="240" placeholder="مثلاً: غلاف عالم مغامرة المحيط"/></label>
+      <label class="file-picker">اختر الصور أو ملفات الصوت<input name="files" type="file" accept="image/png,image/jpeg,image/webp,image/gif,audio/mpeg,audio/ogg,audio/wav" multiple required/><small>PNG · JPG · WebP · GIF · MP3 · OGG · WAV</small></label>
+      <button class="primary" type="submit">رفع إلى مكتبة العبقري</button>
+      <div id="media-upload-progress" class="muted" aria-live="polite"></div>
+    </form>` : '<div class="warning">صلاحية العرض فقط. رفع الوسائط متاح للمالك والمدير ومحرر المحتوى.</div>'}
+    <div class="media-toolbar"><input id="media-search" type="search" placeholder="ابحث باسم الملف أو مساره"/><select id="media-category-filter"><option value="all">كل التصنيفات</option>${MEDIA_CATEGORIES.map(([key,label]) => `<option value="${key}">${label}</option>`).join('')}</select><select id="media-status-filter"><option value="active">الملفات النشطة</option><option value="archived">المؤرشفة</option><option value="all">الكل</option></select></div>
+    <div id="media-gallery" class="media-gallery">${renderCards(assets.filter((asset) => asset.status === 'active')) || '<div class="section-card">لا توجد وسائط بعد. ارفع أول ملف من النموذج أعلاه.</div>'}</div>`;
+
+  const gallery = document.querySelector('#media-gallery');
+  const applyFilters = () => {
+    const query = String(document.querySelector('#media-search')?.value ?? '').trim().toLocaleLowerCase();
+    const category = document.querySelector('#media-category-filter')?.value ?? 'all';
+    const status = document.querySelector('#media-status-filter')?.value ?? 'active';
+    const filtered = assets.filter((asset) =>
+      (status === 'all' || asset.status === status) &&
+      (category === 'all' || asset.category === category) &&
+      `${asset.file_name} ${asset.object_path} ${asset.alt_text ?? ''}`.toLocaleLowerCase().includes(query));
+    gallery.innerHTML = renderCards(filtered) || '<div class="section-card">لا توجد ملفات تطابق البحث.</div>';
+    bindMediaActions();
+  };
+  ['#media-search', '#media-category-filter', '#media-status-filter'].forEach((selector) => {
+    document.querySelector(selector)?.addEventListener(selector === '#media-search' ? 'input' : 'change', applyFilters);
+  });
+
+  function bindMediaActions() {
+    gallery.querySelectorAll('[data-copy-media-url]').forEach((button) => button.addEventListener('click', async () => {
+      const asset = assets.find((item) => item.id === button.dataset.copyMediaUrl);
+      if (!asset) return;
+      try { await navigator.clipboard.writeText(publicUrl(asset.object_path)); notify('تم نسخ رابط الملف العام.'); }
+      catch { notify('تعذر النسخ تلقائياً؛ افتح الملف وانسخ الرابط يدوياً.', true); }
+    }));
+    gallery.querySelectorAll('[data-copy-media-path]').forEach((button) => button.addEventListener('click', async () => {
+      const asset = assets.find((item) => item.id === button.dataset.copyMediaPath);
+      if (!asset) return;
+      try { await navigator.clipboard.writeText(asset.object_path); notify('تم نسخ مسار الملف.'); }
+      catch { notify('تعذر نسخ المسار.', true); }
+    }));
+    gallery.querySelectorAll('[data-toggle-media]').forEach((button) => button.addEventListener('click', async () => {
+      const next = button.dataset.next;
+      const asset = assets.find((item) => item.id === button.dataset.toggleMedia);
+      if (!asset) return;
+      const { error: updateError } = await supabase.from('admin_media_assets').update({ status: next }).eq('id', asset.id);
+      if (updateError) return notify(updateError.message, true);
+      asset.status = next;
+      notify(next === 'archived' ? 'تمت أرشفة الملف مع الاحتفاظ به.' : 'تمت إعادة تفعيل الملف.');
+      applyFilters();
+    }));
+    gallery.querySelectorAll('[data-delete-media]').forEach((button) => button.addEventListener('click', async () => {
+      const asset = assets.find((item) => item.id === button.dataset.deleteMedia);
+      if (!asset || !window.confirm(`حذف ${asset.file_name} نهائياً؟ لن يمكن استعادة الملف من التخزين.`)) return;
+      const { error: storageError } = await supabase.storage.from(MEDIA_BUCKET).remove([asset.object_path]);
+      if (storageError) return notify(storageError.message, true);
+      const { error: rowError } = await supabase.from('admin_media_assets').delete().eq('id', asset.id);
+      if (rowError) return notify(`حُذف الملف من Storage لكن تعذر حذف سجل المكتبة: ${rowError.message}`, true);
+      const index = assets.findIndex((item) => item.id === asset.id);
+      if (index >= 0) assets.splice(index, 1);
+      notify('تم حذف الملف من المكتبة والتخزين.');
+      applyFilters();
+    }));
+  }
+  bindMediaActions();
+
+  const uploadForm = document.querySelector('#media-upload-form');
+  if (!uploadForm) return;
+  uploadForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const files = [...(uploadForm.elements.files.files ?? [])];
+    if (!files.length) return notify('اختر ملفاً واحداً على الأقل.', true);
+    const allowed = new Set(['image/png','image/jpeg','image/webp','image/gif','audio/mpeg','audio/ogg','audio/wav']);
+    const invalid = files.find((file) => !allowed.has(file.type) || file.size < 1 || file.size > MEDIA_MAX_BYTES);
+    if (invalid) return notify(`نوع الملف أو حجمه غير مقبول: ${invalid.name}`, true);
+    const category = String(uploadForm.elements.category.value);
+    const altText = String(uploadForm.elements.alt_text.value ?? '').trim();
+    const progress = document.querySelector('#media-upload-progress');
+    const submit = uploadForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    let uploaded = 0;
+    try {
+      for (const file of files) {
+        const extension = file.name.includes('.') ? file.name.split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') : 'bin';
+        const objectPath = `${category}/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}.${extension}`;
+        progress.textContent = `جارٍ رفع ${file.name}…`;
+        const { error: uploadError } = await supabase.storage.from(MEDIA_BUCKET).upload(objectPath, file, {
+          cacheControl: '31536000', upsert: false, contentType: file.type,
+        });
+        if (uploadError) throw uploadError;
+        const { error: metadataError } = await supabase.from('admin_media_assets').insert({
+          object_path: objectPath, file_name: file.name.slice(0, 240), category,
+          mime_type: file.type, file_size: file.size, alt_text: altText || null,
+          created_by: session.user.id, status: 'active',
+        });
+        if (metadataError) {
+          await supabase.storage.from(MEDIA_BUCKET).remove([objectPath]);
+          throw metadataError;
+        }
+        uploaded++;
+      }
+      notify(`تم رفع ${uploaded} ملفاً إلى مكتبة الوسائط.`);
+      await loadTab('media');
+    } catch (uploadError) {
+      notify(`اكتمل رفع ${uploaded} من ${files.length}. ${uploadError.message ?? 'حدث خطأ أثناء الرفع.'}`, true);
+      progress.textContent = 'يمكن إعادة محاولة الملفات التي لم تكتمل.';
+      submit.disabled = false;
+    }
+  });
+}
+
+async function renderReleases(target) {
+  const canManage = ['owner', 'admin', 'content_editor'].includes(role);
+  const [{ data: releases, error: releaseError }, { data: worlds, error: worldError }, { data: modes, error: modeError }, { data: levels, error: levelError }] = await Promise.all([
+    supabase.from('admin_release_items').select('id,title_ar,notes,target_type,target_id,target_status,scheduled_at,status,error_code,created_at,processed_at').order('scheduled_at', { ascending: false }).limit(120),
+    supabase.from('game_worlds').select('id,title_ar,slug,status').order('sort_order'),
+    supabase.from('game_modes').select('id,world_id,title_ar,mode_key,status').order('sort_order'),
+    supabase.from('game_levels').select('id,mode_id,level_number,title_ar,status').order('level_number').limit(2000),
+  ]);
+  for (const result of [releaseError, worldError, modeError, levelError]) if (result) throw result;
+  const worldRows = worlds ?? [], modeRows = modes ?? [], levelRows = levels ?? [], rows = releases ?? [];
+  const labelForTarget = (type, id) => {
+    if (type === 'world') return worldRows.find((item) => item.id === id)?.title_ar ?? id;
+    if (type === 'mode') return modeRows.find((item) => item.id === id)?.title_ar ?? id;
+    const level = levelRows.find((item) => item.id === id);
+    return level ? `مرحلة ${level.level_number} · ${level.title_ar ?? ''}` : id;
+  };
+  const statusLabel = { scheduled: 'مجدول', completed: 'تم التنفيذ', failed: 'فشل', cancelled: 'ملغى' };
+  const statusClass = { scheduled: 'draft', completed: 'published', failed: 'archived', cancelled: 'archived' };
+  const toLocal = (date) => {
+    const d = new Date(date);
+    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  };
+  target.innerHTML = `
+    <div class="section-heading"><div><h2>إطلاق المحتوى وجدول النشر</h2><p class="muted">جدولة نشر أو إخفاء عالم أو نمط أو مرحلة. ينفّذ الخادم الإطلاق تلقائياً عبر طابور آمن، ويُسجل كل تنفيذ في سجل التدقيق.</p></div><span class="metric-chip">${rows.filter((row) => row.status === 'scheduled').length.toLocaleString('ar')} قيد الانتظار</span></div>
+    <div class="warning">نشر المرحلة يتطلب وجود محتوى صالح ووجود عالم ونمط منشورين. لا تُحذف أي مرحلة عند إخفائها. التنفيذ الآلي يعتمد على تشغيل خادم Node.js بعد تطبيق الترحيل 0046.</div>
+    ${canManage ? `<form id="release-form" class="form-card grid-form">
+      <label>اسم عملية الإطلاق<input name="title_ar" maxlength="120" required placeholder="إطلاق مراحل عالم المحيط"/></label>
+      <label>نوع المحتوى<select name="target_type"><option value="world">عالم</option><option value="mode">نمط لعب</option><option value="level">مرحلة</option></select></label>
+      <label>العنصر المستهدف<select name="target_id" required></select></label>
+      <label>الحالة المطلوبة<select name="target_status"><option value="published">نشر للاعبين</option><option value="draft">إخفاء / إعادة إلى مسودة</option></select></label>
+      <label>موعد التنفيذ<input name="scheduled_at" type="datetime-local" required/></label>
+      <label>ملاحظات داخلية<input name="notes" maxlength="1000" placeholder="سبب الإطلاق أو ملاحظات المراجعة"/></label>
+      <button class="primary" type="submit">إضافة إلى جدول الإطلاق</button>
+    </form>` : '<div class="warning">الجدول للعرض فقط. جدولة الإطلاق متاحة للمالك والمدير ومحرر المحتوى.</div>'}
+    <div class="release-summary-grid"><article class="stat-card"><span>مجدول</span><strong>${rows.filter((row) => row.status === 'scheduled').length}</strong></article><article class="stat-card"><span>تم تنفيذه</span><strong>${rows.filter((row) => row.status === 'completed').length}</strong></article><article class="stat-card"><span>فشل ويحتاج مراجعة</span><strong>${rows.filter((row) => row.status === 'failed').length}</strong></article></div>
+    <div class="table-card"><table><thead><tr><th>عملية الإطلاق</th><th>العنصر</th><th>الإجراء</th><th>الموعد</th><th>الحالة</th><th>الإجراء الإداري</th></tr></thead><tbody>
+      ${rows.map((row) => `<tr><td><strong>${escapeHtml(row.title_ar)}</strong><small>${escapeHtml(row.notes ?? '')}</small></td><td>${escapeHtml(labelForTarget(row.target_type, row.target_id))}<small>${escapeHtml(row.target_type)} · ${escapeHtml(String(row.target_id).slice(0, 8))}</small></td><td>${row.target_status === 'published' ? 'نشر' : 'إخفاء'}</td><td>${new Date(row.scheduled_at).toLocaleString('ar')}</td><td><span class="status ${statusClass[row.status] ?? 'draft'}">${statusLabel[row.status] ?? escapeHtml(row.status)}</span>${row.error_code ? `<small class="error-inline">${escapeHtml(row.error_code)}</small>` : ''}</td><td>${canManage && row.status === 'scheduled' ? `<button class="small-action danger-action" data-cancel-release="${row.id}">إلغاء</button>` : row.processed_at ? `<small>${new Date(row.processed_at).toLocaleString('ar')}</small>` : '—'}</td></tr>`).join('') || '<tr><td colspan="6">لا توجد عمليات إطلاق بعد.</td></tr>'}
+    </tbody></table></div>
+    <p class="muted fine-print">تعمل خدمة النشر المجدول كل ٣٠ ثانية في خادم Node.js. عند توقف الخادم تبقى العمليات مجدولة ولا تضيع، وتُنفذ عند عودته. راجع سجل الإدارة لمعرفة المنفذ والنتيجة.</p>`;
+
+  const form = document.querySelector('#release-form');
+  if (form) {
+    const targetType = form.elements.target_type;
+    const targetSelect = form.elements.target_id;
+    const optionsFor = (type) => {
+      if (type === 'world') return worldRows.map((item) => ({ id: item.id, label: `${item.title_ar} · ${item.status}` }));
+      if (type === 'mode') return modeRows.map((item) => ({ id: item.id, label: `${item.title_ar} · ${worldRows.find((world) => world.id === item.world_id)?.title_ar ?? 'عالم'} · ${item.status}` }));
+      return levelRows.map((item) => ({ id: item.id, label: `مرحلة ${item.level_number} · ${item.title_ar ?? 'بدون عنوان'} · ${item.status}` }));
+    };
+    const refreshTargetOptions = () => {
+      targetSelect.innerHTML = optionsFor(targetType.value).map((item) => `<option value="${item.id}">${escapeHtml(item.label)}</option>`).join('');
+      targetSelect.disabled = targetSelect.options.length === 0;
+    };
+    targetType.addEventListener('change', refreshTargetOptions);
+    refreshTargetOptions();
+    form.elements.scheduled_at.value = toLocal(new Date().toISOString());
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const values = new FormData(form);
+      if (!targetSelect.value) return notify('لا يوجد عنصر من هذا النوع.', true);
+      const scheduledAt = new Date(String(values.get('scheduled_at')));
+      if (Number.isNaN(scheduledAt.getTime()) || scheduledAt.getTime() < Date.now() - 60000) return notify('موعد الإطلاق غير صالح أو في الماضي.', true);
+      setBusy(true);
+      const { error: insertError } = await supabase.from('admin_release_items').insert({
+        title_ar: String(values.get('title_ar')).trim(), notes: String(values.get('notes') ?? '').trim() || null,
+        target_type: String(values.get('target_type')), target_id: String(values.get('target_id')),
+        target_status: String(values.get('target_status')), scheduled_at: scheduledAt.toISOString(),
+        status: 'scheduled', created_by: session.user.id,
+      });
+      setBusy(false);
+      if (insertError) return notify(insertError.message, true);
+      notify('تمت إضافة عملية الإطلاق. سينفذها الخادم عند الموعد المحدد.');
+      await loadTab('releases');
+    });
+  }
+  document.querySelectorAll('[data-cancel-release]').forEach((button) => button.addEventListener('click', async () => {
+    if (!window.confirm('إلغاء عملية الإطلاق المجدولة؟')) return;
+    const { error: updateError } = await supabase.from('admin_release_items')
+      .update({ status: 'cancelled' }).eq('id', button.dataset.cancelRelease).eq('status', 'scheduled');
+    if (updateError) return notify(updateError.message, true);
+    notify('تم إلغاء عملية الإطلاق.');
+    await loadTab('releases');
+  }));
 }
 
 async function renderLeaderboard(target) {
