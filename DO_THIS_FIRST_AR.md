@@ -60,7 +60,7 @@
 
 في استضافة Backend فقط أضف `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`CORS_ORIGINS`. لتفعيل FCM أضف `FIREBASE_PROJECT_ID` و`FIREBASE_SERVICE_ACCOUNT_JSON` أو `GOOGLE_APPLICATION_CREDENTIALS` كسر في بيئة الخادم فقط. لا تضع Service Role أو Firebase Service Account في Flutter أو Web أو Codemagic client build.
 
-بعد نشر Backend أضف عنوان الخدمة إلى `API_BASE_URL` في Codemagic. بدونه تبقى المنافسة السحابية غير متاحة، وتظهر رسالة مبسطة داخل التطبيق بدلاً من تفاصيل تقنية.
+انشر مجلد `backend` أولاً على استضافة Node.js تدعم HTTPS، ثم أضف عنوان الخدمة الناتج إلى `API_BASE_URL` في مجموعة `ALABQARI_SUPABASE` داخل Codemagic. لا تضع رابط Supabase مكان رابط Backend. بدونه تبقى المنافسة السحابية غير متاحة، وتظهر رسالة مبسطة داخل التطبيق بدلاً من تفاصيل تقنية.
 
 ## 5) الفحوصات
 
