@@ -14,6 +14,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    // Flutter widget tests default to an Android-like target on some runners.
+    // Force a desktop target so model_viewer_plus uses its poster fallback
+    // instead of trying to create a native WebView without a platform plugin.
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     // Keep this navigation test independent from the native WebView used by
@@ -25,6 +29,7 @@ void main() {
   tearDown(() {
     MascotSelectionController.instance.activeKey.value =
         MascotSelectionController.defaultMascotKey;
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('first launch shows the letter-tile welcome screen', (tester) async {
