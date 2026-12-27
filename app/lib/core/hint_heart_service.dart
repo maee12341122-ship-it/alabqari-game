@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'local_game_database.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_config.dart';
@@ -25,7 +25,7 @@ class HintHeartService {
   static const Duration heartInterval = Duration(minutes: 30);
   static const String _prefix = 'alabqari.hints.v1';
 
-  final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
+  final LocalGameKeyValueStore _preferences = LocalGameKeyValueStore.instance;
   static Future<void> _operationTail = Future<void>.value();
 
   SupabaseClient? get _client {

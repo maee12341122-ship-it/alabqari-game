@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
 import { createServiceClient } from './supabase.js';
+import { createFirebaseMessaging, dispatchPendingPushNotifications } from './push.js';
 
 const port = Number.parseInt(process.env.PORT ?? '8080', 10);
 const allowedOrigins = (process.env.CORS_ORIGINS ?? '')
@@ -8,6 +9,13 @@ const allowedOrigins = (process.env.CORS_ORIGINS ?? '')
   .map((origin) => origin.trim())
   .filter(Boolean);
 const supabase = createServiceClient();
+let pushMessaging = null;
+try {
+  pushMessaging = await createFirebaseMessaging(process.env);
+  if (!pushMessaging) console.log('FCM push delivery is disabled; in-app notifications remain active.');
+} catch (error) {
+  console.error('FCM configuration is invalid; push delivery is disabled:', error?.message ?? 'configuration_error');
+}
 const app = createApp({ supabase, allowedOrigins });
 
 app.listen(port, '0.0.0.0', () => {
@@ -29,6 +37,24 @@ app.listen(port, '0.0.0.0', () => {
     }
   };
   void dispatchNotifications();
-  const scheduler = setInterval(() => void dispatchNotifications(), 30_000);
+  const dispatchPush = async () => {
+    if (!pushMessaging) return;
+    try {
+      const result = await dispatchPendingPushNotifications({
+        supabase,
+        messaging: pushMessaging,
+        limit: 20,
+      });
+      if (result.sent > 0 || result.failed > 0) {
+        console.log(`FCM deliveries processed: sent=${result.sent}, failed=${result.failed}`);
+      }
+    } catch (error) {
+      console.error('FCM delivery scheduler failed:', error?.message ?? 'unknown_error');
+    }
+  };
+  const scheduler = setInterval(() => {
+    void dispatchNotifications().finally(dispatchPush);
+  }, 30_000);
   scheduler.unref?.();
+  void dispatchPush();
 });

@@ -5,7 +5,9 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import '../core/local_game_database.dart';
+import '../core/firebase_config.dart';
+import '../core/push_notification_service.dart';
 
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
@@ -16,7 +18,9 @@ import '../core/theme.dart';
 import 'levels_screen.dart';
 
 class EngagementHubScreen extends StatefulWidget {
-  const EngagementHubScreen({super.key});
+  const EngagementHubScreen({super.key, this.initialTabIndex = 0});
+
+  final int initialTabIndex;
 
   @override
   State<EngagementHubScreen> createState() => _EngagementHubScreenState();
@@ -26,9 +30,13 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     with SingleTickerProviderStateMixin {
   final _store = LocalProgressStore();
   final _api = EngagementApi();
-  final _preferences = SharedPreferencesAsync();
+  final _preferences = LocalGameKeyValueStore.instance;
   static const _snapshotPrefix = 'alabqari.engagement.snapshot.v1';
-  late final TabController _tabs = TabController(length: 8, vsync: this);
+  late final TabController _tabs = TabController(
+    length: 8,
+    initialIndex: widget.initialTabIndex.clamp(0, 7).toInt(),
+    vsync: this,
+  );
   Map<String, dynamic>? _snapshot;
   String? _error;
   bool _loading = true;
@@ -1023,20 +1031,48 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     ]);
   }
 
+  Future<void> _enablePushNotifications() async {
+    final playerId = _playerId;
+    final token = _token;
+    if (playerId == null || token == null) return;
+    final enabled = await PushNotificationService.instance.bind(
+      playerId: playerId,
+      accessToken: token,
+      deviceId: await _store.installationId(),
+      requestPermission: true,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(enabled
+          ? 'تم تفعيل إشعارات الجهاز.'
+          : 'لم يتم تفعيل الإشعارات. تحقق من إعدادات المتصفح أو الجهاز.'),
+    ));
+  }
+
   Widget _notificationsTab() {
     final items = List<Map<String, dynamic>>.from(
       (_snapshot?['notifications'] as List? ?? [])
           .map((row) => Map<String, dynamic>.from(row as Map)),
     );
-    if (items.isEmpty) {
-      return const Center(child: Text('لا توجد إشعارات حالياً.'));
-    }
-    return ListView.separated(
+    return ListView(
       padding: const EdgeInsets.all(16),
-      itemCount: items.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
-      itemBuilder: (context, index) {
-        final item = items[index];
+      children: [
+        if (AbqariFirebaseConfig.isConfigured && _token != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: OutlinedButton.icon(
+              onPressed: _enablePushNotifications,
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: const Text('تفعيل إشعارات الجهاز'),
+            ),
+          ),
+        if (items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Center(child: Text('لا توجد إشعارات حالياً.')),
+          )
+        else
+          ...items.map((item) {
         final unread = item['read_at'] == null;
         final date = DateTime.tryParse(item['created_at']?.toString() ?? '');
         return Card(child: ListTile(
@@ -1049,7 +1085,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           onTap: unread ? () => _markNotificationRead(item) : null,
           trailing: unread ? const Icon(Icons.circle, size: 9, color: AbqariColors.turquoise) : null,
         ));
-      },
+      }),
+      ],
     );
   }
 

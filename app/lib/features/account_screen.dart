@@ -9,6 +9,7 @@ import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
 import '../core/local_progress_store.dart';
+import '../core/push_notification_service.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'achievements_screen.dart';
@@ -254,6 +255,16 @@ class _AccountScreenState extends State<AccountScreen> {
       final id = raw?.toString() ?? '';
       if (id.isNotEmpty && id != 'null') {
         await _store.setActivePlayerId(id);
+        final accessToken = client.auth.currentSession?.accessToken;
+        if (accessToken != null) {
+          unawaited(() async {
+            await PushNotificationService.instance.bind(
+              playerId: id,
+              accessToken: accessToken,
+              deviceId: await _store.installationId(),
+            );
+          }());
+        }
         if (mounted) setState(() => _playerId = id);
         await _syncGuestProgress(id);
         await _refreshCloudSnapshot(id);
@@ -468,6 +479,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _signOut() async {
     unawaited(AppFeedback.back());
     try {
+      await PushNotificationService.instance.unbind();
       await _client?.auth.signOut();
       await _store.setActivePlayerId(null);
       if (mounted) {

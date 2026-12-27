@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'local_game_database.dart';
 
 import 'models.dart';
 
@@ -13,7 +13,7 @@ class LocalProgressStore {
   static const _streakPrefix = 'alabqari.streak.v1.';
   static const _installKey = 'alabqari.installation_id.v1';
   static const _activePlayerKey = 'alabqari.active_player.v1';
-  final SharedPreferencesAsync _prefs = SharedPreferencesAsync();
+  final LocalGameKeyValueStore _prefs = LocalGameKeyValueStore.instance;
 
   Future<String> _scope() async => (await _prefs.getString(_activePlayerKey)) ?? 'guest';
   String _progressKey(String scope) => '$_progressPrefix$scope';

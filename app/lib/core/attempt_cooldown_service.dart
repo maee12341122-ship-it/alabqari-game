@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import 'local_game_database.dart';
 
 /// Device-side fallback for the two-mistake / thirty-second retry rule.
 /// The server remains authoritative for signed-in players.
@@ -26,7 +26,7 @@ class AttemptCooldownService {
   static const int _maxSyncedHistoryRows = 200;
   static const Duration _retryBase = Duration(seconds: 5);
   static const Duration _retryCap = Duration(minutes: 15);
-  final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
+  final LocalGameKeyValueStore _preferences = LocalGameKeyValueStore.instance;
   static Future<void> _tail = Future<void>.value();
 
   Future<T> _serialize<T>(Future<T> Function() action) async {

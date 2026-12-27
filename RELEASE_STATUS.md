@@ -2,6 +2,14 @@
 
 **الحالة:** حزمة تطوير مكملة جزئياً وجاهزة للمراجعة والتطبيق على Staging، وليست إصداراً ثبتت جاهزيته للنشر الإنتاجي.
 
+## استكمال إضافي فوق آخر main — 27 ديسمبر 2026
+
+- أضيف مخزن لعب محلي واحد باستخدام Sembast: ملف دائم على Android وIndexedDB على Web، مع conditional imports حتى لا تدخل مكتبات IO في بناء Web. تُرحّل مفاتيح اللعب القديمة قبل حذفها من SharedPreferences؛ إعدادات العرض فقط تبقى هناك.
+- أضيف Firebase Messaging للـ Flutter Android/Web مع طلب موافقة اللاعب بشكل صريح من تبويب الإشعارات، وتسجيل token وتحديثه وإلغاء التسجيل عند الخروج، والتعامل مع فتح الإشعار.
+- أضيف Firebase Admin sender اختياري في Backend، يعتمد فقط على حساب خدمة موجود في بيئة الخادم. أضيفت Migration `0039_fcm_device_registration_and_push_delivery.sql` بطابور مستقل لكل notification/device، وصلاحيات Service Role فقط، وإعادة محاولة، وتعطيل رموز الأجهزة غير الصالحة.
+- أضيف Web service-worker template يُولّد أثناء Codemagic فقط عند وجود إعدادات Firebase العامة، وملف تعليمات `docs/PUSH_NOTIFICATIONS_SETUP_AR.md`.
+- اختبارات FCM unit الجديدة: `backend/test/push.test.js`، ومدقق الإصدار أصبح يتحقق من 39 Migration وبنية مخزن اللعب وPush.
+
 ## ما أُنجز في دورة التطوير الحالية
 
 - كتالوج من 10 عوالم و1,000 مرحلة. يحتوي كل عالم الآن محركات اللعب الـ11 المدعومة، ولا تتكرر نفس الآلية في مرحلتين متتاليتين.
@@ -26,14 +34,16 @@
 
 - Flutter: `app/assets/content/levels.json`, `app/lib/core/api_client.dart`, `app/lib/core/attempt_cooldown_service.dart`, `app/lib/features/home_screen.dart`, `app/lib/features/account_screen.dart`, `app/lib/features/store_screen.dart`, `app/test/attempt_cooldown_service_test.dart`.
 - Backend/Admin: `backend/src/app.js`, `backend/src/engagement_routes.js`, `admin/src/main.js`, `admin/src/styles.css`.
-- قاعدة البيانات: migrations `0034` إلى `0038`.
+- قاعدة البيانات: migrations `0034` إلى `0039`.
 - أدوات التحقق والوثائق: `scripts/validate_release.mjs`, `README.md`, `DO_THIS_FIRST_AR.md`, `RELEASE_STATUS.md`, `docs/IMPLEMENTATION_REPORT_AR.md`.
 
 ## الاختبارات التي نُفذت فعلياً في بيئة العمل
 
-- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم مقبول من Backend، 11 محركاً في كل عالم، ولا تكرار محرك متجاور، و38 ترحيلاً متسلسلاً.
-- `npm --prefix backend run check`: ناجح.
-- اختبارات Node المستقلة `catalog_scale`, `evaluate`, `tournament_rules`, `engagement_routes`: **38/38 ناجحة**.
+- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم مقبول من Backend، 11 محركاً في كل عالم، ولا تكرار محرك متجاور، و39 ترحيلاً متسلسلاً.
+- `npm --prefix backend run check`: ناجح لفحوص صياغة ملفات Backend (بما فيها `src/push.js`).
+- `node --test backend/test/push.test.js`: **5/5 ناجحة**؛ تشمل تعطيل FCM دون إعدادات، نجاح الإرسال، تعطيل token غير صالح، عدم وجود جهاز، وإعادة محاولة أخطاء Firebase المؤقتة.
+- `node --check` نجح لـ `backend/src/push.js`, `backend/src/server.js`, `backend/src/engagement_routes.js`, `scripts/configure_firebase_web.mjs`, `backend/test/push.test.js`, و`scripts/validate_release.mjs`.
+- اختبارات Node المستقلة الحالية `catalog_scale`, `engagement_routes`, `evaluate`, `push`, `tournament_rules`: **43/43 ناجحة**؛ اختبار Push وحده **5/5** ضمن هذه المجموعة.
 - `node --check admin/src/main.js`: ناجح.
 - `node --check scripts/validate_release.mjs`: ناجح.
 - تم تحليل YAML بواسطة PyYAML `safe_load`، ثم تشغيل `bash -n` لكل كتلة shell مستخرجة من Workflow؛ جميع الكتل الثماني اجتازت فحص الصياغة.
@@ -42,17 +52,17 @@
 ## ما لم يتم تشغيله أو إثباته
 
 - Flutter SDK/Dart غير متوفرين في بيئة العمل: لم يتم تشغيل `flutter analyze` أو `flutter test`، بما في ذلك اختبار Outbox الجديد. لذلك تغييرات Dart لم تُثبت بعملية compile محلية.
-- `backend/node_modules` غير مثبتة: `npm test` شغّل 39 اختباراً؛ نجح 38 وفشل ملف `test/account_deletion.test.js` قبل بدء الاختبار لأن Express غير موجود (`ERR_MODULE_NOT_FOUND`). الاختبارات الـ38 الناجحة مجموعة مستقلة لا تستورد تطبيق Express.
+- `npm --prefix backend test`: شغّل 44 اختباراً؛ نجح 43 وفشل ملف `test/account_deletion.test.js` قبل بدء اختباراته بسبب عدم تثبيت `express` (`ERR_MODULE_NOT_FOUND`). مجموعة الاختبارات الأخرى المستقلة نجحت 43/43؛ لا تعتبر مجموعة Backend الكاملة ناجحة.
 - Vite واعتماديات Admin غير مثبتة: لم يتم بناء لوحة الإدارة (`npm run build`).
-- PostgreSQL/psql أو Supabase Staging غير متصل: لم تنفذ migrations `0034`–`0038` فعلياً، ولم تختبر RLS أو RPC أو التزامن على قاعدة حقيقية.
+- PostgreSQL/psql أو Supabase Staging غير متصل: لم تنفذ migrations `0034`–`0039` فعلياً، ولم تختبر RLS أو RPC أو التزامن على قاعدة حقيقية.
 - لم يتم بناء APK/AAB أو Web Release ولم يتم الاختبار الفعلي على هاتف/متصفح.
 - لم تُنفذ قائمة تدقيق الويب ذات البنود الـ18 بواسطة جلسة متصفح منشورة؛ تمت مراجعة بنية ملفات الموقع ووجود ملفات favicon وOG و404 فقط.
 - لم تُختبر وظائف لوحة الإدارة الحية ضد حسابات أدوار فعلية.
 
 ## نواقص باقية قبل اعتبار المشروع مكتملاً
 
-1. **قاعدة محلية موحدة:** تخزين التقدم والأرصدة المحلية لا يزال يستخدم `SharedPreferencesAsync` وصندوق عمليات JSON؛ لم تتم ترقيته إلى SQLite/Isar. هذا يعني أن شرط قاعدة بيانات محلية واحدة موحدة لم يكتمل.
-2. **FCM/APNs:** الإشعارات المنفذة هي إشعارات داخل صندوق اللعبة. Push للهاتف يتطلب مزوداً ورموز أجهزة وخدمة إرسال لم تضبط بعد.
+1. **قاعدة اللعب المحلية:** نُقلت بيانات اللعب المحددة إلى Sembast واحد (File DB على Android وIndexedDB على Web)، لكن Flutter Analyze/Tests والبناء لم يثبتوا سلامة التكامل حتى الآن، ولا تزال تفضيلات العرض البسيطة تستخدم SharedPreferences.
+2. **FCM الحي:** أضيفت البنية البرمجية وMigration وDevice APIs، لكن لا يمكن إرسال Push فعلي قبل تهيئة مشروع Firebase وقيم التطبيق العامة وVAPID وحساب الخدمة السري، ثم تطبيق 0039 واختبار الأجهزة. iOS/APNs غير مستهدف في هذا التحديث.
 3. **الهوية ثلاثية الأبعاد للشخصيات:** كتالوج الشخصيات والإكسسوارات وعمليات الملكية والتجهيز موجودة، لكن لا تتوفر أصول كرتونية ثلاثية الأبعاد مكتملة للشخصيات الثماني. تستخدم الواجهة رموزاً تعبيرية وبعض الصور الموجودة (أربع شخصيات).
 4. **عناصر المتجر المتقدمة:** توجد حقول تجهيز متعددة، لكن عرض وتخصيص بعض الإكسسوارات والمؤثرات داخل واجهة اللعب يحتاج استكمالاً بصرياً.
 5. **تحقق النشر:** يلزم تشغيل البناء والاختبارات Flutter/Admin/Android/Web، وتطبيق SQL على Staging، واختبار RLS وعزل الحسابات وعمليات الشراء/المكافآت عملياً.
@@ -62,7 +72,8 @@
 
 - Flutter: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `API_BASE_URL`.
 - Admin: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_API_BASE_URL`.
-- Backend فقط: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`.
+- Backend فقط: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` أو `GOOGLE_APPLICATION_CREDENTIALS`.
+- Codemagic public Firebase client settings: `FIREBASE_API_KEY`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_WEB_APP_ID`, `FIREBASE_WEB_VAPID_KEY`، والحقول الاختيارية الموضحة في `docs/PUSH_NOTIFICATIONS_SETUP_AR.md`.
 - إعداد Email OTP وCustom SMTP في Supabase Auth.
 - إعداد Keystore دائم في Codemagic لإصدار AAB.
 - إعداد FCM/APNs لاحقاً عند طلب Push للهاتف.
@@ -71,3 +82,8 @@
 ## حالة GitHub
 
 لم يتم رفع أي ملف أو تنفيذ commit أو push إلى GitHub. الحزمة محلية فقط ليرفعها صاحب المستودع يدوياً بعد المراجعة.
+
+
+## Migration 0039 — Firebase Push
+
+`0039_fcm_device_registration_and_push_delivery.sql` تضيف جدول رموز الأجهزة وسجل إرسال Push مع سجل مستقل لكل notification/device. تخفي الجداول عن `anon` و`authenticated`، وتقيّد RPCs بدور `service_role`، وتتحقق من ملكية اللاعب بواسطة Backend قبل استدعاء التسجيل. يسجل الجهاز غير المقروءات الحديثة عند التسجيل، ويعطّل النظام رموز FCM غير الصالحة ويعيد المحاولات المؤقتة بتدرج. الترحيل لم يُشغّل على Supabase Staging؛ يجب تطبيقه بعد 0038 بعد backup ثم اختبار RLS وRPC في Staging.

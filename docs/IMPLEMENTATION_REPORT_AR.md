@@ -92,6 +92,7 @@
 | 0036 | قراءة إدارية للمواسم وRPC إدارة الموسم مع سجل تدقيق | فحص ساكن فقط؛ لم ينفذ على PostgreSQL |
 | 0037 | idempotency لجدولة الإشعارات وقفل صف المحفظة عند مطالبة المكافأة | فحص ساكن فقط؛ لم ينفذ على PostgreSQL |
 | 0038 | إضافة triggers لتدقيق تعديل تعريفات المهام وتلميحات المراحل | فحص ساكن فقط؛ لم ينفذ على PostgreSQL |
+| 0039 | تسجيل أجهزة Android/Web وطابور إرسال Push لكل إشعار وجهاز مع RLS وRPC مقيّدة | فحص ساكن واختبارات Backend؛ لم ينفذ على PostgreSQL |
 
 **مهم:** لا تعِد تشغيل migration مطبقة. اعرف آخر نسخة مطبقة من مشروع Supabase، خذ نسخة احتياطية، وطبق الباقي تصاعدياً على Staging.
 
@@ -101,7 +102,7 @@
 
 - `node scripts/validate_release.mjs` — تحقق من 10 عوالم و1,000 مرحلة وتقييم 1,000/1,000 و11 محركاً لكل عالم وتسلسل 38 migration.
 - `npm --prefix backend run check`.
-- اختبارات Node المستقلة: `catalog_scale`, `evaluate`, `tournament_rules`, `engagement_routes` — 38/38.
+- اختبارات Node المستقلة في دورة سابقة: `catalog_scale`, `evaluate`, `tournament_rules`, `engagement_routes` — 38/38 (التحقق الحالي بعد إضافة FCM موثق في الملحق الأخير من هذا التقرير).
 - `node --check admin/src/main.js`.
 - `node --check scripts/validate_release.mjs`.
 - YAML `safe_load` نجح، و8 أوامر shell مستخرجة من Workflow اجتازت `bash -n`.
@@ -110,7 +111,7 @@
 
 - `flutter analyze`, `flutter test`, Android APK/AAB، Web Release: Flutter/Dart SDK غير متوفر.
 - اختبار `attempt_cooldown_service_test.dart` المحدث: لم يمكن تشغيله لغياب Flutter SDK.
-- Backend `npm test` الكامل: شغّل 39 اختباراً؛ نجح 38 وفشل ملف `test/account_deletion.test.js` قبل بدء الاختبار بسبب عدم تثبيت `express` (`ERR_MODULE_NOT_FOUND`). لذلك لا تُعد المجموعة الكاملة ناجحة.
+- Backend `npm test` في الدورة السابقة: شغّل 39 اختباراً؛ نجح 38 وفشل ملف `test/account_deletion.test.js` قبل بدء الاختبار بسبب عدم تثبيت `express` (`ERR_MODULE_NOT_FOUND`). أرقام التحقق الأحدث موثقة في ملحق 27 ديسمبر 2026 أدناه.
 - `admin npm run build`: Vite واعتماديات Admin غير مثبتة.
 - Postgres/Supabase migration execution، RLS، عزل حسابات، اختبار concurrency والشراء والمكافآت الحقيقية: لا توجد Staging متصلة.
 - فحص الويب الثمانية عشر على موقع منشور وهاتف/متصفح: لم ينفذ فعلياً.
@@ -137,3 +138,107 @@
 ## 8. حالة GitHub
 
 لم يتم تعديل GitHub أو تنفيذ commit أو push. استخدم ZIP اليدوي بعد مراجعته وتطبيق migrations والاختبارات المذكورة أعلاه.
+
+
+# استكمال إضافي بعد فحص GitHub HEAD — 27 ديسمبر 2026
+
+## نقطة الأساس
+
+تم التحقق من المستودع `maee12341122-ship-it/alabqari-game` والفرع `main`. أحدث commit عند بدء هذه الدورة كان `d2592f7d921391449706012f0c56e470f8a6ae02`، وعدد عناصر شجرة GitHub كان 219، دون truncation. تمت مقارنة الحزمة السابقة مع الملفات الموجودة على `main`؛ الملفات السابقة موجودة بالفعل في المستودع، لذلك هذه الإضافة لا تعيد حزمها ما لم تتغير مرة أخرى.
+
+## ما أضيف في هذه الدورة
+
+### قاعدة اللعب المحلية الموحدة
+
+أضيف مخزن Sembast واحد تحت `app/lib/core/local_game_database.dart`، مع Factory منفصل بحسب المنصة:
+
+- Android/منصات Dart IO: ملف دائم داخل Application Support.
+- Flutter Web: IndexedDB عبر `sembast_web`.
+- Stub للمنصات التي لا تدعم التخزين في هذا المشروع.
+- تهاجر مفاتيح تقدم اللاعب والمحفظة والتتابع والمحاولات وOutbox والتلميحات ولقطات المنافسات من SharedPreferences إلى قاعدة اللعب. يتم نسخ القيم داخل Transaction أولاً، ثم حذف مفاتيح المصدر بعد نجاح الحفظ، مع marker يمنع تكرار الترحيل.
+- تبقى تفضيلات العرض والصوت والتباين البسيطة في SharedPreferences لأنها إعدادات واجهة وليست سجل تقدم أو محفظة.
+
+تم تحويل `LocalProgressStore` و`AttemptCooldownService` و`HintHeartService` ولقطة `EngagementHubScreen` إلى واجهة قاعدة اللعب المحلية الموحدة. أضيف اختبار Sembast داخل الذاكرة للقراءة والكتابة والحذف والقيم غير الموجودة.
+
+### Firebase Cloud Messaging
+
+أضيفت بنية Push لأجهزة Android وWeb:
+
+- Flutter يهيئ Firebase من قيم التطبيق العامة المحقونة عبر `--dart-define`، ولا يحتوي أي Service Account أو مفتاح Admin.
+- طلب إذن Push يظل بإجراء واضح من اللاعب داخل تبويب الإشعارات، وليس عند التشغيل دون طلب.
+- يتم تسجيل FCM token للجهاز بواسطة Backend بعد التحقق من جلسة المستخدم وملكية ملف اللاعب، وتتم محاولة إلغاء التسجيل وحذف token من الجهاز عند الخروج.
+- Backend يستعمل Firebase Admin فقط إذا ضبطت بيانات الاعتماد السرية في بيئة الخادم. عند عدم وجودها يستمر صندوق الإشعارات الداخلي ويظل Push معطلاً.
+- أضيف طابور تسليم مستقل لكل زوج إشعار/جهاز مع قفل/Lease، retries تصاعدية، وحالات نهائية، وتعطيل token غير الصالح.
+- أضيف مولد Service Worker للويب من template أثناء Codemagic فقط، ولا يتضمن ZIP الناتج أي إعداد Firebase فعلي أو مفاتيح سرية.
+- لم يتم استهداف iOS/APNs في هذا التحديث؛ المطلوب الحالي Android وWeb.
+
+## الملفات الجديدة في هذه الإضافة
+
+- `app/lib/core/firebase_config.dart`
+- `app/lib/core/local_game_database.dart`
+- `app/lib/core/platform/local_database_factory_io.dart`
+- `app/lib/core/platform/local_database_factory_stub.dart`
+- `app/lib/core/platform/local_database_factory_web.dart`
+- `app/lib/core/push_notification_service.dart`
+- `app/test/local_game_database_test.dart`
+- `app/tool/firebase-messaging-sw.js.template`
+- `backend/.env.example`
+- `backend/src/push.js`
+- `backend/test/push.test.js`
+- `docs/PUSH_NOTIFICATIONS_SETUP_AR.md`
+- `scripts/configure_firebase_web.mjs`
+- `supabase/migrations/0039_fcm_device_registration_and_push_delivery.sql`
+
+## الملفات المعدلة في هذه الإضافة
+
+- `DO_THIS_FIRST_AR.md`
+- `README.md`
+- `RELEASE_STATUS.md`
+- `codemagic.yaml`
+- `app/android/app/src/main/AndroidManifest.xml`
+- `app/lib/core/api_client.dart`
+- `app/lib/core/attempt_cooldown_service.dart`
+- `app/lib/core/hint_heart_service.dart`
+- `app/lib/core/local_progress_store.dart`
+- `app/lib/features/account_screen.dart`
+- `app/lib/features/engagement_hub_screen.dart`
+- `app/lib/main.dart`
+- `app/pubspec.yaml`
+- `backend/package.json`
+- `backend/src/engagement_routes.js`
+- `backend/src/server.js`
+- `scripts/validate_release.mjs`
+- هذا التقرير.
+
+## الترحيل الجديد
+
+`0039_fcm_device_registration_and_push_delivery.sql` ينشئ سجل أجهزة Push وطابور تسليم مستقلًا لكل إشعار/جهاز. الجداول مفعّل عليها RLS ولا تمنح `anon` أو `authenticated` صلاحية مباشرة؛ عمليات RPC مقيّدة بـ `service_role`. يتحقق Backend من ملكية اللاعب قبل استدعاء التسجيل. الترحيل يعتمد على جداول الإشعارات التي أنشأتها `0034`، ولذلك يجب تطبيقه بعد `0038`، وبعد أخذ نسخة احتياطية والتحقق من آخر نسخة مطبقة فعلياً.
+
+## نتائج التحقق في هذه الدورة
+
+- `node scripts/validate_release.mjs`: **نجح**؛ 10 عوالم، 1,000 مرحلة، قبول المقيّم 1,000/1,000، 39 migration، وبنود تحقق قاعدة اللعب المحلية وFCM.
+- `npm --prefix backend run check`: **نجح**؛ جميع ملفات Backend تشمل `push.js` اجتازت `node --check`.
+- `node --test backend/test/push.test.js`: **5/5 ناجحة**.
+- `node --test backend/test/catalog_scale.test.js backend/test/engagement_routes.test.js backend/test/evaluate.test.js backend/test/push.test.js backend/test/tournament_rules.test.js`: **43/43 ناجحة**.
+- `npm --prefix backend test`: شغّل 44 اختباراً، **43 ناجحاً وواحداً لم يبدأ** لأن `backend/node_modules` غير موجودة وحزمة `express` غير مثبتة عند تحميل `test/account_deletion.test.js` (`ERR_MODULE_NOT_FOUND`). لا أعد مجموعة Backend الكاملة ناجحة.
+- `npm --prefix admin run build`: **تعذر** لأن `vite` غير مثبت (`vite: not found`).
+- YAML: `PyYAML.safe_load` نجح، وفحص `bash -n` لكتل shell الثماني في `codemagic.yaml` نجح.
+- مولد Firebase Web: نجح توليد Service Worker باستخدام قيم عامة اختبارية، والتحقق من استبدال placeholders ورقم SDK، ثم حذف الملف الناتج التجريبي.
+- غير متوفر في بيئة العمل: Flutter/Dart وPostgreSQL/psql؛ لذلك لم تُشغّل Flutter Analyze/Test ولا APK/AAB/Web build، ولم تُنفّذ Migration 0039 أو تختبر RLS/RPC على Supabase Staging.
+
+## متطلبات خارجية قبل تشغيل Push
+
+1. إنشاء/اختيار مشروع Firebase وتسجيل تطبيق Android وWeb.
+2. ضبط القيم العامة `FIREBASE_API_KEY`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_WEB_APP_ID`, و`FIREBASE_WEB_VAPID_KEY` في Codemagic، والحقول الاختيارية الموضحة في `docs/PUSH_NOTIFICATIONS_SETUP_AR.md`.
+3. إعداد Backend secret `FIREBASE_SERVICE_ACCOUNT_JSON` أو اعتماد `GOOGLE_APPLICATION_CREDENTIALS` من مسار سري مركّب داخل الخادم، مع `FIREBASE_PROJECT_ID`.
+4. تطبيق Migration 0039 على Supabase Staging بعد Migration 0038، ثم نشر Backend واختبار التسجيل والإرسال وإلغاء التسجيل على أجهزة فعلية.
+
+## ما لا يزال غير مكتمل
+
+- لم يتم تشغيل Flutter Analyze/Test أو بناء Android/Web؛ ولذلك لا يمكن إصدار شهادة أن طبقة Sembast أو FCM Flutter قد اجتازت compilation على كل المنصات.
+- لم تنفذ Migration 0039 على قاعدة فعلية، ولم تثبت RLS أو RPC أو إرسال Firebase الحي.
+- FCM لن يعمل إنتاجياً قبل إضافة إعدادات Firebase المذكورة أعلاه.
+- لا تزال الأصول الفنية ثلاثية الأبعاد الأصلية للشخصيات الثماني غير متوفرة، وما زال بعض عرض الإكسسوارات والمؤثرات يحتاج تكاملاً بصرياً داخل مشاهد اللعب.
+- فحص الويب ذو 18 بنداً لم ينفذ على موقع منشور عبر متصفح فعلي.
+
+لم يجرِ أي commit أو push إلى GitHub. الحزمة الجديدة تسلّم الإضافة الحالية فقط مقارنة بالنسخة السابقة الموجودة بالفعل على `main`.

@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_config.dart';
+import 'core/local_game_database.dart';
+import 'core/firebase_config.dart';
+import 'core/push_notification_service.dart';
 import 'core/auth_recovery.dart';
 import 'core/app_settings.dart';
 import 'core/theme.dart';
@@ -12,6 +15,16 @@ import 'features/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Open the durable local database and migrate gameplay records from the old
+  // SharedPreferences store before constructing any player-facing screens.
+  await LocalGameDatabase.instance;
+  if (AbqariFirebaseConfig.isConfigured) {
+    // Register the FCM background handler before runApp; all network failures
+    // are non-fatal and do not block the offline-first application shell.
+    await PushNotificationService.instance
+        .initialize()
+        .timeout(const Duration(seconds: 4), onTimeout: () => false);
+  }
   await AppSettingsController.instance
       .load()
       .timeout(const Duration(seconds: 3), onTimeout: () {});
@@ -55,6 +68,7 @@ class AbqariApp extends StatelessWidget {
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
+        navigatorKey: PushNotificationService.navigatorKey,
         navigatorObservers: [AppFeedbackNavigatorObserver()],
         theme: buildAbqariTheme(highContrast: settings.highContrast),
         darkTheme: buildAbqariDarkTheme(highContrast: settings.highContrast),

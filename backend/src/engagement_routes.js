@@ -42,6 +42,19 @@ const adminPlayerStatusSchema = z.object({
   reason: z.string().trim().min(3).max(250),
 }).strict();
 
+const pushDeviceRegisterSchema = z.object({
+  playerId: z.string().uuid(),
+  deviceId: z.string().uuid(),
+  token: z.string().trim().min(20).max(4096),
+  platform: z.enum(['android', 'web']),
+}).strict();
+
+const pushDeviceUnregisterSchema = z.object({
+  playerId: z.string().uuid(),
+  deviceId: z.string().uuid(),
+  token: z.string().trim().min(20).max(4096),
+}).strict();
+
 
 
 let admobVerifierKeyCache = { expiresAt: 0, keys: new Map() };
@@ -914,6 +927,52 @@ export function createEngagementRouter({ supabase, requireUser, ownedPlayer }) {
     } catch (error) {
       next(error);
     }
+  });
+
+  router.post('/devices/register', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = pushDeviceRegisterSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_push_device' });
+      const { playerId, deviceId, token, platform } = parsed.data;
+      if (!(await ownedPlayer(req.user.id, playerId))) {
+        return res.status(403).json({ error: 'player_not_owned' });
+      }
+      const { data, error } = await supabase.rpc('register_player_push_device', {
+        p_parent_user_id: req.user.id,
+        p_player_id: playerId,
+        p_device_id: deviceId,
+        p_platform: platform,
+        p_fcm_token: token,
+      });
+      if (error) {
+        if (error.code === '42501') return res.status(403).json({ error: 'player_not_owned' });
+        if (error.code === '22023') return res.status(400).json({ error: 'invalid_push_device' });
+        throw error;
+      }
+      return res.status(200).json({ ok: true, registered: Boolean(data) });
+    } catch (error) { next(error); }
+  });
+
+  router.post('/devices/unregister', actionLimiter, requireUser, async (req, res, next) => {
+    try {
+      const parsed = pushDeviceUnregisterSchema.safeParse(req.body);
+      if (!parsed.success) return res.status(400).json({ error: 'invalid_push_device' });
+      const { playerId, deviceId, token } = parsed.data;
+      if (!(await ownedPlayer(req.user.id, playerId))) {
+        return res.status(403).json({ error: 'player_not_owned' });
+      }
+      const { data, error } = await supabase.rpc('unregister_player_push_device', {
+        p_parent_user_id: req.user.id,
+        p_player_id: playerId,
+        p_device_id: deviceId,
+        p_fcm_token: token,
+      });
+      if (error) {
+        if (error.code === '42501') return res.status(403).json({ error: 'player_not_owned' });
+        throw error;
+      }
+      return res.json({ ok: true, unregistered: data === true });
+    } catch (error) { next(error); }
   });
 
   return router;
