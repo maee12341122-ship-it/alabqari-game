@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { evaluateLevel, evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion, resolvePatternAnswer, resolveMazeSolution } from '../backend/src/evaluate.js';
+import { evaluateLevel, evaluateArithmeticExpression, rotateSpatialCells, resolveDeductionConclusion, resolvePatternAnswer, resolveMazeSolution, resolveSpotDifferenceCells, resolveCodeBreakerAnswer } from '../backend/src/evaluate.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -37,7 +37,7 @@ assert(classificationWorld?.mode_key === 'matching', 'classification world must 
 const adventureWorld = catalog.worlds.find((world) => world.slug === 'adventure');
 assert(adventureWorld?.mode_key === 'ordering', 'adventure world must retain its mode key');
 
-const supportedEngines = ['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'];
+const supportedEngines = ['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'];
 for (const world of catalog.worlds) {
   const levels = [...world.levels].sort((a, b) => a.level_number - b.level_number);
   const kinds = levels.map((level) => level.content.kind);
@@ -57,7 +57,7 @@ for (const world of catalog.worlds) {
     assert(Number.isInteger(level.level_number) && level.level_number > 0, `${world.slug}: invalid level number`);
     assert(typeof level.title_ar === 'string' && level.title_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing title`);
     const content = level.content;
-    assert(['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'].includes(content.kind), `unsupported content kind ${content.kind}`);
+    assert(supportedEngines.includes(content.kind), `unsupported content kind ${content.kind}`);
     assert(typeof content.instruction_ar === 'string' && content.instruction_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing instruction`);
     if (content.kind === 'choice') {
       assert(Array.isArray(content.options) && content.options.length >= 3, `${world.slug}/${level.level_number}: expected at least three choices`);
@@ -85,6 +85,17 @@ for (const world of catalog.worlds) {
       assert(result.valid, `${world.slug}/${level.level_number}: invalid arithmetic expression`);
       assert(typeof content.answer === 'string' && /^-?(?:\d+(?:\.\d+)?|\.\d+)$/.test(content.answer), `${world.slug}/${level.level_number}: invalid arithmetic answer`);
       assert(result.valid && Math.abs(result.value - Number(content.answer)) <= 1e-9, `${world.slug}/${level.level_number}: arithmetic answer does not match the expression`);
+    }
+    if (content.kind === 'spot_difference') {
+      const expected = resolveSpotDifferenceCells(content);
+      assert(expected !== null, `${world.slug}/${level.level_number}: invalid spot-difference grid`);
+      assert(content.reference_tiles.length === content.grid_size * content.grid_size, `${world.slug}/${level.level_number}: incomplete reference grid`);
+      assert(content.target_tiles.length === content.grid_size * content.grid_size, `${world.slug}/${level.level_number}: incomplete comparison grid`);
+    }
+    if (content.kind === 'code_breaker') {
+      const answer = resolveCodeBreakerAnswer(content);
+      assert(answer !== null, `${world.slug}/${level.level_number}: code-breaker clues must have exactly one solution`);
+      assert(content.code_length === 4 && new Set(content.answer).size === 4, `${world.slug}/${level.level_number}: code breaker must use four different digits`);
     }
     if (content.kind === 'maze') {
       const solution = resolveMazeSolution(content);
@@ -132,8 +143,10 @@ for (const world of catalog.worlds) {
 
 const evaluationSubmission = (content) => {
   switch (content.kind) {
-    case 'choice': case 'word': case 'sequence': case 'arithmetic': case 'pattern': case 'deduction': case 'spatial':
+    case 'choice': case 'word': case 'sequence': case 'arithmetic': case 'pattern': case 'deduction':
       return { answer: content.answer };
+    case 'spot_difference': return { differences: content.difference_indices, mistakes: 0 };
+    case 'code_breaker': return { code: content.answer, mistakes: 0 };
     case 'ordering': return { order: content.answer };
     case 'matching': return { matches: content.pairs.map((pair) => ({ left: pair.left, right: pair.right })), mistakes: 0 };
     case 'memory': return { matchedPairs: content.pairs.length, mistakes: 0 };
@@ -453,13 +466,29 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 43, `expected 43 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 45, `expected 45 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, admin audit, FCM push, and FID migration must be ordered');
-assert(migrations[40] === '0041_authenticated_game_rpcs.sql', 'migration 0041 must retain the authenticated game RPC entry points');
-assert(migrations[41] === '0042_engagement_snapshot_rpc.sql', 'migration 0042 must install the engagement snapshot after the owned-player RPC');
-assert(migrations[42] === '0043_admin_audit_level_content_ids.sql', 'migration 0043 must contain the admin audit entity-id correction');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0043');
+assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
+assert(migrations[41].startsWith('0042_engagement_snapshot_rpc.sql'), 'engagement snapshot migration must remain 0042');
+assert(migrations[42].startsWith('0043_admin_audit_level_content_ids.sql'), 'admin audit entity ID correction must be 0043');
+assert(migrations[43].startsWith('0044_replace_spatial_and_maze_engines.sql'), 'replacement puzzle engine migration must be 0044');
+assert(migrations[44].startsWith('0045_world_friend_challenges.sql'), 'world friend challenge migration must be 0045');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0045');
+const realtimeHomeSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
+const realtimeHubSource = fs.readFileSync(path.join(root, 'app/lib/features/engagement_hub_screen.dart'), 'utf8');
+for (const table of ['player_wallets', 'player_progress', 'player_task_progress', 'player_achievements', 'player_notifications', 'season_player_scores', 'challenge_results', 'friend_challenge_entries']) {
+  assert(realtimeHomeSource.includes(`'${table}'`) || realtimeHubSource.includes(`'${table}'`), `Flutter Realtime subscriptions must include ${table}`);
+}
+for (const table of ['friend_challenges', 'tournament_participants', 'tournament_round_entries', 'tournaments', 'tournament_rounds']) {
+  assert(realtimeHubSource.includes(`'${table}'`), `Engagement hub Realtime subscriptions must include ${table}`);
+}
+for (const table of ['game_worlds', 'game_modes', 'game_levels', 'level_content']) {
+  assert(realtimeHomeSource.includes(`'${table}'`), `Home catalog must refresh from live ${table} changes`);
+}
+const engagementApiSource = fs.readFileSync(path.join(root, 'app/lib/core/engagement_api.dart'), 'utf8');
+assert(engagementApiSource.includes('alabqari_create_friend_challenge_v2') && engagementApiSource.includes("'p_world_id': worldId"), 'Friend challenge API must support choosing a complete world');
+assert(realtimeHubSource.includes("'مرحلة واحدة'") && realtimeHubSource.includes("'عالم كامل'"), 'Friend challenge UI must allow a single stage or a complete world');
 const adminRewardsSql = fs.readFileSync(path.join(migrationsDir, migrations[33]), 'utf8');
 const engineMixSql = fs.readFileSync(path.join(migrationsDir, migrations[34]), 'utf8');
 const leaderboardSql = fs.readFileSync(path.join(migrationsDir, migrations[35]), 'utf8');
@@ -467,6 +496,9 @@ const idempotencySql = fs.readFileSync(path.join(migrationsDir, migrations[36]),
 const adminAuditCoverageSql = fs.readFileSync(path.join(migrationsDir, migrations[37]), 'utf8');
 const pushDeliveryMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[38]), 'utf8');
 const pushFidMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[39]), 'utf8');
+const replacementEnginesSql = fs.readFileSync(path.join(migrationsDir, migrations[43]), 'utf8');
+const worldFriendChallengesSql = fs.readFileSync(path.join(migrationsDir, migrations[44]), 'utf8');
+assert(worldFriendChallengesSql.includes("interval '7 days'") && worldFriendChallengesSql.includes("interval '48 hours'"), 'World challenges must have a longer completion window than single-stage challenges');
 assert(adminRewardsSql.includes('admin_notification_jobs') && adminRewardsSql.includes('player_notifications'), 'admin migration must create a scheduled in-app notification inbox');
 assert(adminRewardsSql.includes('claim_world_pair_reward') && adminRewardsSql.includes('admin_adjust_player_wallet'), 'admin migration must expose idempotent reward and audited wallet RPCs');
 assert(adminRewardsSql.includes('cosmetic_ocean_octopus') && adminRewardsSql.includes('cosmetic_ocean_phoenix'), 'admin migration must seed the new ocean character catalog');
@@ -510,15 +542,8 @@ const workerTemplate = fs.readFileSync(path.join(root, 'app/tool/firebase-messag
 assert(workerTemplate.includes('firebase-messaging-compat.js') && workerTemplate.includes('onBackgroundMessage'), 'Web Push must ship a build-time Firebase service worker template');
 const firebaseSetupScript = fs.readFileSync(path.join(root, 'scripts/configure_firebase_web.mjs'), 'utf8');
 assert(firebaseSetupScript.includes('FIREBASE_WEB_VAPID_KEY') && firebaseSetupScript.includes('firebase-messaging-sw.js'), 'Web Push setup must configure the worker only from public Firebase settings');
-const engineMixRows = [...engineMixSql.matchAll(/\('([0-9a-f-]{36})'::uuid, '(\{.*?\})'::jsonb\)/gs)];
-assert(engineMixRows.length === 1000, `engine mixing migration must include 1,000 level payloads, found ${engineMixRows.length}`);
-const mixedSqlMap = new Map();
-for (const [, levelId, rawJson] of engineMixRows) {
-  let parsed;
-  try { parsed = JSON.parse(rawJson.replace(/''/g, "'")); } catch { fail(`engine mixing migration has invalid JSON for ${levelId}`); continue; }
-  mixedSqlMap.set(levelId, JSON.stringify(parsed));
-}
-for (const level of allLevels) assert(mixedSqlMap.get(level.id) === JSON.stringify(level.content), `engine mixing SQL payload differs from catalog for ${level.id}`);
+assert(worldFriendChallengesSql.includes('friend_challenge_entries') && worldFriendChallengesSql.includes("scope='world'") && worldFriendChallengesSql.includes('alabqari_create_friend_challenge_v2'), 'friend challenge migration must support world-wide challenges and per-level entries');
+assert(worldFriendChallengesSql.includes('creator_completed_levels') && worldFriendChallengesSql.includes('opponent_completed_levels'), 'world challenges must track both players stage completion counts');
 
 assert(mazeSql.includes("slug='maze'") && mazeSql.includes("mode_key='maze'"), 'maze migration must rename the existing world and mode in place');
 assert(mazeSql.includes('recommended_min_age=case') && mazeSql.includes("'expert'::public.level_difficulty"), 'maze migration must update the server-side difficulty and recommended age bands');
@@ -534,6 +559,22 @@ for (const [, levelId, rawJson, checksum] of mazeSqlRows) {
   const catalogLevel = allLevels.find((level) => level.id === levelId);
   assert(Boolean(catalogLevel), `maze SQL stage id missing from offline catalog for ${levelId}`);
 }
+const replacementRows = [...replacementEnginesSql.matchAll(/\('([0-9a-f-]{36})'::uuid, '(\{.*?\})'::jsonb, '([0-9a-f]{64})'\)/gs)];
+assert(replacementRows.length === 110, `replacement migration must include 110 updated content rows, found ${replacementRows.length}`);
+let spotReplacementCount = 0;
+let codeReplacementCount = 0;
+for (const [, levelId, rawJson, checksum] of replacementRows) {
+  let sqlContent;
+  try { sqlContent = JSON.parse(rawJson); } catch { fail(`replacement migration has invalid JSON for ${levelId}`); continue; }
+  assert(createHash('sha256').update(rawJson, 'utf8').digest('hex') === checksum, `replacement content checksum mismatch for ${levelId}`);
+  const catalogLevel = allLevels.find((level) => level.id === levelId);
+  assert(Boolean(catalogLevel), `replacement SQL stage ID missing from offline catalog for ${levelId}`);
+  assert(JSON.stringify(catalogLevel?.content) === JSON.stringify(sqlContent), `replacement SQL content differs from the offline catalog for ${levelId}`);
+  if (sqlContent.kind === 'spot_difference') spotReplacementCount++;
+  if (sqlContent.kind === 'code_breaker') codeReplacementCount++;
+}
+assert(spotReplacementCount === 10 && codeReplacementCount === 100, `replacement migration must contain 10 spot-difference and 100 code-breaker levels; found ${spotReplacementCount}/${codeReplacementCount}`);
+assert(replacementEnginesSql.includes('content_version') && replacementEnginesSql.includes('preserved'), 'replacement migration must preserve content versions and player progress');
 assert(migrations[0].startsWith('0001_') && migrations[26].startsWith('0027_'), 'migration series must include the verified 0001–0027 base sequence');
 assert(cooldownSql.includes('get_level_attempt_cooldown') && cooldownSql.includes('record_level_attempt_failure') && cooldownSql.includes("interval '30 seconds'"), 'attempt cooldown migration must use a protected 30-second server lock');
 assert(idempotentFailuresSql.includes('level_attempt_failure_events') && idempotentFailuresSql.includes('request_id uuid primary key'), 'offline failed-answer outbox must have unique server idempotency keys');
@@ -577,7 +618,7 @@ assert(arithmeticSql.includes('on conflict (mode_id,level_number) do nothing') &
 assert(sequenceSql.includes("'kind\":'sequence'") || sequenceSql.includes('\"kind\":\"sequence\"'), 'sequence migration must seed sequence content');
 assert(fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8').includes(".order('level_number').limit(1000)"), 'admin level catalogue must support 1,000 levels');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes(".order('level_number').order('id').limit(1000)"), 'engagement catalogue must support 1,000 levels');
-assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spatial', 'maze', 'deduction', 'pattern'"), 'Admin must accept every active engine kind');
+assert(adminSource.includes("'memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'"), 'Admin must accept every active engine kind');
 assert(adminSource.includes("content.kind === 'matching'"), 'Admin must validate matching content');
 assert(adminSource.includes("content.kind === 'ordering'"), 'Admin must validate ordering content');
 assert(appSource.includes('OrderingGamePanel') && appSource.includes("kind == 'ordering'"), 'Flutter must render the ordering engine');
@@ -639,20 +680,21 @@ for (const file of ['app/assets/images/brand/app_icon.png', 'app/assets/images/b
 }
 assert(appSource.includes("if (kind == 'arithmetic')"), 'Flutter must provide arithmetic-specific hints');
 assert(adminSource.includes("content.kind === 'arithmetic'") && adminSource.includes('function evaluateArithmeticExpression'), 'Admin must validate arithmetic expressions and answers');
-assert(adminSource.includes("content.kind === 'spatial'") && adminSource.includes('function isValidSpatialContent'), 'Admin must retain spatial content validation');
-assert(adminSource.includes("content.kind === 'maze'") && adminSource.includes('function isValidMazeContent'), 'Admin must validate maze content before publishing');
+assert(adminSource.includes("content.kind === 'spot_difference'") && adminSource.includes('function isValidSpotDifferenceContent'), 'Admin must validate the replacement spot-difference engine');
+assert(adminSource.includes("content.kind === 'code_breaker'") && adminSource.includes('function isValidCodeBreakerContent'), 'Admin must validate the unique-solution code-breaker engine');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function evaluateArithmeticExpression'), 'Backend must use a safe arithmetic expression parser');
 assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('answer: z.string().max(100).optional()'), 'Backend submit schema must accept typed arithmetic answers');
 assert(appSource.includes('ArithmeticGamePanel') && appSource.includes("kind == 'arithmetic'"), 'Flutter must render the arithmetic engine');
-assert(appSource.includes('SpatialGamePanel') && appSource.includes("kind == 'spatial'"), 'Flutter must retain spatial reasoning in the Logic world');
-assert(appSource.includes('MazeGamePanel') && appSource.includes("kind == 'maze'"), 'Flutter must render the new maze engine');
-assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function rotateSpatialCells'), 'Backend must expose a deterministic spatial rotation function');
-assert(appSource.includes("if (kind == 'spatial')"), 'Flutter must provide spatial-specific hints');
+assert(appSource.includes('SpotDifferenceGamePanel') && appSource.includes("kind == 'spot_difference'"), 'Flutter must render the new spot-difference engine');
+assert(appSource.includes('CodeBreakerGamePanel') && appSource.includes("kind == 'code_breaker'"), 'Flutter must render the new treasure-code engine');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveSpotDifferenceCells'), 'Backend must validate exact difference positions');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveCodeBreakerAnswer'), 'Backend must validate unique code-breaker solutions');
+assert(fs.readFileSync(path.join(root, 'app/lib/features/hint_assistant.dart'), 'utf8').includes("case 'spot_difference'") && fs.readFileSync(path.join(root, 'app/lib/features/hint_assistant.dart'), 'utf8').includes("case 'code_breaker'"), 'Flutter must provide hints for both replacement engines');
 assert(adminSource.includes("'arithmetic'") && adminSource.includes("content.kind === 'arithmetic'"), 'Admin must accept and validate arithmetic content');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'arithmetic'"), 'Backend evaluator must support arithmetic content');
-assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'spatial'"), 'Backend evaluator must support spatial content');
-assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'maze'") && fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveMazeSolution'), 'Backend must validate maze routes server-side');
-assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('path: z.array(z.number().int().min(0).max(80))'), 'Backend must accept bounded maze path submissions');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'spot_difference'"), 'Backend evaluator must support spot-difference submissions');
+assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes("kind === 'code_breaker'"), 'Backend evaluator must support treasure-code submissions');
+assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('differences: z.array(z.number().int().min(0).max(15))') && fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('code: z.string().regex'), 'Backend must accept bounded replacement-engine submissions');
 assert(appSource.includes('DeductionGamePanel') && appSource.includes("kind == 'deduction'"), 'Flutter must render the deduction engine');
 assert(appSource.includes("if (kind == 'deduction')"), 'Flutter must provide offline deduction hints');
 assert(adminSource.includes("content.kind === 'deduction'") && adminSource.includes('function resolveDeductionConclusion'), 'Admin must validate structured deduction content');
@@ -668,7 +710,7 @@ const accountScreen = fs.readFileSync(path.join(root, 'app/lib/features/account_
 const adminMain = fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8');
 assert(oceanTheme.includes('static const purple = Color(0xFF7050B5)') && oceanTheme.includes('static const green = success'), 'Ocean palette must retain rare-item purple and compatibility aliases used by existing widgets');
 for (const token of ['0xFF0D2938', '0xFF153B4B', '0xFF16495B', '0xFF39C5BE', '0xFF80E5DA', '0xFFF3F9F8', '0xFF123443', '0xFFF5FBFC', '0xFF7050B5', '0xFFF5C65B', '0xFFFF936B']) assert(oceanTheme.includes(token), `Ocean palette is missing approved token ${token}`);
-assert(appSettings.includes("String _theme = 'system'") && appSettings.includes("?? 'system'"), 'new installs and invalid theme preferences must default to system theme');
+assert(appSettings.includes("String _theme = 'light'") && appSettings.includes('ThemeMode.light'), 'the app must use the unified light theme on every screen');
 for (const metric of ['_store.allProgress()', "_store.wallet()", '_store.streakDays()', '_store.hasPendingSync()']) {
   assert(accountScreen.includes(metric), `account dashboard must derive ${metric} from the local progress store`);
 }
