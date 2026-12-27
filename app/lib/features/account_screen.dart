@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/mascot_catalog.dart';
+import '../core/mascot_selection.dart';
+import '../core/app_bootstrap.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
@@ -57,7 +59,7 @@ class _AccountScreenState extends State<AccountScreen> {
   int _streakDays = 0;
 
   SupabaseClient? get _client {
-    if (!AppConfig.supabaseConfigured) return null;
+    if (!AppConfig.supabaseConfigured || !AppBootstrap.supabaseReady) return null;
     try {
       return Supabase.instance.client;
     } catch (_) {
@@ -68,33 +70,45 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void initState() {
     super.initState();
-    final client = _client;
-    if (client != null) {
-      _authSubscription = client.auth.onAuthStateChange.listen((state) {
-        if (state.event == AuthChangeEvent.signedIn) unawaited(_loadAccount());
-        if (state.event == AuthChangeEvent.signedOut && mounted) {
-          setState(() {
-            _accountEmail = null;
-            _playerId = null;
-            _playerName = null;
-            _avatarKey = null;
-            _activeCosmeticAvatarKey = null;
-            _activeCosmetics = const {};
-            _cloudSnapshotLoaded = false;
-            _syncPending = false;
-          });
-          unawaited(() async {
-            await _store.setActivePlayerId(null);
-            await _loadDashboard();
-          }());
-        }
-      });
-    }
+    AppBootstrap.revision.addListener(_onBootstrapChanged);
+    _attachAuthListener();
     unawaited(_loadAccount());
+  }
+
+  void _onBootstrapChanged() {
+    if (!mounted || !AppBootstrap.supabaseReady) return;
+    _attachAuthListener();
+    unawaited(_loadAccount());
+  }
+
+  void _attachAuthListener() {
+    if (_authSubscription != null) return;
+    final client = _client;
+    if (client == null) return;
+    _authSubscription = client.auth.onAuthStateChange.listen((state) {
+      if (state.event == AuthChangeEvent.signedIn) unawaited(_loadAccount());
+      if (state.event == AuthChangeEvent.signedOut && mounted) {
+        setState(() {
+          _accountEmail = null;
+          _playerId = null;
+          _playerName = null;
+          _avatarKey = null;
+          _activeCosmeticAvatarKey = null;
+          _activeCosmetics = const {};
+          _cloudSnapshotLoaded = false;
+          _syncPending = false;
+        });
+        unawaited(() async {
+          await _store.setActivePlayerId(null);
+          await _loadDashboard();
+        }());
+      }
+    });
   }
 
   @override
   void dispose() {
+    AppBootstrap.revision.removeListener(_onBootstrapChanged);
     _email.dispose();
     _code.dispose();
     unawaited(_authSubscription?.cancel());
@@ -182,14 +196,19 @@ class _AccountScreenState extends State<AccountScreen> {
       final row = rows[0] is Map ? Map<String, dynamic>.from(rows[0] as Map) : null;
       final settings = rows[1] is Map ? Map<String, dynamic>.from(rows[1] as Map) : null;
       if (row == null) return;
+      final avatarKey = row['avatar_key']?.toString();
+      final activeAvatarKey = settings?['active_cosmetic_key']?.toString();
       setState(() {
         _playerName = row['display_name']?.toString();
-        _avatarKey = row['avatar_key']?.toString();
-        _activeCosmeticAvatarKey = settings?['active_cosmetic_key']?.toString();
+        _avatarKey = avatarKey;
+        _activeCosmeticAvatarKey = activeAvatarKey;
         _activeCosmetics = settings?['active_cosmetics'] is Map
             ? (settings!['active_cosmetics'] as Map).map((key, value) => MapEntry(key.toString(), value.toString()))
             : const {};
       });
+      await MascotSelectionController.instance.setActiveMascot(
+        activeAvatarKey ?? avatarKey,
+      );
     } catch (_) {
       // Profile details are optional; local game progress remains available.
     }
@@ -510,9 +529,12 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  String? get _avatarAsset => AbqariMascotCatalog.assetForAvatar(_activeCosmeticAvatarKey ?? _avatarKey);
+  String get _effectiveAvatarKey => _activeCosmeticAvatarKey ??
+      _avatarKey ?? MascotSelectionController.instance.activeKey.value;
 
-  String? get _avatarModel => AbqariMascotCatalog.modelForAvatar(_activeCosmeticAvatarKey ?? _avatarKey);
+  String? get _avatarAsset => AbqariMascotCatalog.assetForAvatar(_effectiveAvatarKey);
+
+  String? get _avatarModel => AbqariMascotCatalog.modelForAvatar(_effectiveAvatarKey);
 
   Future<void> _previewEquippedCosmetic({
     required String label,
@@ -584,7 +606,7 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  String get _avatarEmoji => switch (_activeCosmeticAvatarKey ?? _avatarKey) {
+  String get _avatarEmoji => switch (_effectiveAvatarKey) {
         'ocean_octopus' => '🐙',
         'ocean_turtle' => '🐢',
         'ocean_whale_pirate' => '🐳',

@@ -1,8 +1,14 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/app_bootstrap.dart';
+import '../core/mascot_selection.dart';
+import '../core/local_game_database.dart';
 import '../core/local_progress_store.dart';
 import '../core/mascot_catalog.dart';
 import '../widgets/mascot_3d_preview.dart';
@@ -28,15 +34,22 @@ class _StoreScreenState extends State<StoreScreen> {
   Set<String> _owned = {};
   Map<String, dynamic> _activeCosmetics = {};
   String? _activeAvatar;
+  bool _offlineSnapshot = false;
 
   @override
   void initState() {
     super.initState();
+    AppBootstrap.revision.addListener(_onBootstrapChanged);
     _load();
+  }
+
+  void _onBootstrapChanged() {
+    if (mounted && AppBootstrap.supabaseReady) unawaited(_load());
   }
 
   @override
   void dispose() {
+    AppBootstrap.revision.removeListener(_onBootstrapChanged);
     _api.close();
     super.dispose();
   }
@@ -45,37 +58,83 @@ class _StoreScreenState extends State<StoreScreen> {
     setState(() {
       _loading = true;
       _error = null;
+      _offlineSnapshot = false;
     });
+    final playerId = await widget.store.activePlayerId();
+    final scope = playerId ?? 'guest';
+    final cacheKey = 'alabqari.store_snapshot.v1.$scope';
     try {
-      if (!AppConfig.supabaseConfigured) {
-        throw StateError('اتصال Supabase غير مهيأ. تحقق من إعدادات التطبيق في Codemagic.');
-      }
-      if (!AppConfig.apiConfigured) {
-        throw StateError('المتجر يحتاج إلى نشر الخادم الخلفي ثم ضبط API_BASE_URL في مجموعة ALABQARI_SUPABASE داخل Codemagic.');
+      if (!AppBootstrap.supabaseReady || !AppConfig.supabaseConfigured) {
+        throw StateError('المتجر يحتاج اتصالاً أولياً لتحميل المنتجات. يمكنك متابعة اللعب محلياً.');
       }
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
-      if (token == null) throw StateError('سجّل الدخول أولاً لعرض المتجر وحفظ مشترياتك.');
-      final playerId = await widget.store.activePlayerId();
+      if (token == null) throw StateError('سجّل الدخول لعرض مشتريات ملفك ومزامنتها.');
       if (playerId == null || playerId.isEmpty) {
         throw StateError('اختر ملف لاعب من صفحة الحساب أولاً.');
       }
-      final result = await _api.getCosmeticStore(accessToken: token, playerId: playerId);
+      final result = await _api.getCosmeticStore(accessToken: token, playerId: playerId)
+          .timeout(const Duration(seconds: 10));
       final rawProducts = result['products'];
+      final products = rawProducts is List
+          ? rawProducts.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : <Map<String, dynamic>>[];
+      final owned = (result['ownedProductIds'] as List? ?? const [])
+          .map((id) => id.toString()).toSet();
+      final activeCosmetics = result['activeCosmetics'] is Map
+          ? Map<String, dynamic>.from(result['activeCosmetics'] as Map)
+          : <String, dynamic>{};
+      final activeAvatar = result['activeCosmeticKey']?.toString() ?? activeCosmetics['avatar']?.toString();
+      final snapshot = <String, dynamic>{
+        'products': products,
+        'ownedProductIds': owned.toList(),
+        'activeCosmetics': activeCosmetics,
+        'activeCosmeticKey': activeAvatar,
+        'coinsBalance': (result['coinsBalance'] as num?)?.toInt() ?? 0,
+      };
+      await LocalGameKeyValueStore.instance.setString(cacheKey, jsonEncode(snapshot));
+      if (activeAvatar != null && activeAvatar.isNotEmpty) {
+        await MascotSelectionController.instance.setActiveMascot(activeAvatar);
+      }
       if (!mounted) return;
       setState(() {
         _playerId = playerId;
-        _products = rawProducts is List
-            ? rawProducts.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
-            : [];
-        _owned = (result['ownedProductIds'] as List? ?? const []).map((id) => id.toString()).toSet();
-        _activeCosmetics = result['activeCosmetics'] is Map
-            ? Map<String, dynamic>.from(result['activeCosmetics'] as Map)
-            : {};
-        _activeAvatar = result['activeCosmeticKey']?.toString();
+        _products = products;
+        _owned = owned;
+        _activeCosmetics = activeCosmetics;
+        _activeAvatar = activeAvatar;
         _coinsBalance = (result['coinsBalance'] as num?)?.toInt() ?? 0;
         _loading = false;
       });
     } catch (error) {
+      try {
+        final raw = await LocalGameKeyValueStore.instance.getString(cacheKey);
+        if (raw != null && raw.isNotEmpty) {
+          final cached = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+          final products = (cached['products'] as List? ?? const [])
+              .whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+          final activeCosmetics = cached['activeCosmetics'] is Map
+              ? Map<String, dynamic>.from(cached['activeCosmetics'] as Map)
+              : <String, dynamic>{};
+          final activeAvatar = cached['activeCosmeticKey']?.toString();
+          if (activeAvatar != null && activeAvatar.isNotEmpty) {
+            await MascotSelectionController.instance.setActiveMascot(activeAvatar);
+          }
+          if (!mounted) return;
+          setState(() {
+            _playerId = playerId;
+            _products = products;
+            _owned = (cached['ownedProductIds'] as List? ?? const []).map((id) => id.toString()).toSet();
+            _activeCosmetics = activeCosmetics;
+            _activeAvatar = activeAvatar;
+            _coinsBalance = (cached['coinsBalance'] as num?)?.toInt() ?? 0;
+            _offlineSnapshot = true;
+            _loading = false;
+          });
+          return;
+        }
+      } catch (_) {
+        // Fall through to the precise first-use/offline message below.
+      }
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -95,16 +154,31 @@ class _StoreScreenState extends State<StoreScreen> {
   }
 
   Future<void> _mutate(Map<String, dynamic> product, {required bool equip}) async {
+    if (_offlineSnapshot || !AppBootstrap.supabaseReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الشراء والتجهيز يحتاجان اتصالاً. المنتجات المحفوظة ظاهرة للمعاينة فقط.')),
+      );
+      return;
+    }
     final id = product['id']?.toString();
     final playerId = _playerId;
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
     if (id == null || playerId == null || token == null) return;
+    final grants = product['grants'] is Map
+        ? Map<String, dynamic>.from(product['grants'] as Map)
+        : <String, dynamic>{};
+    final slot = grants['slot_key']?.toString() ?? 'avatar';
+    final cosmeticKey = grants['cosmetic_key']?.toString();
+    var autoEquipped = false;
     setState(() => _busyProductId = id);
     try {
       if (equip) {
         await _api.equipCosmetic(accessToken: token, playerId: playerId, productId: id);
+        if (slot == 'avatar' && cosmeticKey != null) {
+          await MascotSelectionController.instance.setActiveMascot(cosmeticKey);
+        }
       } else {
-        final cost = ((product['grants'] as Map?)?['coins_cost'] as num?)?.toInt() ?? 0;
+        final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -118,12 +192,26 @@ class _StoreScreenState extends State<StoreScreen> {
         );
         if (confirmed != true) return;
         await _api.purchaseCosmetic(accessToken: token, playerId: playerId, productId: id);
+        // Player characters are equipped immediately after purchase, so the
+        // companion appears in the home/profile/game without another hidden step.
+        if (slot == 'avatar' && cosmeticKey != null) {
+          try {
+            await _api.equipCosmetic(accessToken: token, playerId: playerId, productId: id);
+            await MascotSelectionController.instance.setActiveMascot(cosmeticKey);
+            autoEquipped = true;
+          } catch (_) {
+            // Ownership is already safely recorded; the player can equip it later.
+          }
+        }
       }
       await _load();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(equip ? 'تم تجهيز العنصر.' : 'تم شراء العنصر وإضافته إلى مجموعتك.'),
-      ));
+      final message = equip
+          ? 'تم تجهيز العنصر.'
+          : autoEquipped
+              ? 'تم شراء الشخصية وتجهيزها. ستظهر معك في الواجهة والمراحل.'
+              : 'تم شراء العنصر وإضافته إلى مجموعتك.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyError(error))));
@@ -139,6 +227,8 @@ class _StoreScreenState extends State<StoreScreen> {
         ? Map<String, dynamic>.from(product['grants'] as Map)
         : <String, dynamic>{};
     final cosmeticKey = grants['cosmetic_key']?.toString();
+    final slot = grants['slot_key']?.toString() ?? 'avatar';
+    final isAvatar = slot == 'avatar';
     final asset = _mascotAssetForCosmetic(cosmeticKey);
     final model = AbqariMascotCatalog.modelForCosmetic(cosmeticKey);
     final emoji = grants['emoji']?.toString() ?? '🌊';
@@ -163,13 +253,20 @@ class _StoreScreenState extends State<StoreScreen> {
                   border: Border.all(color: AbqariColors.turquoise.withValues(alpha: 0.35)),
                 ),
                 alignment: Alignment.center,
-                child: hasRemoteImage
-                    ? Image.network(
-                        imageUrl!,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 82)),
+                child: isAvatar && model != null
+                    ? Mascot3DPreview(
+                        modelAsset: model,
+                        alt: product['title_ar']?.toString() ?? 'شخصية من مغامرة المحيط',
+                        posterAsset: asset,
+                        backgroundColor: AbqariColors.sky,
                       )
-                    : model != null
+                    : hasRemoteImage
+                        ? Image.network(
+                            imageUrl!,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 82)),
+                          )
+                        : model != null
                     ? Mascot3DPreview(
                         modelAsset: model,
                         alt: product['title_ar']?.toString() ?? 'شخصية من مغامرة المحيط',
@@ -194,7 +291,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 style: const TextStyle(color: AbqariColors.turquoise, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 4),
-              Text('صورة معاينة للعنصر', style: Theme.of(context).textTheme.bodySmall),
+              Text(isAvatar && model != null ? 'شخصيتك ثلاثية الأبعاد المتحركة' : model != null ? 'معاينة ثلاثية الأبعاد' : 'معاينة العنصر', style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
         ),
@@ -253,7 +350,18 @@ class _StoreScreenState extends State<StoreScreen> {
                           ]),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
+                      MascotCompanionPanel(
+                        initialMessage: 'هذه شخصيتك الحالية. بعد شراء شخصية جديدة سيتم تجهيزها تلقائياً.',
+                        compact: true,
+                      ),
+                      if (_offlineSnapshot) ...[
+                        const SizedBox(height: 8),
+                        const Text('تعرض هذه القائمة آخر نسخة محفوظة. يلزم الاتصال لإتمام الشراء أو التجهيز.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: AbqariColors.muted, fontSize: 11)),
+                      ],
+                      const SizedBox(height: 12),
                       Text('الشخصيات والإكسسوارات', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
                       const SizedBox(height: 8),
                       ..._products.map(_productCard),
@@ -275,6 +383,10 @@ class _StoreScreenState extends State<StoreScreen> {
     final emoji = grants['emoji']?.toString() ?? '🌊';
     final imageUrl = grants['image_url']?.toString();
     final hasRemoteImage = imageUrl != null && imageUrl.startsWith('https://');
+    final isAvatar = (grants['slot_key']?.toString() ?? 'avatar') == 'avatar';
+    final mascotKey = grants['cosmetic_key']?.toString();
+    final mascotAsset = _mascotAssetForCosmetic(mascotKey);
+    final mascotModel = AbqariMascotCatalog.modelForCosmetic(mascotKey);
     final busy = _busyProductId == id;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -297,27 +409,34 @@ class _StoreScreenState extends State<StoreScreen> {
                 borderRadius: BorderRadius.circular(18),
                 onTap: () => _previewProduct(product),
                 child: Center(
-                  child: hasRemoteImage
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(16),
-                          child: Image.network(
-                            imageUrl!,
-                            width: 70,
-                            height: 70,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 30)),
-                          ),
+                  child: isAvatar && mascotModel != null
+                      ? Mascot3DPreview(
+                          modelAsset: mascotModel,
+                          alt: product['title_ar']?.toString() ?? 'شخصية العبقري',
+                          posterAsset: mascotAsset,
+                          backgroundColor: AbqariColors.sky,
                         )
-                      : _mascotAssetForCosmetic(grants['cosmetic_key']?.toString()) == null
-                      ? Text(emoji, style: const TextStyle(fontSize: 30))
-                      : Padding(
-                          padding: const EdgeInsets.all(2),
-                          child: Image.asset(
-                            _mascotAssetForCosmetic(grants['cosmetic_key']?.toString())!,
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 30)),
-                          ),
-                        ),
+                      : hasRemoteImage
+                          ? ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: Image.network(
+                                imageUrl!,
+                                width: 70,
+                                height: 70,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 30)),
+                              ),
+                            )
+                          : mascotAsset == null
+                              ? Text(emoji, style: const TextStyle(fontSize: 30))
+                              : Padding(
+                                  padding: const EdgeInsets.all(2),
+                                  child: Image.asset(
+                                    mascotAsset,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 30)),
+                                  ),
+                                ),
                 ),
               ),
             ),
@@ -334,12 +453,12 @@ class _StoreScreenState extends State<StoreScreen> {
             const Icon(Icons.check_circle_rounded, color: Colors.green)
           else if (owned)
             OutlinedButton(
-              onPressed: busy ? null : () => _mutate(product, equip: true),
+              onPressed: busy || _offlineSnapshot ? null : () => _mutate(product, equip: true),
               child: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('تجهيز'),
             )
           else
             FilledButton(
-              onPressed: busy || cost > _coinsBalance ? null : () => _mutate(product, equip: false),
+              onPressed: busy || _offlineSnapshot || cost > _coinsBalance ? null : () => _mutate(product, equip: false),
               child: busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('شراء'),
             ),
         ]),

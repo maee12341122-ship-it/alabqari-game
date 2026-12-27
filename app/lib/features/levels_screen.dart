@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/api_client.dart';
 import '../core/app_settings.dart';
 import '../core/app_config.dart';
+import '../core/app_bootstrap.dart';
 import '../core/attempt_cooldown_service.dart';
 import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
@@ -39,6 +40,7 @@ class WorldLevelsScreen extends StatefulWidget {
 
 class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
   final _store = LocalProgressStore();
+  final ScrollController _scrollController = ScrollController(initialScrollOffset: 0);
   Future<Map<String, LevelProgress>>? _progressFuture;
 
   @override
@@ -53,6 +55,12 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
   }
 
   @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.world.title)),
         body: FutureBuilder<Map<String, LevelProgress>>(
@@ -60,10 +68,17 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final progress = snapshot.data!;
-            final completed = widget.world.levels.where((level) => progress[level.id]?.completed == true && progress[level.id]?.contentVersion == level.contentVersion).length;
+            final orderedLevels = widget.world.levels.toList(growable: true)
+              ..sort((a, b) {
+                final byNumber = a.number.compareTo(b.number);
+                return byNumber != 0 ? byNumber : a.id.compareTo(b.id);
+              });
+            final completed = orderedLevels.where((level) => progress[level.id]?.completed == true).length;
             return RefreshIndicator(
               onRefresh: _refresh,
               child: CustomScrollView(
+                controller: _scrollController,
+                reverse: false,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   if (widget.friendChallengeId != null)
@@ -91,11 +106,11 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                           const Icon(Icons.flag_circle_rounded, color: AbqariColors.gold, size: 38),
                           const SizedBox(width: 12),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${widget.world.title} • ${widget.world.levels.length} مرحلة', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                            Text('${widget.world.title} • ${orderedLevels.length} مرحلة', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
                             const SizedBox(height: 5),
-                            Text('أنجزت $completed من ${widget.world.levels.length}', style: const TextStyle(color: Colors.white70)),
+                            Text('أنجزت $completed من ${orderedLevels.length}', style: const TextStyle(color: Colors.white70)),
                           ])),
-                          Text('${(completed / widget.world.levels.length * 100).round()}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
+                          Text('${orderedLevels.isEmpty ? 0 : (completed / orderedLevels.length * 100).round()}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
                         ]),
                       ),
                     ),
@@ -104,9 +119,9 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
                     sliver: SliverGrid(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        final level = widget.world.levels[index];
-                        final previous = index == 0 ? null : progress[widget.world.levels[index - 1].id];
-                        final previousLevel = index == 0 ? null : widget.world.levels[index - 1];
+                        final level = orderedLevels[index];
+                        final previous = index == 0 ? null : progress[orderedLevels[index - 1].id];
+                        final previousLevel = index == 0 ? null : orderedLevels[index - 1];
                         final unlocked = widget.friendChallengeId != null || index == 0 || (previous?.completed == true && previous?.contentVersion == previousLevel?.contentVersion);
                         final result = progress[level.id];
                         final currentVersionResult = result?.contentVersion == level.contentVersion;
@@ -119,14 +134,14 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                               ? () async {
                                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(
                                     level: level,
-                                    worldLevels: widget.world.levels,
+                                    worldLevels: orderedLevels,
                                     friendChallengeId: widget.friendChallengeId,
                                   )));
                                   await _refresh();
                                 }
                               : null,
                         );
-                      }, childCount: widget.world.levels.length),
+                      }, childCount: orderedLevels.length),
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                         maxCrossAxisExtent: 88,
                         mainAxisSpacing: 12,
@@ -252,7 +267,7 @@ class _GameScreenState extends State<GameScreen> {
       );
       if (receipt.remainingSeconds > 0) _showCooldown(receipt.remainingSeconds);
       final requestId = receipt.requestId;
-      if (requestId == null || playerId == 'guest' || !AppConfig.apiConfigured || !AppConfig.supabaseConfigured) {
+      if (requestId == null || playerId == 'guest' || !AppBootstrap.supabaseReady || !AppConfig.apiConfigured) {
         return;
       }
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
@@ -294,7 +309,7 @@ class _GameScreenState extends State<GameScreen> {
 
 
   Future<void> _retryQueuedFailureEvents() async {
-    if (!mounted || _finished || !AppConfig.apiConfigured || !AppConfig.supabaseConfigured) return;
+    if (!mounted || _finished || !AppBootstrap.supabaseReady || !AppConfig.apiConfigured) return;
     try {
       final playerId = await _store.activePlayerId();
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
@@ -330,7 +345,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _startRemoteAttempt() async {
-    if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured) return;
+    if (!AppBootstrap.supabaseReady || !AppConfig.apiConfigured) return;
     try {
       final client = Supabase.instance.client;
       final token = client.auth.currentSession?.accessToken;
@@ -360,7 +375,7 @@ class _GameScreenState extends State<GameScreen> {
     _finished = true;
     _failureSyncTimer?.cancel();
     final activePlayerId = await _store.activePlayerId();
-    final hasLinkedProfile = AppConfig.supabaseConfigured &&
+    final hasLinkedProfile = AppBootstrap.supabaseReady && AppConfig.supabaseConfigured &&
         activePlayerId != null &&
         Supabase.instance.client.auth.currentUser != null;
     final isCloudPlayer = hasLinkedProfile &&
@@ -368,9 +383,14 @@ class _GameScreenState extends State<GameScreen> {
         Supabase.instance.client.auth.currentSession != null;
     var displayedScore = score;
     var displayedStars = stars;
-    final currentLevelIndex = widget.worldLevels.indexWhere((item) => item.id == widget.level.id);
-    final GameLevel? nextLevel = currentLevelIndex >= 0 && currentLevelIndex + 1 < widget.worldLevels.length
-        ? widget.worldLevels[currentLevelIndex + 1]
+    final orderedWorldLevels = widget.worldLevels.toList(growable: true)
+      ..sort((a, b) {
+        final byNumber = a.number.compareTo(b.number);
+        return byNumber != 0 ? byNumber : a.id.compareTo(b.id);
+      });
+    final currentLevelIndex = orderedWorldLevels.indexWhere((item) => item.id == widget.level.id);
+    final GameLevel? nextLevel = currentLevelIndex >= 0 && currentLevelIndex + 1 < orderedWorldLevels.length
+        ? orderedWorldLevels[currentLevelIndex + 1]
         : null;
     final localReward = await _store.recordResult(
       level: widget.level,
@@ -406,6 +426,13 @@ class _GameScreenState extends State<GameScreen> {
       builder: (context) => AlertDialog(
         title: const Text('أحسنت! 🎉', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const MascotCompanionPanel(
+            compact: true,
+            celebrating: true,
+            initialMessage: 'أحسنت! أنا فخور بتقدمك. هيا نكمل المغامرة!',
+            showTapHint: false,
+          ),
+          const SizedBox(height: 12),
           Text(List<String>.filled(displayedStars, '⭐').join() + List<String>.filled(3 - displayedStars, '☆').join(), style: const TextStyle(fontSize: 29, color: Color(0xFFE3A52D))),
           const SizedBox(height: 8),
           Text('حصلت على $displayedScore نقطة', style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -433,7 +460,7 @@ class _GameScreenState extends State<GameScreen> {
     if (!mounted) return;
     if (goToNextLevel == true && nextLevel != null) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => GameScreen(level: nextLevel, worldLevels: widget.worldLevels, friendChallengeId: widget.friendChallengeId),
+        builder: (_) => GameScreen(level: nextLevel, worldLevels: orderedWorldLevels, friendChallengeId: widget.friendChallengeId),
       ));
     } else {
       Navigator.of(context).pop();
@@ -449,7 +476,7 @@ class _GameScreenState extends State<GameScreen> {
     try {
       await _remoteAttemptFuture;
       final attemptId = _attemptId;
-      if (attemptId == null || !AppConfig.supabaseConfigured) return;
+      if (attemptId == null || !AppBootstrap.supabaseReady || !AppConfig.supabaseConfigured) return;
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
       if (token == null) return;
       final response = await _api.submitAttempt(
@@ -508,6 +535,12 @@ class _GameScreenState extends State<GameScreen> {
             ListView(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
           children: [
+            MascotCompanionPanel(
+              compact: true,
+              levelKind: kind,
+              initialMessage: 'أنا معك في هذه المرحلة. اضغط عليّ لأعطيك فكرة تساعدك على التفكير.',
+            ),
+            const SizedBox(height: 12),
             if (!AppSettingsController.instance.reduceMotion)
               SizedBox(
                 height: 94,

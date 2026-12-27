@@ -4,6 +4,13 @@ class AppConfig {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabasePublishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+  static const adminConsoleUrl = String.fromEnvironment('ADMIN_CONSOLE_URL');
+
+  static Uri? get adminConsoleUri {
+    final uri = Uri.tryParse(adminConsoleUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) return null;
+    return uri;
+  }
 
   /// Retained so old Codemagic configurations continue to parse, but no longer
   /// used by the app. All authenticated game operations use Supabase RPC.

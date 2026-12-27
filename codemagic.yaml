@@ -83,6 +83,7 @@ workflows:
           FLUTTER_DEFINES=(
             "--dart-define=SUPABASE_URL=${SUPABASE_URL:-}"
             "--dart-define=SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY:-}"
+            "--dart-define=ADMIN_CONSOLE_URL=${ADMIN_CONSOLE_URL:-}"
             "--dart-define=API_BASE_URL=${API_BASE_URL:-}"
             "--dart-define=FIREBASE_API_KEY=${FIREBASE_API_KEY:-}"
             "--dart-define=FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID:-}"
@@ -114,6 +115,7 @@ workflows:
           flutter build web --release --web-content-hash --base-href=/ \
             --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
+            --dart-define=ADMIN_CONSOLE_URL="${ADMIN_CONSOLE_URL:-}" \
             --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
             --dart-define=FIREBASE_API_KEY="${FIREBASE_API_KEY:-}" \
             --dart-define=FIREBASE_MESSAGING_SENDER_ID="${FIREBASE_MESSAGING_SENDER_ID:-}" \

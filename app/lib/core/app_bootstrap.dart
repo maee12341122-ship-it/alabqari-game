@@ -3,12 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'ads_service.dart';
 import 'app_config.dart';
 import 'app_settings.dart';
 import 'auth_recovery.dart';
+import 'firebase_config.dart';
+import 'push_notification_service.dart';
 
-/// Starts optional services after the first frame. Local content is the source
-/// of truth for first paint; remote services announce readiness independently.
+/// Starts remote/optional services after the first local screen is visible.
+/// The bundled game and durable local database never wait for Supabase/Firebase.
 class AppBootstrap {
   AppBootstrap._();
 
@@ -20,7 +23,13 @@ class AppBootstrap {
     if (_started) return;
     _started = true;
     unawaited(_loadSettings());
-    if (AppConfig.supabaseConfigured) unawaited(_initializeSupabase());
+    unawaited(_initializeFirebase());
+    if (AppConfig.supabaseConfigured) {
+      unawaited(_initializeSupabase());
+    } else {
+      // With no account backend, age is unknown and ads default to child-safe.
+      unawaited(AdsService.instance.initialize());
+    }
   }
 
   static Future<void> _loadSettings() async {
@@ -34,17 +43,31 @@ class AppBootstrap {
     revision.value++;
   }
 
+  static Future<void> _initializeFirebase() async {
+    if (!AbqariFirebaseConfig.isConfigured) return;
+    try {
+      await PushNotificationService.instance
+          .initialize()
+          .timeout(const Duration(seconds: 6), onTimeout: () => false);
+    } catch (error) {
+      debugPrint('Firebase messaging is unavailable during startup: $error');
+    }
+    revision.value++;
+  }
+
   static Future<void> _initializeSupabase() async {
     final initialization = Supabase.initialize(
       url: AppConfig.supabaseUrl,
       publishableKey: AppConfig.supabasePublishableKey,
     );
     try {
-      await initialization.timeout(const Duration(seconds: 8));
+      await initialization.timeout(const Duration(seconds: 12));
       _markSupabaseReady();
+      unawaited(AdsService.instance.initialize());
     } on TimeoutException {
-      // Future.timeout does not cancel the underlying initialization. Attach
-      // readiness handling so a slow network can still enable cloud features.
+      // Future.timeout does not cancel initialization. Attach a late completion
+      // handler so cloud features can activate without delaying local play.
+      unawaited(AdsService.instance.initialize());
       unawaited(initialization.then<void>(
         (_) => _markSupabaseReady(),
         onError: (Object error, StackTrace stackTrace) {
@@ -53,8 +76,8 @@ class AppBootstrap {
         },
       ));
     } catch (error) {
-      // The local game stays playable when the remote service is unavailable.
-      debugPrint('Supabase is unavailable; using local play: $error');
+      debugPrint('Supabase is unavailable; using offline play: $error');
+      unawaited(AdsService.instance.initialize());
       revision.value++;
     }
   }

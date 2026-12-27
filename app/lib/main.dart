@@ -1,61 +1,23 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-
-import 'core/app_config.dart';
 import 'core/local_game_database.dart';
-import 'core/firebase_config.dart';
+import 'core/app_bootstrap.dart';
+import 'core/mascot_selection.dart';
 import 'core/push_notification_service.dart';
-import 'core/auth_recovery.dart';
 import 'core/app_settings.dart';
-import 'core/ads_service.dart';
 import 'core/theme.dart';
 import 'features/welcome_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  // Open the durable local database and migrate gameplay records from the old
-  // SharedPreferences store before constructing any player-facing screens.
+  // Only durable local storage is prepared before the first screen. This keeps
+  // offline startup deterministic without waiting for Firebase or Supabase.
   await LocalGameDatabase.instance;
-  if (AbqariFirebaseConfig.isConfigured) {
-    // Register the FCM background handler before runApp; all network failures
-    // are non-fatal and do not block the offline-first application shell.
-    await PushNotificationService.instance
-        .initialize()
-        .timeout(const Duration(seconds: 4), onTimeout: () => false);
-  }
-  await AppSettingsController.instance
-      .load()
-      .timeout(const Duration(seconds: 3), onTimeout: () {});
-  if (AppConfig.supabaseConfigured) {
-    final initialization = Supabase.initialize(
-      url: AppConfig.supabaseUrl,
-      publishableKey: AppConfig.supabasePublishableKey,
-    );
-    try {
-      // Startup is bounded: local play must remain available during outages.
-      await initialization.timeout(const Duration(seconds: 8));
-      AuthRecoveryStatus.attach(Supabase.instance.client);
-    } on TimeoutException {
-      debugPrint('Supabase initialization timed out; starting in offline mode.');
-      // If initialization finishes later, attach recovery handling without
-      // blocking the offline-first application startup.
-      unawaited(initialization.then<void>(
-        (_) => AuthRecoveryStatus.attach(Supabase.instance.client),
-        onError: (Object error, StackTrace stackTrace) {
-          debugPrint('Delayed Supabase initialization failed: $error');
-        },
-      ));
-    } catch (error) {
-      debugPrint('Supabase initialization failed; starting in offline mode: $error');
-    }
-  }
-  // Start optional ads without delaying the first screen. Guests and profiles
-  // with unknown age are conservatively served child-safe ad requests.
-  unawaited(AdsService.instance.initialize());
+  await MascotSelectionController.instance.load();
   runApp(const ProviderScope(child: AbqariApp()));
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    AppBootstrap.start();
+  });
 }
 
 class AbqariApp extends StatelessWidget {

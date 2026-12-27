@@ -5,6 +5,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
+import '../core/mascot_catalog.dart';
+import '../core/mascot_selection.dart';
+import '../widgets/mascot_3d_preview.dart';
 import 'main_shell.dart';
 
 class WelcomeScreen extends StatelessWidget {
@@ -104,8 +107,24 @@ class WelcomeScreen extends StatelessWidget {
                       height: 116,
                       decoration: BoxDecoration(color: Colors.white.withValues(alpha: .10), shape: BoxShape.circle, border: Border.all(color: Colors.white24, width: 2)),
                       child: Padding(
-                        padding: const EdgeInsets.all(15),
-                        child: Image.asset('assets/images/mascots/owl.png', fit: BoxFit.contain),
+                        padding: const EdgeInsets.all(9),
+                        child: ValueListenableBuilder<String>(
+                          valueListenable: MascotSelectionController.instance.activeKey,
+                          builder: (context, mascotKey, _) {
+                            final model = AbqariMascotCatalog.modelForAvatar(mascotKey);
+                            final poster = AbqariMascotCatalog.assetForAvatar(mascotKey);
+                            return model == null
+                                ? (poster == null
+                                    ? const Center(child: Icon(Icons.pets_rounded, color: Colors.white, size: 54))
+                                    : Image.asset(poster, fit: BoxFit.contain))
+                                : Mascot3DPreview(
+                                    modelAsset: model,
+                                    alt: 'رفيق العبقري',
+                                    posterAsset: poster,
+                                    backgroundColor: Colors.transparent,
+                                  );
+                          },
+                        ),
                       ),
                     ),
                     const Spacer(flex: 2),

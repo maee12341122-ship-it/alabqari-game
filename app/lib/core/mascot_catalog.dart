@@ -19,9 +19,11 @@ class AbqariMascotCatalog {
     'ocean_dragon': 'assets/images/mascots/sea_dragon.png',
     'ocean_phoenix': 'assets/images/mascots/phoenix.png',
     // Compatibility with players who selected the older four-mascot set.
-    'bird': 'assets/images/mascots/bird.png',
-    'bird_avatar': 'assets/images/mascots/bird.png',
-    'cosmetic_bird_avatar': 'assets/images/mascots/bird.png',
+    // Legacy bird ownership is presented with the animated ocean phoenix
+    // so the old 2D bird does not become a second, inconsistent mascot style.
+    'bird': 'assets/images/mascots/phoenix.png',
+    'bird_avatar': 'assets/images/mascots/phoenix.png',
+    'cosmetic_bird_avatar': 'assets/images/mascots/phoenix.png',
     'cosmetic_fox_avatar': 'assets/images/mascots/fox_ocean.png',
   };
 
@@ -30,6 +32,10 @@ class AbqariMascotCatalog {
     'ocean_turtle': 'assets/models/mascots/ocean_turtle.glb',
     'fox_avatar': 'assets/models/mascots/ocean_fox.glb',
     'fox': 'assets/models/mascots/ocean_fox.glb',
+    'cosmetic_fox_avatar': 'assets/models/mascots/ocean_fox.glb',
+    'bird': 'assets/models/mascots/ocean_phoenix.glb',
+    'bird_avatar': 'assets/models/mascots/ocean_phoenix.glb',
+    'cosmetic_bird_avatar': 'assets/models/mascots/ocean_phoenix.glb',
     'owl_avatar': 'assets/models/mascots/ocean_owl.glb',
     'owl': 'assets/models/mascots/ocean_owl.glb',
     'cosmetic_owl_avatar': 'assets/models/mascots/ocean_owl.glb',

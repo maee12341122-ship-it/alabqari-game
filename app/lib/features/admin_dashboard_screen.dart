@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/admin_access.dart';
 import '../core/app_config.dart';
@@ -281,20 +282,52 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
+  Future<void> _openAdminModule(String tab) async {
+    final base = AppConfig.adminConsoleUri;
+    if (base == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('اربط رابط لوحة الإدارة في ADMIN_CONSOLE_URL داخل Codemagic ثم أعد بناء التطبيق.')),
+      );
+      return;
+    }
+    final query = Map<String, String>.from(base.queryParameters)..['tab'] = tab;
+    final target = base.replace(queryParameters: query);
+    try {
+      final opened = await launchUrl(target, mode: LaunchMode.externalApplication);
+      if (!opened && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح مركز الإدارة. تحقق من رابط النشر.')),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر فتح مركز الإدارة حالياً.')),
+        );
+      }
+    }
+  }
+
   Widget _moduleCard({
     required IconData icon,
+    required VoidCallback onTap,
     required String title,
     required String description,
     required String status,
     Color accent = AbqariColors.purple,
-  }) => Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: Colors.white,
+  }) => Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AbqariColors.border),
-        ),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child: Container(
+            padding: const EdgeInsets.all(13),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AbqariColors.border),
+            ),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
             width: 40,
             height: 40,
@@ -310,6 +343,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             Text(status, style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w900)),
           ])),
         ]),
+          ),
+        ),
       );
 
   @override
@@ -391,6 +426,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         _sectionTitle('وحدات الإدارة', 'الأقسام المتاحة في مركز إدارة الويب المرتبط بالمستودع.'),
                         _moduleCard(
                           icon: Icons.public_rounded,
+                          onTap: () => _openAdminModule('worlds'),
                           title: 'العوالم والمراحل ومحركات اللعب',
                           description: 'إنشاء العوالم، تحرير بيانات المراحل، التحقق من المحتوى وحالات النشر.',
                           status: 'مركز المحتوى',
@@ -398,6 +434,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         const SizedBox(height: 8),
                         _moduleCard(
                           icon: Icons.photo_library_outlined,
+                          onTap: () => _openAdminModule('media'),
                           title: 'الصور والوسائط',
                           description: 'رفع أغلفة العوالم والشخصيات والخلفيات والبنرات والأصوات ومعاينتها.',
                           status: 'مكتبة الوسائط',
@@ -406,6 +443,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         const SizedBox(height: 8),
                         _moduleCard(
                           icon: Icons.rocket_launch_rounded,
+                          onTap: () => _openAdminModule('releases'),
                           title: 'إطلاق المحتوى',
                           description: 'جدولة نشر أو إخفاء العوالم والأنماط والمراحل، مع التحقق والتراجع الإداري.',
                           status: '${_counts['الإطلاقات المجدولة'] ?? 0} عملية مجدولة',
@@ -414,6 +452,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         const SizedBox(height: 8),
                         _moduleCard(
                           icon: Icons.notifications_active_outlined,
+                          onTap: () => _openAdminModule('notifications'),
                           title: 'الإشعارات والحملات',
                           description: 'استهداف اللاعبين، الجدولة، الصور، ومتابعة تسليم إشعارات الأجهزة.',
                           status: 'بانتظار: $_queuedNotifications · فشل: $_failedNotifications',
@@ -422,6 +461,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         const SizedBox(height: 8),
                         _moduleCard(
                           icon: Icons.people_alt_rounded,
+                          onTap: () => _openAdminModule('players'),
                           title: 'اللاعبون والاقتصاد والمتجر',
                           description: 'ملفات اللاعبين والمحافظ والمكافآت والمهام والإنجازات والمنتجات.',
                           status: 'إدارة الحسابات والعمليات الموثقة',
@@ -429,6 +469,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         const SizedBox(height: 8),
                         _moduleCard(
                           icon: Icons.emoji_events_rounded,
+                          onTap: () => _openAdminModule('tournaments'),
                           title: 'البطولات والتحديات ولوحات الصدارة',
                           description: 'البطولات متعددة الجولات والتحديات اليومية والأصدقاء والمواسم.',
                           status: 'مركز المنافسات',

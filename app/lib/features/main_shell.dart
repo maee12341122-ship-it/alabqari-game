@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_settings.dart';
+import '../core/app_bootstrap.dart';
 import '../core/app_config.dart';
 import 'account_screen.dart';
 import 'achievements_screen.dart';
@@ -24,6 +25,7 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late int _selectedIndex;
   StreamSubscription<AuthState>? _authSubscription;
+  bool _authListenerAttached = false;
   late final List<Widget?> _pages = [const HomeScreen(), null, null, null];
 
   @override
@@ -38,23 +40,32 @@ class _MainShellState extends State<MainShell> {
         _ => const HomeScreen(),
       };
     }
-    if (AppConfig.supabaseConfigured) {
-      try {
-        final client = Supabase.instance.client;
-        _authSubscription = client.auth.onAuthStateChange.listen((state) {
-          if (state.event == AuthChangeEvent.signedIn && mounted) _select(0);
-        });
-        // Keep returning players on Home. A successful email OTP sign-in
-        // always returns the player to the game.
-      } catch (_) {
-        // Supabase initialization may have timed out; guest play remains available.
-        debugPrint('Supabase auth listener is unavailable; guest mode remains active.');
-      }
+    // Supabase is deliberately initialized after the first local screen.
+    // Subscribe to bootstrap readiness so sign-in events are not missed when
+    // the service becomes available after this shell has already opened.
+    AppBootstrap.revision.addListener(_onBootstrapChanged);
+    _onBootstrapChanged();
+  }
+
+  void _onBootstrapChanged() {
+    if (AppBootstrap.supabaseReady) _attachAuthListener();
+  }
+
+  void _attachAuthListener() {
+    if (_authListenerAttached || !AppBootstrap.supabaseReady || !AppConfig.supabaseConfigured) return;
+    try {
+      _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+        if (state.event == AuthChangeEvent.signedIn && mounted) _select(0);
+      });
+      _authListenerAttached = true;
+    } catch (_) {
+      debugPrint('Supabase auth listener is unavailable; guest play remains active.');
     }
   }
 
   @override
   void dispose() {
+    AppBootstrap.revision.removeListener(_onBootstrapChanged);
     unawaited(_authSubscription?.cancel());
     super.dispose();
   }
