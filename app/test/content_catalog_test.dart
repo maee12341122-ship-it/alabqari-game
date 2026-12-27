@@ -215,7 +215,7 @@ test('matching stages contain unique left and right values in complete pairs', (
           .toList(growable: false);
 
       expect(codeLength, 4, reason: 'level ${level.id}');
-      expect(answer, matches(RegExp('^\\d{$codeLength}\\$')),
+      expect(answer, matches(RegExp('^\\d{$codeLength}\$')),
           reason: 'level ${level.id} must have a numeric code');
       expect(answer.split('').toSet().length, codeLength,
           reason: 'level ${level.id} must not repeat digits');
