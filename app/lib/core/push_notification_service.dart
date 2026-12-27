@@ -19,8 +19,8 @@ Future<void> alabqariFirebaseBackgroundHandler(RemoteMessage message) async {
 }
 
 /// Binds an authenticated player to the device's Firebase Installation ID.
-/// The backend supports legacy FCM tokens during rollout, but new app builds
-/// register FIDs and the trusted server sends with the matching FID field.
+/// The Supabase database stores the installation binding; the approved Edge
+/// Function sends notifications through Firebase Cloud Messaging.
 class PushNotificationService {
   PushNotificationService._();
   static final PushNotificationService instance = PushNotificationService._();

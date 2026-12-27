@@ -1,51 +1,75 @@
-import 'dart:convert';
-
-import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_config.dart';
 
+/// Compatibility exception retained for screens that display HTTP-era errors.
+/// Postgres SQLSTATE codes are translated to the equivalent application status.
 class ApiException implements Exception {
   const ApiException({required this.statusCode, required this.payload});
   final int statusCode;
   final Map<String, dynamic> payload;
+
   @override
-  String toString() => payload['error']?.toString() ?? 'API request failed ($statusCode).';
+  String toString() => payload['error']?.toString() ?? 'تعذر تنفيذ الطلب.';
 }
 
+/// Authenticated game API backed directly by Supabase RPCs.
+/// No API_BASE_URL, custom Node server, or service_role key is used here.
 class ApiClient {
-  ApiClient({http.Client? client}) : _client = client ?? http.Client();
-  final http.Client _client;
+  SupabaseClient get _client => Supabase.instance.client;
 
-  Uri _uri(String path) {
-    if (!AppConfig.apiConfigured) throw StateError('API_BASE_URL is not configured.');
-    final base = AppConfig.apiBaseUrl.endsWith('/')
-        ? AppConfig.apiBaseUrl.substring(0, AppConfig.apiBaseUrl.length - 1)
-        : AppConfig.apiBaseUrl;
-    return Uri.parse('$base$path');
+  void _requireSession(String accessToken) {
+    if (!AppConfig.supabaseConfigured) {
+      throw StateError('إعدادات Supabase غير مكتملة.');
+    }
+    final session = _client.auth.currentSession;
+    if (session == null || session.accessToken.isEmpty || accessToken.isEmpty) {
+      throw StateError('authentication_required');
+    }
   }
 
-  Future<Map<String, dynamic>> _post(
-    String path,
-    Map<String, dynamic> body,
+  ApiException _translate(PostgrestException error) {
+    final code = error.code ?? '';
+    final statusCode = switch (code) {
+      '28000' => 401,
+      '42501' => 403,
+      'P0002' => 404,
+      'P0001' => 429,
+      _ => 400,
+    };
+    final cooldownMatch = RegExp(r'level_cooldown_active:(\d+)')
+        .firstMatch(error.message);
+    return ApiException(
+      statusCode: statusCode,
+      payload: {
+        'error': error.message,
+        if (code.isNotEmpty) 'code': code,
+        if (cooldownMatch != null)
+          'cooldown_seconds': int.tryParse(cooldownMatch.group(1)!) ?? 0,
+        if (error.details != null) 'details': error.details,
+        if (error.hint != null) 'hint': error.hint,
+      },
+    );
+  }
+
+  Future<dynamic> _rpc(
+    String function,
+    Map<String, dynamic> params,
     String accessToken,
   ) async {
-    final response = await _client
-        .post(
-          _uri(path),
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $accessToken',
-          },
-          body: jsonEncode(body),
-        )
-        .timeout(const Duration(seconds: 12));
-    final payload = response.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(statusCode: response.statusCode, payload: payload);
+    _requireSession(accessToken);
+    try {
+      return await _client.rpc(function, params: params).timeout(
+        const Duration(seconds: 15),
+      );
+    } on PostgrestException catch (error) {
+      throw _translate(error);
     }
-    return payload;
+  }
+
+  Map<String, dynamic> _map(dynamic value) {
+    if (value is Map) return Map<String, dynamic>.from(value);
+    throw const FormatException('استجابة Supabase غير متوقعة.');
   }
 
   Future<String?> startAttempt({
@@ -56,23 +80,18 @@ class ApiClient {
     String? dailyChallengeId,
     String? tournamentRoundId,
   }) async {
-    if (!AppConfig.apiConfigured) return null;
-    final result = await _post('/api/v1/attempts/start', {
-      'playerId': playerId,
-      'levelId': levelId,
-      ...?(friendChallengeId == null
-          ? null
-          : {'friendChallengeId': friendChallengeId}),
-      ...?(dailyChallengeId == null
-          ? null
-          : {'dailyChallengeId': dailyChallengeId}),
-      ...?(tournamentRoundId == null
-          ? null
-          : {'tournamentRoundId': tournamentRoundId}),
-    }, accessToken);
-    return result['attemptId'] as String?;
+    if (!AppConfig.supabaseConfigured || _client.auth.currentSession == null) {
+      return null;
+    }
+    final result = _map(await _rpc('alabqari_start_attempt', {
+      'p_player_id': playerId,
+      'p_level_id': levelId,
+      'p_friend_challenge_id': friendChallengeId,
+      'p_daily_challenge_id': dailyChallengeId,
+      'p_tournament_round_id': tournamentRoundId,
+    }, accessToken));
+    return result['attemptId']?.toString();
   }
-
 
   Future<Map<String, dynamic>> registerFailedAttempt({
     required String accessToken,
@@ -80,77 +99,39 @@ class ApiClient {
     required String playerId,
     required String levelId,
     required String occurredAt,
-  }) => _post('/api/v1/attempts/failure', {
-        'requestId': requestId,
-        'playerId': playerId,
-        'levelId': levelId,
-        'occurredAt': occurredAt,
-      }, accessToken);
+  }) async => _map(await _rpc('alabqari_record_failed_attempt', {
+        'p_request_id': requestId,
+        'p_player_id': playerId,
+        'p_level_id': levelId,
+        'p_occurred_at': occurredAt,
+      }, accessToken));
 
   Future<Map<String, dynamic>> submitAttempt({
     required String accessToken,
     required String attemptId,
     required Map<String, dynamic> answers,
-  }) => _post('/api/v1/attempts/submit', {
-        'attemptId': attemptId,
-        ...answers,
-      }, accessToken);
+  }) async => _map(await _rpc('alabqari_submit_attempt', {
+        'p_attempt_id': attemptId,
+        'p_answers': answers,
+      }, accessToken));
 
   Future<Map<String, dynamic>> getProgress({
     required String accessToken,
     required String playerId,
-  }) async {
-    final response = await _client.get(
-      _uri('/api/v1/progress/$playerId'),
-      headers: {'Authorization': 'Bearer $accessToken'},
-    ).timeout(const Duration(seconds: 12));
-    final payload = response.body.isEmpty
-        ? <String, dynamic>{}
-        : jsonDecode(response.body) as Map<String, dynamic>;
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(statusCode: response.statusCode, payload: payload);
-    }
-    return payload;
-  }
+  }) async => _map(await _rpc('alabqari_get_progress', {
+        'p_player_id': playerId,
+      }, accessToken));
 
   Future<Map<String, dynamic>> claimGuestProgress({
     required String accessToken,
     required String playerId,
     required String claimId,
     required List<Map<String, dynamic>> progress,
-  }) => _post('/api/v1/sync/claim-guest', {
-        'playerId': playerId,
-        'claimId': claimId,
-        'progress': progress,
-      }, accessToken);
-
-  Future<void> registerDeviceToken({
-    required String accessToken,
-    required String playerId,
-    required String deviceId,
-    required String token,
-    required String platform,
-  }) async {
-    await _post('/api/v1/devices/register', {
-      'playerId': playerId,
-      'deviceId': deviceId,
-      'token': token,
-      'platform': platform,
-    }, accessToken);
-  }
-
-  Future<void> unregisterDeviceToken({
-    required String accessToken,
-    required String playerId,
-    required String deviceId,
-    required String token,
-  }) async {
-    await _post('/api/v1/devices/unregister', {
-      'playerId': playerId,
-      'deviceId': deviceId,
-      'token': token,
-    }, accessToken);
-  }
+  }) async => _map(await _rpc('alabqari_claim_guest_progress', {
+        'p_player_id': playerId,
+        'p_claim_id': claimId,
+        'p_progress': progress,
+      }, accessToken));
 
   Future<void> registerDeviceFid({
     required String accessToken,
@@ -159,11 +140,11 @@ class ApiClient {
     required String fid,
     required String platform,
   }) async {
-    await _post('/api/v1/devices/register-fid', {
-      'playerId': playerId,
-      'deviceId': deviceId,
-      'fid': fid,
-      'platform': platform,
+    await _rpc('alabqari_register_push_fid', {
+      'p_player_id': playerId,
+      'p_device_id': deviceId,
+      'p_platform': platform,
+      'p_fcm_fid': fid,
     }, accessToken);
   }
 
@@ -173,36 +154,21 @@ class ApiClient {
     required String deviceId,
     required String fid,
   }) async {
-    await _post('/api/v1/devices/unregister-fid', {
-      'playerId': playerId,
-      'deviceId': deviceId,
-      'fid': fid,
+    await _rpc('alabqari_unregister_push_fid', {
+      'p_player_id': playerId,
+      'p_device_id': deviceId,
+      'p_fcm_fid': fid,
     }, accessToken);
-  }
-
-
-  Future<Map<String, dynamic>> _get(String path, String accessToken) async {
-    final response = await _client.get(
-      _uri(path),
-      headers: {'Authorization': 'Bearer $accessToken'},
-    ).timeout(const Duration(seconds: 12));
-    final payload = response.body.isEmpty
-        ? <String, dynamic>{}
-        : Map<String, dynamic>.from(jsonDecode(response.body) as Map);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(statusCode: response.statusCode, payload: payload);
-    }
-    return payload;
   }
 
   Future<List<Map<String, dynamic>>> getWorldPairRewards({
     required String accessToken,
     required String playerId,
   }) async {
-    // The engagement snapshot already validates player ownership and returns
-    // the reward schedule/progress in the same payload as tasks and leaderboard.
-    final payload = await _get('/api/v1/world-rewards/$playerId', accessToken);
-    return (payload['pairs'] as List? ?? const [])
+    final result = _map(await _rpc('alabqari_world_pair_rewards', {
+      'p_player_id': playerId,
+    }, accessToken));
+    return (result['pairs'] as List? ?? const [])
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
@@ -213,18 +179,20 @@ class ApiClient {
     required String playerId,
     required int pairNumber,
     required String requestId,
-  }) => _post('/api/v1/world-rewards/claim', {
-        'playerId': playerId,
-        'pairNumber': pairNumber,
-        'requestId': requestId,
-      }, accessToken);
+  }) async => _map(await _rpc('alabqari_claim_world_pair_reward', {
+        'p_player_id': playerId,
+        'p_pair_number': pairNumber,
+        'p_request_id': requestId,
+      }, accessToken));
 
   Future<List<Map<String, dynamic>>> getNotifications({
     required String accessToken,
     required String playerId,
   }) async {
-    final payload = await _get('/api/v1/notifications/$playerId', accessToken);
-    return (payload['notifications'] as List? ?? const [])
+    final result = _map(await _rpc('alabqari_notifications', {
+      'p_player_id': playerId,
+    }, accessToken));
+    return (result['notifications'] as List? ?? const [])
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList(growable: false);
@@ -235,49 +203,39 @@ class ApiClient {
     required String playerId,
     required String notificationId,
   }) async {
-    await _post('/api/v1/notifications/read', {
-      'playerId': playerId,
-      'notificationId': notificationId,
+    await _rpc('alabqari_mark_notification_read', {
+      'p_player_id': playerId,
+      'p_notification_id': notificationId,
     }, accessToken);
   }
 
   Future<Map<String, dynamic>> getCosmeticStore({
     required String accessToken,
     required String playerId,
-  }) async {
-    return _get('/api/v1/store/cosmetics/$playerId', accessToken);
-  }
+  }) async => _map(await _rpc('alabqari_store_snapshot', {
+        'p_player_id': playerId,
+      }, accessToken));
 
   Future<Map<String, dynamic>> purchaseCosmetic({
     required String accessToken,
     required String playerId,
     required String productId,
-  }) => _post('/api/v1/store/purchase-cosmetic', {
-        'playerId': playerId,
-        'productId': productId,
-      }, accessToken);
+  }) async => _map(await _rpc('alabqari_purchase_cosmetic', {
+        'p_player_id': playerId,
+        'p_product_id': productId,
+      }, accessToken));
 
   Future<Map<String, dynamic>> equipCosmetic({
     required String accessToken,
     required String playerId,
     required String productId,
-  }) => _post('/api/v1/store/equip-cosmetic', {
-        'playerId': playerId,
-        'productId': productId,
-      }, accessToken);
+  }) async => _map(await _rpc('alabqari_equip_cosmetic', {
+        'p_player_id': playerId,
+        'p_product_id': productId,
+      }, accessToken));
 
-  Future<void> deleteAccount({required String accessToken}) async {
-    final response = await _client.delete(
-      _uri('/api/v1/account'),
-      headers: {'Authorization': 'Bearer $accessToken'},
-    ).timeout(const Duration(seconds: 20));
-    final payload = response.body.isEmpty
-        ? <String, dynamic>{}
-        : Map<String, dynamic>.from(jsonDecode(response.body) as Map);
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw ApiException(statusCode: response.statusCode, payload: payload);
-    }
+  void close() {
+    // Supabase.instance.client is shared app state and must not be closed by a
+    // page-owned API wrapper.
   }
-
-  void close() => _client.close();
 }

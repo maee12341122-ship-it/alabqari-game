@@ -4,6 +4,10 @@ class AppConfig {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabasePublishableKey =
       String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+
+  /// Retained so old Codemagic configurations continue to parse, but no longer
+  /// used by the app. All authenticated game operations use Supabase RPC.
+  @Deprecated('The custom Node API has been removed from the app architecture.')
   static const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
   /// Web redirects return to the current origin; Android uses the registered
@@ -22,11 +26,8 @@ class AppConfig {
         supabasePublishableKey.startsWith('sb_publishable_');
   }
 
-  static bool get apiConfigured {
-    final uri = Uri.tryParse(apiBaseUrl);
-    if (uri == null || uri.host.isEmpty) return false;
-    if (uri.scheme == 'https') return true;
-    return uri.scheme == 'http' &&
-        {'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host);
-  }
+  /// Existing screens use this flag to decide whether cloud actions are
+  /// available. Cloud actions now depend only on the authenticated Supabase
+  /// project; API_BASE_URL is intentionally not required.
+  static bool get apiConfigured => supabaseConfigured;
 }
