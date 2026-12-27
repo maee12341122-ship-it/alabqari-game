@@ -47,8 +47,11 @@ class _StoreScreenState extends State<StoreScreen> {
       _error = null;
     });
     try {
-      if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured) {
-        throw StateError('خدمة الحساب والمتجر غير مهيأة في هذا الإصدار.');
+      if (!AppConfig.supabaseConfigured) {
+        throw StateError('اتصال Supabase غير مهيأ. تحقق من إعدادات التطبيق في Codemagic.');
+      }
+      if (!AppConfig.apiConfigured) {
+        throw StateError('المتجر يحتاج إلى نشر الخادم الخلفي ثم ضبط API_BASE_URL في مجموعة ALABQARI_SUPABASE داخل Codemagic.');
       }
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
       if (token == null) throw StateError('سجّل الدخول أولاً لعرض المتجر وحفظ مشترياتك.');

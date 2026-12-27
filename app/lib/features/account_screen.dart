@@ -131,7 +131,9 @@ class _AccountScreenState extends State<AccountScreen> {
         for (final level in world.levels) {
           levelCount++;
           final result = allProgress[level.id];
-          if (result == null || result.contentVersion != level.contentVersion) continue;
+          // Keep historical completions visible when puzzle content is revised.
+          // The saved score/stars remain attached to the stable level ID.
+          if (result == null) continue;
           current[level.id] = result;
           if (result.completed) {
             completedCount++;

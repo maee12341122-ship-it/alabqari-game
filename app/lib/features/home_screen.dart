@@ -180,7 +180,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   bool _isCompleted(GameLevel level, Map<String, LevelProgress> progress) {
     final saved = progress[level.id];
-    return saved?.completed == true && saved?.contentVersion == level.contentVersion;
+    // Completion is durable player progress. A content revision must not
+    // erase the player's completed-stage count or re-lock later stages.
+    return saved?.completed == true;
   }
 
   List<GameWorld> _unlockedWorlds(GameCatalog catalog) {

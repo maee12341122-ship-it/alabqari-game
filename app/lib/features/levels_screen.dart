@@ -58,7 +58,9 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final progress = snapshot.data!;
-            final completed = widget.world.levels.where((level) => progress[level.id]?.completed == true && progress[level.id]?.contentVersion == level.contentVersion).length;
+            final levels = [...widget.world.levels]
+              ..sort((a, b) => a.number.compareTo(b.number));
+            final completed = levels.where((level) => progress[level.id]?.completed == true).length;
             return RefreshIndicator(
               onRefresh: _refresh,
               child: CustomScrollView(
@@ -87,17 +89,16 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
                     sliver: SliverGrid(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        final level = widget.world.levels[index];
-                        final previous = index == 0 ? null : progress[widget.world.levels[index - 1].id];
-                        final previousLevel = index == 0 ? null : widget.world.levels[index - 1];
-                        final unlocked = index == 0 || (previous?.completed == true && previous?.contentVersion == previousLevel?.contentVersion);
+                        final level = levels[index];
+                        final previous = index == 0 ? null : progress[levels[index - 1].id];
+                        // Preserve sequential access when a level's content is revised.
+                        final unlocked = index == 0 || previous?.completed == true;
                         final result = progress[level.id];
-                        final currentVersionResult = result?.contentVersion == level.contentVersion;
                         return _LevelTile(
                           number: level.number,
                           unlocked: unlocked,
-                          completed: currentVersionResult && result?.completed == true,
-                          stars: currentVersionResult ? (result?.bestStars ?? 0) : 0,
+                          completed: result?.completed == true,
+                          stars: result?.bestStars ?? 0,
                           onTap: unlocked
                               ? () async {
                                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(
@@ -108,7 +109,7 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                                 }
                               : null,
                         );
-                      }, childCount: widget.world.levels.length),
+                      }, childCount: levels.length),
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                         maxCrossAxisExtent: 88,
                         mainAxisSpacing: 12,
