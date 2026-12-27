@@ -34,12 +34,12 @@
 
 - Flutter: `app/assets/content/levels.json`, `app/lib/core/api_client.dart`, `app/lib/core/attempt_cooldown_service.dart`, `app/lib/features/home_screen.dart`, `app/lib/features/account_screen.dart`, `app/lib/features/store_screen.dart`, `app/test/attempt_cooldown_service_test.dart`.
 - Backend/Admin: `backend/src/app.js`, `backend/src/engagement_routes.js`, `admin/src/main.js`, `admin/src/styles.css`.
-- قاعدة البيانات: migrations `0034` إلى `0040`.
+- قاعدة البيانات: migrations `0034` إلى `0043`، بما فيها RPC المصادق عليها ومركز التفاعل وتصحيح سجل التدقيق.
 - أدوات التحقق والوثائق: `scripts/validate_release.mjs`, `README.md`, `DO_THIS_FIRST_AR.md`, `RELEASE_STATUS.md`, `docs/IMPLEMENTATION_REPORT_AR.md`.
 
 ## الاختبارات التي نُفذت فعلياً في بيئة العمل
 
-- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم مقبول من Backend، 11 محركاً في كل عالم، ولا تكرار محرك متجاور، و40 ترحيلاً متسلسلاً.
+- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم مقبول من Backend، 11 محركاً في كل عالم، ولا تكرار محرك متجاور، و43 ترحيلاً متسلسلاً.
 - `npm --prefix backend run check`: ناجح لفحوص صياغة ملفات Backend (بما فيها `src/push.js`).
 - `node --test backend/test/push.test.js`: **6/6 ناجحة**؛ تشمل تعطيل FCM دون إعدادات، نجاح الإرسال، إرسال FID ورمز FCM القديم، تعطيل token غير صالح، عدم وجود جهاز، وإعادة محاولة أخطاء Firebase المؤقتة.
 - `node --check` نجح لـ `backend/src/push.js`, `backend/src/server.js`, `backend/src/engagement_routes.js`, `scripts/configure_firebase_web.mjs`, `backend/test/push.test.js`, و`scripts/validate_release.mjs`.
@@ -54,7 +54,7 @@
 - Flutter SDK/Dart غير متوفرين في بيئة التحرير الحالية: سجل Codemagic المرفوع يؤكد نجاح `flutter pub get` لكنه أوقف `flutter analyze` عند 23 issue؛ لم أستطع إعادة تشغيل Analyze أو Test بعد تصحيحها هنا، بما في ذلك اختبار Outbox الجديد. لذلك تغييرات Dart لم تُثبت بعملية compile محلية.
 - `npm --prefix backend test`: شغّل 45 حالة؛ نجحت 44 وفشل ملف `test/account_deletion.test.js` قبل بدء اختباراته بسبب عدم تثبيت `express` (`ERR_MODULE_NOT_FOUND`). مجموعة الاختبارات الأخرى المستقلة نجحت 44/44؛ لا تعتبر مجموعة Backend الكاملة ناجحة.
 - Vite واعتماديات Admin غير مثبتة: لم يتم بناء لوحة الإدارة (`npm run build`).
-- PostgreSQL/psql أو Supabase Staging غير متصل: لم تنفذ migrations `0034`–`0040` فعلياً، ولم تختبر RLS أو RPC أو التزامن على قاعدة حقيقية.
+- PostgreSQL/psql أو Supabase Staging غير متصل: لم تنفذ migrations `0034`–`0043` فعلياً، ولم تختبر RLS أو RPC أو التزامن على قاعدة حقيقية.
 - لم يتم بناء APK/AAB أو Web Release ولم يتم الاختبار الفعلي على هاتف/متصفح.
 - لم تُنفذ قائمة تدقيق الويب ذات البنود الـ18 بواسطة جلسة متصفح منشورة؛ تمت مراجعة بنية ملفات الموقع ووجود ملفات favicon وOG و404 فقط.
 - لم تُختبر وظائف لوحة الإدارة الحية ضد حسابات أدوار فعلية.
@@ -144,7 +144,7 @@
 
 1. تثبيت الاعتماديات من ملفات المشروع وتشغيل Flutter/Android/Web/Admin build في Codemagic أو بيئة مطابقة.
 2. إعداد Firebase فعلياً، وإضافة مفاتيح العميل وVAPID في Codemagic وحساب الخدمة في Backend، ثم اختبار إشعارات على أجهزة.
-3. تطبيق `0034`–`0040` حسب `supabase migration list --linked` بعد Backup على Staging، ثم اختبار RLS/RPC والعزل.
+3. تطبيق `0034`–`0043` حسب `supabase migration list --linked` بعد Backup على Staging، ثم اختبار RLS/RPC والعزل.
 4. بناء الموقع ونشره وإجراء فحص التفاعل 18 نقطة على متصفحات وأحجام حقيقية.
 5. إنشاء Rig وحركات للشخصيات، وتركيب الإكسسوارات على نموذج الشخصية داخل مشهد اللعب؛ المعاينات الحالية مستقلة وليست نظام Avatar compositing.
 
@@ -169,7 +169,7 @@
 - `node --check backend/src/push.js`: ناجح.
 - `node --check scripts/validate_release.mjs`: ناجح.
 - `node --test backend/test/push.test.js`: **6/6 ناجحة**، بما فيها اختبار إرسال FID باستخدام حقل `fid` واختبار استمرار الإرسال إلى الرمز القديم باستخدام `token`.
-- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم Backend، و40 ترحيلاً متسلسلاً.
+- `node scripts/validate_release.mjs`: ناجح؛ 10 عوالم، 1,000 مرحلة، 1,000/1,000 تقييم Backend، و43 ترحيلاً متسلسلاً.
 
 ### فحوص لم يمكن إعادة تشغيلها
 
@@ -185,3 +185,15 @@
 - `npm --prefix backend run check`، `node --check admin/src/main.js`، `node --check scripts/validate_release.mjs` ومدقق الإصدار كلها ناجحة.
 - سجل المستخدم يؤكد نجاح `flutter pub get` في Codemagic، ثم فشل التحليل قبل التصحيح. بيئة التحرير الحالية لا تحتوي Flutter/Dart؛ لذلك لم يُعد تشغيل `flutter analyze` أو `flutter test` هنا، ولا يُعلن نجاحهما. يلزم إعادة تشغيل Quality Gates في Codemagic للتحقق من زوال 23 ملاحظة السجل فعلياً.
 - لم تُطبّق Migration `0040` على Supabase، ولم يُختبر FID مع Firebase حي. يلزم Staging وإعداد Firebase قبل الإرسال الفعلي.
+
+
+## تصحيح تسلسل ترحيلات SQL — 27 ديسمبر 2026
+
+أظهر سجل Codemagic وجود 43 ملف SQL مع رقم `0041` مكرر، بينما كان `scripts/validate_release.mjs` لا يزال يشترط 40 ترحيلاً حتى `0040`. عولج التعارض مع الحفاظ على ترحيلَي الاتصال الحاليين اللذين تعتمد إحداهما على الأخرى:
+
+- بقي `0041_authenticated_game_rpcs.sql` بالرقم `0041`.
+- بقي `0042_engagement_snapshot_rpc.sql` بالرقم `0042` لأنه يستخدم دالة ملكية اللاعب التي يقدمها `0041`.
+- نُقل ترحيل تصحيح سجل التدقيق إلى `0043_admin_audit_level_content_ids.sql`، وتغير رقم التعليق التعريفي داخله إلى `0043`. محتوى الدالة هو `create or replace function` ولا يتضمن حذف بيانات أو تعديل تقدم اللاعبين.
+- حدّث `scripts/validate_release.mjs` ليتحقق من العدد 43، ومن أسماء وترتيب `0041` و`0042` و`0043`، ومن تسلسل الأرقام من `0001` حتى `0043`.
+
+يجب حذف المسار القديم `supabase/migrations/0041_admin_audit_level_content_ids.sql` من GitHub بعد رفع المسار الجديد؛ بقاء الملف القديم سيُبقي الرقم `0041` مكرراً. قبل تطبيق SQL على قاعدة قائمة، راجع سجل `supabase_migrations.schema_migrations` وتأكد أن `0041` و`0042` يطابقان الترحيلين المذكورين. لم يتم تطبيق أي ترحيل على Supabase ضمن هذا الإصلاح.
