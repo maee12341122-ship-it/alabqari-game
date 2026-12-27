@@ -1030,16 +1030,16 @@ class _WorldCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   static const _items = [
-    (Color(0xFFECE6FF), AbqariColors.purple, 'assets/images/mascots/owl.png'),
-    (Color(0xFFE0F5F2), AbqariColors.turquoise, 'assets/images/mascots/robot.png'),
-    (Color(0xFFFFF1D4), Color(0xFFC58A16), 'assets/images/mascots/fox.png'),
-    (Color(0xFFE2F5E9), AbqariColors.green, 'assets/images/mascots/bird.png'),
-    (Color(0xFFFFE8EA), Color(0xFFD45B73), 'assets/images/mascots/owl.png'),
-    (Color(0xFFE4F0FF), Color(0xFF2866A6), 'assets/images/mascots/robot.png'),
-    (Color(0xFFFFE6D6), Color(0xFFB85D2A), 'assets/images/mascots/fox.png'),
-    (Color(0xFFE8ECFF), Color(0xFF4B58B8), 'assets/images/mascots/owl.png'),
-    (Color(0xFFE8F1FF), Color(0xFF2866A6), 'assets/images/mascots/robot.png'),
-    (Color(0xFFE8F4E8), Color(0xFF397D55), 'assets/images/mascots/bird.png'),
+    (Color(0xFFECE6FF), AbqariColors.purple, 'assets/images/mascots/octopus.png'),
+    (Color(0xFFE0F5F2), AbqariColors.turquoise, 'assets/images/mascots/turtle.png'),
+    (Color(0xFFFFF1D4), Color(0xFFC58A16), 'assets/images/mascots/fox_ocean.png'),
+    (Color(0xFFE2F5E9), AbqariColors.green, 'assets/images/mascots/owl_ocean.png'),
+    (Color(0xFFFFE8EA), Color(0xFFD45B73), 'assets/images/mascots/robot_ocean.png'),
+    (Color(0xFFE4F0FF), Color(0xFF2866A6), 'assets/images/mascots/pirate_whale.png'),
+    (Color(0xFFFFE6D6), Color(0xFFB85D2A), 'assets/images/mascots/sea_dragon.png'),
+    (Color(0xFFE8ECFF), Color(0xFF4B58B8), 'assets/images/mascots/phoenix.png'),
+    (Color(0xFFE8F1FF), Color(0xFF2866A6), 'assets/images/mascots/octopus.png'),
+    (Color(0xFFE8F4E8), Color(0xFF397D55), 'assets/images/mascots/turtle.png'),
   ];
 
   @override

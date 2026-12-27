@@ -144,7 +144,7 @@
 
 ## نقطة الأساس
 
-تم التحقق من المستودع `maee12341122-ship-it/alabqari-game` والفرع `main`. أحدث commit عند بدء هذه الدورة كان `d2592f7d921391449706012f0c56e470f8a6ae02`، وعدد عناصر شجرة GitHub كان 219، دون truncation. تمت مقارنة الحزمة السابقة مع الملفات الموجودة على `main`؛ الملفات السابقة موجودة بالفعل في المستودع، لذلك هذه الإضافة لا تعيد حزمها ما لم تتغير مرة أخرى.
+تم التحقق من المستودع `maee12341122-ship-it/alabqari-game` والفرع `main`. أحدث commit عند بدء هذه المراجعة كان `a07730f27f00b9413e5b8d2c10925508b1f4c095`، وعدد عناصر شجرة GitHub كان 233، دون truncation. أكد فحص commit أن الإضافة قبل هذه الدورة كانت تحديث توثيق وإضافة ترحيل FCM رقم 0039؛ لذلك بُنيت التغييرات الجديدة فوق أحدث مصدر متاح. تمت مقارنة الحزمة السابقة مع الملفات الموجودة على `main`؛ الملفات السابقة موجودة بالفعل في المستودع، لذلك هذه الإضافة لا تعيد حزمها ما لم تتغير مرة أخرى.
 
 ## ما أضيف في هذه الدورة
 
@@ -242,3 +242,51 @@
 - فحص الويب ذو 18 بنداً لم ينفذ على موقع منشور عبر متصفح فعلي.
 
 لم يجرِ أي commit أو push إلى GitHub. الحزمة الجديدة تسلّم الإضافة الحالية فقط مقارنة بالنسخة السابقة الموجودة بالفعل على `main`.
+
+
+## استكمال مرئي للشخصيات — مراجعة 27 ديسمبر 2026
+
+تم فحص أحدث `main` مرة أخرى. كانت هناك أربع صور Mascot قديمة فقط؛ أضيفت ثماني صور شفافة جديدة بدقة 512×512 لشخصيات المتجر المطلوبة، وربطت بمفاتيح الكتالوج في ملف واحد `app/lib/core/mascot_catalog.dart`. تستخدمها شاشة المتجر ومركز التفاعل وصفحة الحساب وبطاقات العوالم. أضيفت نافذة معاينة كبيرة لعناصر المتجر عند لمس صورة العنصر، وتعرض الصورة أو رمز العنصر والوصف والتكلفة قبل الشراء. حُفظت مطابقة مفاتيح الصور القديمة مثل `bird_avatar` و`fox` و`owl` و`robot` حتى لا تنكسر حسابات اللاعبين السابقة.
+
+الملفات الجديدة في هذه المراجعة:
+
+- `app/lib/core/mascot_catalog.dart`
+- `app/assets/images/mascots/octopus.png`
+- `app/assets/images/mascots/turtle.png`
+- `app/assets/images/mascots/fox_ocean.png`
+- `app/assets/images/mascots/owl_ocean.png`
+- `app/assets/images/mascots/robot_ocean.png`
+- `app/assets/images/mascots/pirate_whale.png`
+- `app/assets/images/mascots/sea_dragon.png`
+- `app/assets/images/mascots/phoenix.png`
+- `app/test/mascot_catalog_test.dart`
+- `docs/OCEAN_MASCOT_ARTWORK_AR.md`
+
+الملفات المعدلة:
+
+- `app/lib/features/store_screen.dart`
+- `app/lib/features/engagement_hub_screen.dart`
+- `app/lib/features/account_screen.dart`
+- `app/lib/features/home_screen.dart`
+- `scripts/validate_release.mjs`
+- `RELEASE_STATUS.md`
+- `docs/IMPLEMENTATION_REPORT_AR.md`
+
+الرسومات صور ثنائية الأبعاد ذات مظهر ثلاثي الأبعاد، وليست نماذج GLB/FBX أو شخصيات قابلة للدوران والتحريك. لم أضف ملفات نماذج غير قابلة للاستخدام داخل التطبيق.
+
+### التحقق في مراجعة الأصول
+
+- `node scripts/validate_release.mjs`: **ناجح** بعد التحقق من 10 عوالم و1,000 مرحلة و1,000/1,000 تقييم و39 migration ووجود صور الشخصيات الثماني وربط المفاتيح.
+- `npm --prefix backend run check`: **ناجح**.
+- `npm --prefix backend test`: **43 ناجحاً و1 لم يبدأ** بسبب اعتماد `express` غير مثبت؛ لا تُعد المجموعة الكاملة ناجحة.
+- `npm --prefix admin run build`: لم يبدأ لأن `vite` غير مثبت.
+- Flutter Analyze/Test والبناء لم تُشغّل لعدم وجود Flutter/Dart SDK. اختبار `mascot_catalog_test.dart` مضاف لكنه غير مشغّل.
+- لم يتم تنفيذ أي ترحيل على Supabase Staging أو اختبار Push مع بيانات Firebase حقيقية.
+
+## حدود لا يمكن إكمالها من نسخة المصدر وحدها
+
+- Push إنتاجي يحتاج مشروع Firebase مملوكاً للمستخدم، معرفات التطبيقات العامة ومفتاح VAPID، وService Account سرياً في بيئة Backend؛ لا يمكن اختلاق هذه القيم.
+- تطبيق migrations واختبار RLS يحتاجان اتصال Supabase Staging وصلاحياته.
+- البناء النهائي يحتاج Flutter/Dart وVite/اعتماديات المشروع وKeystore دائم في بيئة CI.
+- الشخصيات المجسمة التفاعلية تحتاج نماذج ثلاثية الأبعاد أصلية ومشغل 3D مناسباً لكل منصة؛ الصور الجديدة تحسّن واجهات العرض فقط ولا تحقق ذلك وحدها.
+- فحص 18 بنداً لموقع منشور يحتاج تشغيل الموقع في متصفح/جهاز حقيقي؛ لم يُدّعَ تنفيذه هنا.

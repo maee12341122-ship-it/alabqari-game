@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/local_progress_store.dart';
+import '../core/mascot_catalog.dart';
 import '../core/theme.dart';
 
 class StoreScreen extends StatefulWidget {
@@ -127,13 +128,61 @@ class _StoreScreenState extends State<StoreScreen> {
     }
   }
 
-  String? _mascotAssetForCosmetic(String? key) => switch (key) {
-        'owl_avatar' => 'assets/images/mascots/owl.png',
-        'robot_avatar' => 'assets/images/mascots/robot.png',
-        'fox_avatar' => 'assets/images/mascots/fox.png',
-        'bird_avatar' => 'assets/images/mascots/bird.png',
-        _ => null,
-      };
+  String? _mascotAssetForCosmetic(String? key) => AbqariMascotCatalog.assetForCosmetic(key);
+
+  Future<void> _previewProduct(Map<String, dynamic> product) async {
+    final grants = product['grants'] is Map
+        ? Map<String, dynamic>.from(product['grants'] as Map)
+        : <String, dynamic>{};
+    final asset = _mascotAssetForCosmetic(grants['cosmetic_key']?.toString());
+    final emoji = grants['emoji']?.toString() ?? '🌊';
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(product['title_ar']?.toString() ?? 'معاينة العنصر'),
+        content: SizedBox(
+          width: 260,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 208,
+                height: 208,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AbqariColors.sky,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: AbqariColors.turquoise.withValues(alpha: 0.35)),
+                ),
+                alignment: Alignment.center,
+                child: asset == null
+                    ? Text(emoji, style: const TextStyle(fontSize: 82))
+                    : Image.asset(
+                        asset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 82)),
+                      ),
+              ),
+              if ((product['description_ar']?.toString() ?? '').isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Text(product['description_ar'].toString(), textAlign: TextAlign.center),
+              ],
+              const SizedBox(height: 8),
+              Text(
+                '${((grants['coins_cost'] as num?)?.toInt() ?? 0)} عملة',
+                style: const TextStyle(color: AbqariColors.turquoise, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 4),
+              Text('صورة معاينة للعنصر', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
 
   bool _isEquipped(Map<String, dynamic> product) {
     final grants = product['grants'] is Map ? Map<String, dynamic>.from(product['grants'] as Map) : <String, dynamic>{};
@@ -210,20 +259,34 @@ class _StoreScreenState extends State<StoreScreen> {
         padding: const EdgeInsets.all(14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Container(
-            width: 58,
-            height: 58,
+            width: 76,
+            height: 76,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AbqariColors.sky, borderRadius: BorderRadius.circular(18)),
-            child: _mascotAssetForCosmetic(grants['cosmetic_key']?.toString()) == null
-                ? Text(emoji, style: const TextStyle(fontSize: 30))
-                : Padding(
-                    padding: const EdgeInsets.all(5),
-                    child: Image.asset(
-                      _mascotAssetForCosmetic(grants['cosmetic_key']?.toString())!,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 30)),
-                    ),
-                  ),
+            decoration: BoxDecoration(
+              color: AbqariColors.sky,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AbqariColors.turquoise.withValues(alpha: 0.32)),
+            ),
+            child: Semantics(
+              button: true,
+              label: 'معاينة ${product['title_ar'] ?? 'العنصر'}',
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => _previewProduct(product),
+                child: Center(
+                  child: _mascotAssetForCosmetic(grants['cosmetic_key']?.toString()) == null
+                      ? Text(emoji, style: const TextStyle(fontSize: 30))
+                      : Padding(
+                          padding: const EdgeInsets.all(2),
+                          child: Image.asset(
+                            _mascotAssetForCosmetic(grants['cosmetic_key']?.toString())!,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 30)),
+                          ),
+                        ),
+                ),
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

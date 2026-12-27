@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../core/mascot_catalog.dart';
 import '../core/local_game_database.dart';
 import '../core/firebase_config.dart';
 import '../core/push_notification_service.dart';
@@ -1090,13 +1091,58 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
   }
 
-  String? _mascotAssetForCosmetic(String? key) => switch (key) {
-        'owl_avatar' => 'assets/images/mascots/owl.png',
-        'robot_avatar' => 'assets/images/mascots/robot.png',
-        'fox_avatar' => 'assets/images/mascots/fox.png',
-        'bird_avatar' => 'assets/images/mascots/bird.png',
-        _ => null,
-      };
+  String? _mascotAssetForCosmetic(String? key) => AbqariMascotCatalog.assetForCosmetic(key);
+
+  Future<void> _previewStoreProduct(
+    Map<String, dynamic> product,
+    Map<String, dynamic> grants,
+  ) async {
+    final cosmeticKey = grants['cosmetic_key']?.toString();
+    final asset = _mascotAssetForCosmetic(cosmeticKey);
+    final emoji = grants['emoji']?.toString() ?? '✨';
+    final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(product['title_ar']?.toString() ?? 'معاينة العنصر'),
+        content: SizedBox(
+          width: 250,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 190,
+                height: 190,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AbqariColors.sky,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: asset == null
+                    ? Center(child: Text(emoji, style: const TextStyle(fontSize: 76)))
+                    : Image.asset(
+                        asset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => Center(
+                          child: Text(emoji, style: const TextStyle(fontSize: 76)),
+                        ),
+                      ),
+              ),
+              const SizedBox(height: 10),
+              Text(product['description_ar']?.toString() ?? '', textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text('$cost عملة', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.turquoise)),
+              const SizedBox(height: 4),
+              Text('معاينة للصورة المعروضة', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
 
   Widget _storeTab() {
     final products = List<Map<String, dynamic>>.from(
@@ -1120,6 +1166,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
              (slotKey == 'avatar' && activeCosmetics.isEmpty && cosmeticKey == activeCosmetic));
         return Card(
           child: ListTile(
+            onTap: () => _previewStoreProduct(product, grants),
             leading: CircleAvatar(
               backgroundColor: isEquipped ? const Color(0xFFFFF1CC) : null,
               child: _mascotAssetForCosmetic(cosmeticKey) == null

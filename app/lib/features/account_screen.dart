@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../core/mascot_catalog.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
@@ -500,6 +501,8 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  String? get _avatarAsset => AbqariMascotCatalog.assetForAvatar(_activeCosmeticAvatarKey ?? _avatarKey);
+
   String get _avatarEmoji => switch (_activeCosmeticAvatarKey ?? _avatarKey) {
         'ocean_octopus' => '🐙',
         'ocean_turtle' => '🐢',
@@ -605,7 +608,16 @@ class _AccountScreenState extends State<AccountScreen> {
                   CircleAvatar(
                     radius: 29,
                     backgroundColor: Colors.white.withValues(alpha: 0.16),
-                    child: Text(_avatarEmoji, style: const TextStyle(fontSize: 28)),
+                    child: _avatarAsset == null
+                        ? Text(_avatarEmoji, style: const TextStyle(fontSize: 28))
+                        : Padding(
+                            padding: const EdgeInsets.all(3),
+                            child: Image.asset(
+                              _avatarAsset!,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, _, _) => Text(_avatarEmoji, style: const TextStyle(fontSize: 28)),
+                            ),
+                          ),
                   ),
                   const SizedBox(width: 13),
                   Expanded(

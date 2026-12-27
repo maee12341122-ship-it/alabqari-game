@@ -276,9 +276,18 @@ assert((seed.match(/insert into public\.game_worlds \(/g) ?? []).length === 4, '
 assert((seed.match(/insert into public\.game_modes \(/g) ?? []).length === 4, 'SQL seed must contain four game modes');
 assert((seed.match(/insert into public\.achievements \(/g) ?? []).length === 15, 'SQL seed must contain 15 achievements');
 for (const item of achievements) assert(seed.includes(`values ('${item.code}'`), `SQL seed missing achievement ${item.code}`);
-for (const mascot of ['owl.png', 'robot.png', 'fox.png', 'bird.png']) {
+for (const mascot of [
+  'owl.png', 'robot.png', 'fox.png', 'bird.png',
+  'octopus.png', 'turtle.png', 'fox_ocean.png', 'owl_ocean.png',
+  'robot_ocean.png', 'pirate_whale.png', 'sea_dragon.png', 'phoenix.png',
+]) {
   assert(fs.existsSync(path.join(root, 'app/assets/images/mascots', mascot)), `missing mascot asset ${mascot}`);
 }
+const mascotCatalogSource = fs.readFileSync(path.join(root, 'app/lib/core/mascot_catalog.dart'), 'utf8');
+for (const key of ['ocean_octopus', 'ocean_turtle', 'fox_avatar', 'owl_avatar', 'robot_avatar', 'ocean_whale_pirate', 'ocean_dragon', 'ocean_phoenix']) {
+  assert(mascotCatalogSource.includes(`'${key}'`), `canonical mascot catalog missing ${key}`);
+}
+assert(mascotCatalogSource.includes('worldAssetAt') && mascotCatalogSource.includes('bird_avatar'), 'mascot catalog must provide world artwork and preserve legacy avatar aliases');
 for (const world of catalog.worlds) {
   const worldSql = world.slug === 'maze' ? mazeSql : (['focus','knowledge','vocabulary'].includes(world.slug) ? ({focus:focusSql,knowledge:knowledgeSql,vocabulary:vocabularySql}[world.slug]) : (['classification','adventure'].includes(world.slug) ? completeSql : seed));
   assert(worldSql.includes(world.id), `SQL content migrations missing world id ${world.id}`);
@@ -546,6 +555,11 @@ assert(homeSource.includes('Color(0xFFE8ECFF)') || homeSource.includes('Color(0x
 for (const mascot of ['owl_avatar', 'robot_avatar', 'fox_avatar', 'bird_avatar']) {
   assert(appSource.includes(mascot), `Flutter UI missing mascot mapping ${mascot}`);
 }
+for (const screen of ['store_screen.dart', 'engagement_hub_screen.dart', 'account_screen.dart', 'home_screen.dart']) {
+  const source = fs.readFileSync(path.join(root, 'app/lib/features', screen), 'utf8');
+  assert(source.includes('mascots/') || source.includes('AbqariMascotCatalog'), `${screen} must render ocean mascot artwork`);
+}
+
 assert(backendPackage.scripts.check.includes('src/engagement_routes.js') && backendPackage.scripts.check.includes('src/engagement_calendar.js'), 'Backend check must include engagement routes');
 assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('tournamentRoundId'), 'Backend must bind tournament rounds into attempt sessions');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes("router.get('/tournaments/:playerId'"), 'Backend must list multi-round tournaments');
@@ -624,6 +638,8 @@ assert(homeSource.includes('markEventFailed') && homeSource.includes('markEventR
 const apiClientSource = fs.readFileSync(path.join(root, 'app/lib/core/api_client.dart'), 'utf8');
 for (const method of ['getWorldPairRewards', 'claimWorldPairReward', 'getNotifications', 'markNotificationRead', 'getCosmeticStore', 'purchaseCosmetic', 'equipCosmetic']) assert(apiClientSource.includes(method), `Flutter API client missing ${method}`);
 assert(fs.existsSync(path.join(root, 'app/lib/features/store_screen.dart')), 'Flutter player store screen must exist');
+assert(fs.readFileSync(path.join(root, 'app/lib/features/store_screen.dart'), 'utf8').includes('_previewProduct') && fs.readFileSync(path.join(root, 'app/lib/features/store_screen.dart'), 'utf8').includes('معاينة'), 'Store must expose a working item preview dialog');
+assert(fs.readFileSync(path.join(root, 'app/lib/features/engagement_hub_screen.dart'), 'utf8').includes('_previewStoreProduct'), 'Engagement store tab must expose item preview');
 assert(appSource.includes('onMistake: _registerWrongAnswer') && appSource.includes('استراحة قصيرة'), 'all puzzle panels must use the shared two-mistake cooldown overlay');
 assert(appSource.includes('_submitRemoteResultWhenReady') && appSource.includes('pushReplacement'), 'level completion must show local results before background verification and support next-level navigation');
 assert(backendApp.includes('transfer_owner_role_before_deleting_account') && backendApp.includes("action: 'account.self_delete_requested'"), 'account deletion must protect the last active owner and write an audit event');
