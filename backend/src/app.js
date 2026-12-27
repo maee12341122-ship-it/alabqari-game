@@ -25,6 +25,8 @@ const submitSchema = z.object({
   attemptId: z.string().uuid(),
   answer: z.string().max(100).optional(),
   path: z.array(z.number().int().min(0).max(80)).min(2).max(81).optional(),
+  differences: z.array(z.number().int().min(0).max(15)).min(2).max(4).optional(),
+  code: z.string().regex(/^\d{4}$/).optional(),
   order: z.array(z.string().min(1).max(100)).min(3).max(6).optional(),
   matches: z.array(z.object({
     left: z.string().min(1).max(100),
@@ -227,7 +229,7 @@ export function createApp({ supabase, allowedOrigins = [] }) {
 
       const { data: level, error: levelError } = await supabase
         .from('game_levels')
-        .select('id,status,content_version,game_modes!inner(status,game_worlds!inner(status))')
+        .select('id,status,content_version,game_modes!inner(status,world_id,game_worlds!inner(status))')
         .eq('id', levelId)
         .eq('status', 'published')
         .eq('game_modes.status', 'published')
@@ -253,14 +255,17 @@ export function createApp({ supabase, allowedOrigins = [] }) {
       if (friendChallengeId) {
         const { data: challenge, error: challengeError } = await supabase
           .from('friend_challenges')
-          .select('id,creator_player_id,opponent_player_id,level_id,content_version,status,expires_at')
+          .select('id,creator_player_id,opponent_player_id,level_id,content_version,scope,world_id,status,expires_at')
           .eq('id', friendChallengeId)
           .maybeSingle();
         if (challengeError) throw challengeError;
+        const gameMode = Array.isArray(level.game_modes) ? level.game_modes[0] : level.game_modes;
+        const challengeTargetMatches = challenge?.scope === 'world'
+          ? challenge.world_id === gameMode?.world_id
+          : challenge?.level_id === levelId && challenge?.content_version === level.content_version;
         if (!challenge || challenge.status !== 'active' ||
             new Date(challenge.expires_at).getTime() <= Date.now() ||
-            challenge.level_id !== levelId ||
-            challenge.content_version !== level.content_version ||
+            !challengeTargetMatches ||
             ![challenge.creator_player_id, challenge.opponent_player_id].includes(playerId)) {
           return res.status(409).json({ error: 'friend_challenge_not_available' });
         }

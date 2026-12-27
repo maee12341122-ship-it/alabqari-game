@@ -274,6 +274,76 @@ export function resolvePatternAnswer(content) {
   return answer;
 }
 
+export function resolveSpotDifferenceCells(content) {
+  if (!content || typeof content !== 'object' || content.kind !== 'spot_difference') return null;
+  const size = Number(content.grid_size);
+  const total = size * size;
+  const reference = content.reference_tiles;
+  const target = content.target_tiles;
+  const declared = content.difference_indices;
+  if (!Number.isInteger(size) || size < 3 || size > 4 ||
+      !Array.isArray(reference) || !Array.isArray(target) ||
+      reference.length !== total || target.length !== total ||
+      reference.some((tile) => typeof tile !== 'string' || !tile.trim() || tile.length > 12) ||
+      target.some((tile) => typeof tile !== 'string' || !tile.trim() || tile.length > 12) ||
+      !Array.isArray(declared) || declared.length < 2 || declared.length > 4 ||
+      declared.some((cell) => !Number.isInteger(cell) || cell < 0 || cell >= total) ||
+      new Set(declared).size !== declared.length) return null;
+  const actual = [];
+  for (let index = 0; index < total; index++) {
+    if (reference[index] !== target[index]) actual.push(index);
+  }
+  const expected = [...declared].sort((a, b) => a - b);
+  return actual.length === expected.length && actual.every((cell, index) => cell === expected[index])
+    ? expected : null;
+}
+
+function scoreCodeGuess(secret, guess) {
+  const exact = [...secret].reduce((count, digit, index) => count + (digit === guess[index] ? 1 : 0), 0);
+  const common = [...new Set(secret)].filter((digit) => guess.includes(digit)).length;
+  return { exact, misplaced: common - exact };
+}
+
+export function resolveCodeBreakerAnswer(content) {
+  if (!content || typeof content !== 'object' || content.kind !== 'code_breaker' ||
+      typeof content.answer !== 'string' || !/^[1-9]\d{3}$/.test(content.answer) ||
+      new Set(content.answer).size !== 4 || content.code_length !== 4 ||
+      content.allow_repeated_digits !== false || !Array.isArray(content.clues) ||
+      content.clues.length < 2 || content.clues.length > 8) return null;
+  const guesses = new Set();
+  const clues = [];
+  for (const clue of content.clues) {
+    if (!clue || typeof clue !== 'object' || typeof clue.guess !== 'string' ||
+        !/^\d{4}$/.test(clue.guess) || !Number.isInteger(clue.exact) ||
+        !Number.isInteger(clue.misplaced) || clue.exact < 0 || clue.misplaced < 0 ||
+        clue.exact + clue.misplaced > 4 || guesses.has(clue.guess)) return null;
+    guesses.add(clue.guess);
+    clues.push(clue);
+  }
+  const candidates = [];
+  for (let first = 1; first <= 9; first++) {
+    for (let second = 0; second <= 9; second++) {
+      if (second === first) continue;
+      for (let third = 0; third <= 9; third++) {
+        if (third === first || third === second) continue;
+        for (let fourth = 0; fourth <= 9; fourth++) {
+          if (fourth === first || fourth === second || fourth === third) continue;
+          const candidate = `${first}${second}${third}${fourth}`;
+          if (clues.every((clue) => {
+            const score = scoreCodeGuess(candidate, clue.guess);
+            return score.exact === clue.exact && score.misplaced === clue.misplaced;
+          })) candidates.push(candidate);
+          if (candidates.length > 1) break;
+        }
+        if (candidates.length > 1) break;
+      }
+      if (candidates.length > 1) break;
+    }
+    if (candidates.length > 1) break;
+  }
+  return candidates.length === 1 && candidates[0] === content.answer ? candidates[0] : null;
+}
+
 export function evaluateLevel(content, submission, elapsedSeconds) {
   if (!content || typeof content !== 'object' || !submission || typeof submission !== 'object') {
     return { accepted: false, reason: 'invalid_payload' };
@@ -382,6 +452,27 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
     }
     correct = submission.answer === content.answer;
 
+  } else if (kind === 'spot_difference') {
+    const expected = resolveSpotDifferenceCells(content);
+    mistakes = Number(submission.mistakes ?? 0);
+    const selected = submission.differences;
+    if (expected === null) return { accepted: false, reason: 'invalid_spot_difference_content' };
+    if (!Number.isInteger(mistakes) || mistakes < 0 || mistakes > 500 ||
+        !Array.isArray(selected) || selected.length !== expected.length ||
+        selected.some((cell) => !Number.isInteger(cell)) || new Set(selected).size !== selected.length) {
+      return { accepted: false, reason: 'invalid_spot_difference_result' };
+    }
+    const sorted = [...selected].sort((a, b) => a - b);
+    correct = sorted.every((cell, index) => cell === expected[index]);
+  } else if (kind === 'code_breaker') {
+    const expected = resolveCodeBreakerAnswer(content);
+    mistakes = Number(submission.mistakes ?? 0);
+    if (expected === null) return { accepted: false, reason: 'invalid_code_breaker_content' };
+    if (!Number.isInteger(mistakes) || mistakes < 0 || mistakes > 500 ||
+        typeof submission.code !== 'string' || !/^\d{4}$/.test(submission.code)) {
+      return { accepted: false, reason: 'invalid_code_breaker_result' };
+    }
+    correct = submission.code === expected;
   } else if (kind === 'maze') {
     const expectedPath = resolveMazeSolution(content);
     if (expectedPath === null) return { accepted: false, reason: 'invalid_maze_content' };
@@ -448,13 +539,17 @@ export function evaluateLevel(content, submission, elapsedSeconds) {
   }
 
   if (!correct) return { accepted: false, reason: 'incorrect_answer' };
-  const stars = kind === 'memory' || kind === 'matching'
-    ? (mistakes === 0 && duration <= (kind === 'matching' ? 75 : 60) ? 3 : (mistakes <= 2 ? 2 : 1))
+  const stars = ['memory', 'matching', 'spot_difference', 'code_breaker'].includes(kind)
+    ? (mistakes === 0 && duration <= (kind === 'matching' ? 75 : kind === 'spot_difference' ? 45 : kind === 'code_breaker' ? 60 : 60) ? 3 : (mistakes <= 2 ? 2 : 1))
     : (duration <= 20 ? 3 : (duration <= 45 ? 2 : 1));
   const rawScore = kind === 'memory'
     ? (Array.isArray(content.pairs) ? content.pairs.length * 100 : 0) - mistakes * 25
     : kind === 'matching'
       ? (Array.isArray(content.pairs) ? content.pairs.length * 200 : 0) - mistakes * 30
+    : kind === 'spot_difference'
+      ? 1100 - Math.min(700, duration * 5) - mistakes * 35
+    : kind === 'code_breaker'
+      ? 1200 - Math.min(700, duration * 5) - mistakes * 45
     : 1000 - Math.min(700, duration * 5);
   const score = Math.max(100, rawScore);
   const coinReward = 5 + stars * 2;
