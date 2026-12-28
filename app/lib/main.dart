@@ -24,8 +24,8 @@ Future<void> main() async {
     debugPrint('Settings are unavailable at startup; using defaults: $error');
   }
   runApp(const ProviderScope(child: AbqariApp()));
-  // Supabase refresh, Firebase/FCM setup and optional services are deliberately
-  // started after the first frame. They never gate local catalog or gameplay.
+  // Supabase Realtime and optional cloud services start after the first frame.
+  // They never gate the local catalog or offline gameplay.
   WidgetsBinding.instance.addPostFrameCallback((_) => AppBootstrap.start());
 }
 
