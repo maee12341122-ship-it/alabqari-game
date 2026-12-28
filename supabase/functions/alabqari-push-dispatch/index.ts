@@ -1,6 +1,6 @@
 // AL ABQARI push dispatcher.
 // This is the only application Edge Function in the no-Node architecture.
-// Invoke it from a Supabase Database Webhook or a scheduled job. The caller
+// Invoke it from Supabase Cron. The caller
 // cannot choose a player or device target; targets are claimed server-side.
 
 import { createClient } from '@supabase/supabase-js';
@@ -11,10 +11,10 @@ type Delivery = {
   player_id: string;
   device_registration_id: string;
   device_identifier: string;
-  identifier_kind: 'fid' | 'token';
   platform: 'android' | 'web';
   title_ar: string;
   body_ar: string;
+  image_url?: string | null;
 };
 
 type FcmError = {
@@ -155,13 +155,15 @@ async function finish(
 async function sendFcm(delivery: Delivery): Promise<string> {
   const { projectId } = loadServiceAccount();
   const accessToken = await getFcmAccessToken();
-  const targetField = delivery.identifier_kind === 'fid' ? 'fid' : 'token';
-  const notification = {
+  const notification: Record<string, unknown> = {
     title: String(delivery.title_ar || 'العبقري').slice(0, 100),
     body: String(delivery.body_ar || '').slice(0, 1000),
   };
+  if (delivery.image_url && /^https:\/\//i.test(delivery.image_url)) {
+    notification.image = delivery.image_url;
+  }
   const message: Record<string, unknown> = {
-    [targetField]: delivery.device_identifier,
+    token: delivery.device_identifier,
     notification,
     data: {
       notificationId: String(delivery.notification_id),
@@ -171,7 +173,11 @@ async function sendFcm(delivery: Delivery): Promise<string> {
   if (delivery.platform === 'android') {
     message.android = {
       priority: 'HIGH',
-      notification: { tag: String(delivery.notification_id) },
+      notification: {
+        tag: String(delivery.notification_id),
+        ...(delivery.image_url && /^https:\/\//i.test(delivery.image_url)
+          ? { imageUrl: delivery.image_url } : {}),
+      },
     };
   } else {
     message.webpush = {
@@ -179,6 +185,8 @@ async function sendFcm(delivery: Delivery): Promise<string> {
         tag: String(delivery.notification_id),
         renotify: false,
         requireInteraction: false,
+        ...(delivery.image_url && /^https:\/\//i.test(delivery.image_url)
+          ? { image: delivery.image_url } : {}),
       },
     };
   }
@@ -230,6 +238,16 @@ Deno.serve(async (request) => {
       requiredEnv('SUPABASE_SERVICE_ROLE_KEY'),
       { auth: { persistSession: false, autoRefreshToken: false } },
     );
+    // Expand due campaigns into the player inbox before claiming their push
+    // deliveries. Both queue processors are service-role-only SQL functions.
+    const { data: notificationJobsDispatched, error: notificationError } =
+      await supabase.rpc('dispatch_due_admin_notification_jobs', { p_limit: 50 });
+    if (notificationError) throw notificationError;
+
+    const { data: releasesProcessed, error: releaseError } =
+      await supabase.rpc('admin_process_due_releases', { p_limit: 50 });
+    if (releaseError) throw releaseError;
+
     const { data, error } = await supabase.rpc('claim_due_player_push_deliveries', { p_limit: 50 });
     if (error) throw error;
 
@@ -240,7 +258,7 @@ Deno.serve(async (request) => {
 
     for (const delivery of deliveries) {
       const identifier = String(delivery.device_identifier ?? '');
-      if (!identifier || !['fid', 'token'].includes(delivery.identifier_kind)) {
+      if (!identifier) {
         await finish(supabase, delivery.delivery_id, 0, 0, 'no_active_device', null);
         skipped++;
         continue;
@@ -289,7 +307,7 @@ Deno.serve(async (request) => {
       }
     }
 
-    return json(200, { ok: true, claimed: deliveries.length, sent, failed, skipped });
+    return json(200, { ok: true, notificationJobsDispatched, releasesProcessed, claimed: deliveries.length, sent, failed, skipped });
   } catch (error) {
     console.error('AL ABQARI push dispatch failed:', error);
     return json(500, { error: 'push_dispatch_failed' });
