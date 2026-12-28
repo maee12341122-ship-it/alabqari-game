@@ -18,9 +18,9 @@ Future<void> alabqariFirebaseBackgroundHandler(RemoteMessage message) async {
   // the source of truth and is fetched by the app when the user opens it.
 }
 
-/// Binds an authenticated player to the device's Firebase Installation ID.
-/// The Supabase database stores the installation binding; the approved Edge
-/// Function sends notifications through Firebase Cloud Messaging.
+/// Binds an authenticated player to the device's Firebase Cloud Messaging
+/// registration token. The database stores the binding; a Supabase Edge
+/// Function sends notifications through the FCM HTTP v1 API.
 class PushNotificationService {
   PushNotificationService._();
   static final PushNotificationService instance = PushNotificationService._();
@@ -28,14 +28,13 @@ class PushNotificationService {
   static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
   final ApiClient _api = ApiClient();
-  StreamSubscription<String>? _fidSubscription;
-  StreamSubscription<String>? _unregisteredSubscription;
+  StreamSubscription<String>? _tokenRefreshSubscription;
   StreamSubscription<RemoteMessage>? _openedSubscription;
   StreamSubscription<RemoteMessage>? _foregroundSubscription;
   String? _playerId;
   String? _accessToken;
   String? _deviceId;
-  String? _installationId;
+  String? _registrationToken;
   bool _initialized = false;
 
   Future<bool> initialize() async {
@@ -97,34 +96,20 @@ class PushNotificationService {
         return false;
       }
 
-      final registration = Completer<bool>();
-      await _fidSubscription?.cancel();
-      _fidSubscription = messaging.onRegistered.listen((fid) {
-        _installationId = fid;
-        unawaited(_register(fid).then((registered) {
-          if (!registration.isCompleted) registration.complete(registered);
-        }));
+      await _tokenRefreshSubscription?.cancel();
+      _tokenRefreshSubscription = messaging.onTokenRefresh.listen((token) {
+        _registrationToken = token;
+        unawaited(_register(token));
       }, onError: (Object error) {
-        debugPrint('Firebase Installation ID registration failed: $error');
-        if (!registration.isCompleted) registration.complete(false);
+        debugPrint('Firebase Cloud Messaging token refresh failed: $error');
       });
 
-      await _unregisteredSubscription?.cancel();
-      _unregisteredSubscription = messaging.onUnregistered.listen((fid) {
-        if (_installationId == fid) _installationId = null;
-        unawaited(_unregisterFid(fid));
-      });
-
-      // The FID arrives asynchronously through onRegistered. Subscribe first,
-      // then call register; this is required on Web and refreshes the callback
-      // on Android after notification permission has been granted.
-      await messaging.register(
+      final token = await messaging.getToken(
         vapidKey: kIsWeb ? AbqariFirebaseConfig.webVapidKey : null,
       );
-      return await registration.future.timeout(
-        const Duration(seconds: 15),
-        onTimeout: () => false,
-      );
+      if (token == null || token.isEmpty) return false;
+      _registrationToken = token;
+      return await _register(token);
     } catch (error) {
       debugPrint('Push registration is unavailable: $error');
       return false;
@@ -149,67 +134,64 @@ class PushNotificationService {
     ));
   }
 
-  Future<bool> _register(String fid) async {
+  Future<bool> _register(String token) async {
     final playerId = _playerId;
     final accessToken = _accessToken;
     final deviceId = _deviceId;
     if (playerId == null || accessToken == null || deviceId == null) return false;
     try {
-      await _api.registerDeviceFid(
+      await _api.registerDeviceToken(
         accessToken: accessToken,
         playerId: playerId,
         deviceId: deviceId,
-        fid: fid,
+        token: token,
         platform: kIsWeb ? 'web' : 'android',
       );
       return true;
     } catch (error) {
-      debugPrint('Push installation ID sync failed: $error');
+      debugPrint('Push registration-token sync failed: $error');
       return false;
     }
   }
 
-  Future<void> _unregisterFid(String fid) async {
+  Future<void> _unregisterToken(String token) async {
     final playerId = _playerId;
     final accessToken = _accessToken;
     final deviceId = _deviceId;
     if (playerId == null || accessToken == null || deviceId == null) return;
     try {
-      await _api.unregisterDeviceFid(
+      await _api.unregisterDeviceToken(
         accessToken: accessToken,
         playerId: playerId,
         deviceId: deviceId,
-        fid: fid,
+        token: token,
       );
     } catch (error) {
-      debugPrint('Push installation ID unregister request failed: $error');
+      debugPrint('Push registration-token unregister request failed: $error');
     }
   }
 
   Future<void> unbind() async {
-    final fid = _installationId;
-    if (fid != null) {
-      // Detach the FID from this player but keep the Firebase installation
-      // registered. A later account login on the same device can bind it again.
-      await _unregisterFid(fid);
+    final token = _registrationToken;
+    if (token != null) {
+      // Detach this account/device binding without deleting the FCM token.
+      // A later login can safely bind the same installation again.
+      await _unregisterToken(token);
     }
-    await _fidSubscription?.cancel();
-    await _unregisteredSubscription?.cancel();
+    await _tokenRefreshSubscription?.cancel();
     await _openedSubscription?.cancel();
     await _foregroundSubscription?.cancel();
-    _fidSubscription = null;
-    _unregisteredSubscription = null;
+    _tokenRefreshSubscription = null;
     _openedSubscription = null;
     _foregroundSubscription = null;
     _playerId = null;
     _accessToken = null;
     _deviceId = null;
-    _installationId = null;
+    _registrationToken = null;
   }
 
   void dispose() {
-    unawaited(_fidSubscription?.cancel());
-    unawaited(_unregisteredSubscription?.cancel());
+    unawaited(_tokenRefreshSubscription?.cancel());
     unawaited(_openedSubscription?.cancel());
     unawaited(_foregroundSubscription?.cancel());
     _api.close();

@@ -1,5 +1,5 @@
 /// Client-side visibility gate for the existing Supabase admin_members table.
-/// Server-side RLS and Backend authorization remain the actual security boundary.
+/// Supabase Auth, database RPC checks, and RLS remain the actual security boundary.
 bool isAuthorizedAdminRecord(Map<String, dynamic>? record) {
   if (record == null || record['is_active'] != true) return false;
   const allowedRoles = {

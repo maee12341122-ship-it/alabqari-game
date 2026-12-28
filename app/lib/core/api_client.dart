@@ -13,9 +13,9 @@ class ApiException implements Exception {
   String toString() => payload['error']?.toString() ?? 'تعذر تنفيذ الطلب.';
 }
 
-/// Authenticated gameplay API backed directly by Supabase RPCs.
-/// Privileged mobile-admin actions use a separate HTTPS helper and the
-/// authenticated session token; this client never sends a service-role key.
+/// Authenticated gameplay and device-registration API backed directly by
+/// Supabase RPCs. Administrative actions use separate guarded RPC wrappers;
+/// this client never sends a service-role key.
 class ApiClient {
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -134,31 +134,31 @@ class ApiClient {
         'p_progress': progress,
       }, accessToken));
 
-  Future<void> registerDeviceFid({
+  Future<void> registerDeviceToken({
     required String accessToken,
     required String playerId,
     required String deviceId,
-    required String fid,
+    required String token,
     required String platform,
   }) async {
-    await _rpc('alabqari_register_push_fid', {
+    await _rpc('alabqari_register_push_token', {
       'p_player_id': playerId,
       'p_device_id': deviceId,
       'p_platform': platform,
-      'p_fcm_fid': fid,
+      'p_fcm_token': token,
     }, accessToken);
   }
 
-  Future<void> unregisterDeviceFid({
+  Future<void> unregisterDeviceToken({
     required String accessToken,
     required String playerId,
     required String deviceId,
-    required String fid,
+    required String token,
   }) async {
-    await _rpc('alabqari_unregister_push_fid', {
+    await _rpc('alabqari_unregister_push_token', {
       'p_player_id': playerId,
       'p_device_id': deviceId,
-      'p_fcm_fid': fid,
+      'p_fcm_token': token,
     }, accessToken);
   }
 
