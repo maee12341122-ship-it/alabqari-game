@@ -204,6 +204,15 @@ class EngagementApi {
         'p_progress_id': progressId,
       }, accessToken));
 
+  Future<Map<String, dynamic>> claimDailyChallenge({
+    required String playerId,
+    required String challengeId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_claim_daily_challenge', {
+        'p_player_id': playerId,
+        'p_challenge_id': challengeId,
+      }, accessToken));
+
   Future<Map<String, dynamic>> equipCosmetic({
     required String playerId,
     required String productId,
