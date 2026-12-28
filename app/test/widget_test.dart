@@ -5,6 +5,7 @@ import 'package:alabqari/main.dart';
 import 'package:alabqari/features/home_screen.dart';
 import 'package:alabqari/features/welcome_screen.dart';
 import 'package:alabqari/features/main_shell.dart';
+import 'package:alabqari/core/local_game_database.dart';
 import 'package:alabqari/core/mascot_selection.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -12,24 +13,23 @@ import 'package:shared_preferences_platform_interface/shared_preferences_async_p
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  setUp(() {
-    // This test covers first-launch navigation, not the native 3D WebView.
-    // Use an unmapped test avatar so the companion renders its safe fallback
-    // and the test does not require a platform WebView implementation.
+  setUp(() async {
+    // Use an isolated in-memory gameplay database. The app's real main()
+    // initializes this before runApp; widget tests must do the same explicitly
+    // so guest activation can persist the active-player scope without plugins.
+    await LocalGameDatabase.installInMemoryForTest();
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     MascotSelectionController.instance.activeKey.value = 'widget_test_fallback';
   });
 
-  tearDown(() {
+  tearDown(() async {
     MascotSelectionController.instance.activeKey.value =
         MascotSelectionController.defaultMascotKey;
+    await LocalGameDatabase.instance.then((database) => database.close());
   });
 
   testWidgets('first launch shows Supabase sign-in and opens the home tab as guest', (tester) async {
-    // The welcome screen is intentionally scrollable. Give this navigation
-    // test a tall, deterministic viewport so the guest action is in the hit
-    // test bounds on every CI runner instead of relying on device defaults.
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -43,8 +43,6 @@ void main() {
     expect(find.text('أهلاً بك في مغامرة العبقري!'), findsOneWidget);
     expect(find.text('سجّل دخولك لحفظ تقدمك ومتابعته على أجهزتك.'), findsOneWidget);
 
-    // Supabase is intentionally not initialized by this widget-only test.
-    // Verify the offline guest entry remains available and routes to Home.
     final guestButton = find.widgetWithText(
       OutlinedButton,
       'العب كضيف دون إنشاء حساب',
@@ -55,11 +53,8 @@ void main() {
     await tester.pump();
     await tester.tap(guestButton);
 
-    // Do not use pumpAndSettle here: HomeScreen can contain an indeterminate
-    // progress indicator. Pump bounded frames until the replacement route is
-    // installed, so the test checks navigation rather than animation idleness.
     for (var frame = 0;
-        frame < 10 && find.byType(MainShell).evaluate().isEmpty;
+        frame < 20 && find.byType(MainShell).evaluate().isEmpty;
         frame++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
