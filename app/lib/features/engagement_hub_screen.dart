@@ -470,6 +470,43 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
+  Future<void> _claimDailyChallenge(Map<String, dynamic> challenge) async {
+    if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
+    final challengeId = challenge['id']?.toString();
+    if (challengeId == null || challengeId.isEmpty) return;
+    unawaited(AppFeedback.tap());
+    try {
+      final result = await _api.claimDailyChallenge(
+        playerId: _playerId!,
+        challengeId: challengeId,
+        accessToken: _token!,
+      );
+      final wallet = await _store.wallet();
+      await _store.setCloudWallet(
+        coins: (result['coins_balance'] as num?)?.toInt() ?? wallet['coins'] ?? 0,
+        xp: wallet['xp'] ?? 0,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(result['already_claimed'] == true
+                ? 'سبق استلام مكافأة تحدي اليوم.'
+                : 'تم استلام مكافأة التحدي: ${result['coins_awarded'] ?? 0} عملة.'),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('StateError: ', '')),
+          ),
+        );
+      }
+    }
+  }
+
   Future<void> _claimWorldPairReward(Map<String, dynamic> reward) async {
     if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
     final pair = (reward['pairNumber'] as num?)?.toInt();

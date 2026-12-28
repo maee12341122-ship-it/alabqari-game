@@ -535,13 +535,13 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
               child: Column(children: [
                 Expanded(child: Row(children: [
                   _slot(0, tileSide),
-                  const SizedBox(width: gap),
+                  SizedBox(width: gap),
                   _slot(1, tileSide),
                 ])),
-                const SizedBox(height: gap),
+                SizedBox(height: gap),
                 Expanded(child: Row(children: [
                   _slot(2, tileSide),
-                  const SizedBox(width: gap),
+                  SizedBox(width: gap),
                   _slot(3, tileSide),
                 ])),
               ]),
