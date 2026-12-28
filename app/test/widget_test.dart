@@ -27,6 +27,14 @@ void main() {
   });
 
   testWidgets('first launch shows Supabase sign-in and opens the home tab as guest', (tester) async {
+    // The welcome screen is intentionally scrollable. Give this navigation
+    // test a tall, deterministic viewport so the guest action is in the hit
+    // test bounds on every CI runner instead of relying on device defaults.
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
@@ -44,6 +52,7 @@ void main() {
     expect(guestButton, findsOneWidget);
     expect(tester.widget<OutlinedButton>(guestButton).onPressed, isNotNull);
     await tester.ensureVisible(guestButton);
+    await tester.pump();
     await tester.tap(guestButton);
 
     // Do not use pumpAndSettle here: HomeScreen can contain an indeterminate
