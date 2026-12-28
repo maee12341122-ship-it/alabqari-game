@@ -29,7 +29,7 @@ void main() {
     await LocalGameDatabase.instance.then((database) => database.close());
   });
 
-  testWidgets('first launch shows Supabase sign-in and opens the home tab as guest', (tester) async {
+  testWidgets('first launch opens the welcome screen and enters the home tab', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -40,18 +40,15 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'العبقري | AL ABQARI');
     expect(find.byType(WelcomeScreen), findsOneWidget);
-    expect(find.text('أهلاً بك في مغامرة العبقري!'), findsOneWidget);
-    expect(find.text('سجّل دخولك لحفظ تقدمك ومتابعته على أجهزتك.'), findsOneWidget);
+    expect(find.text('العبقري'), findsOneWidget);
+    expect(find.text('ألغاز • ذاكرة • تحديات'), findsOneWidget);
 
-    final guestButton = find.widgetWithText(
-      OutlinedButton,
-      'العب كضيف دون إنشاء حساب',
-    );
-    expect(guestButton, findsOneWidget);
-    expect(tester.widget<OutlinedButton>(guestButton).onPressed, isNotNull);
-    await tester.ensureVisible(guestButton);
+    final startButton = find.widgetWithText(FilledButton, 'ابدأ اللعب');
+    expect(startButton, findsOneWidget);
+    expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
+    await tester.ensureVisible(startButton);
     await tester.pump();
-    await tester.tap(guestButton);
+    await tester.tap(startButton);
 
     for (var frame = 0;
         frame < 20 && find.byType(MainShell).evaluate().isEmpty;
