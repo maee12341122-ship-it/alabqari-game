@@ -17,6 +17,8 @@ import '../core/local_progress_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import 'levels_screen.dart';
+import 'account_screen.dart';
+import 'settings_screen.dart';
 
 class EngagementHubScreen extends StatefulWidget {
   const EngagementHubScreen({super.key, this.initialTabIndex = 0});
@@ -929,7 +931,16 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
 
   Future<void> _createFriendChallenge({Map<String, dynamic>? friend}) async {
     unawaited(AppFeedback.tap());
-    if (_playerId == null || _token == null || _catalogLevels.isEmpty || _catalogWorlds.isEmpty) return;
+    if (!_onlineActionsAvailable) {
+      _showFriendAccessInfo();
+      return;
+    }
+    if (_catalogLevels.isEmpty || _catalogWorlds.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تحميل المراحل. حدّث الصفحة ثم حاول مجدداً.')),
+      );
+      return;
+    }
     var scope = 'level';
     var selectedLevel = _catalogLevels.first.id;
     var selectedWorld = _catalogWorlds.first.id;
@@ -1052,17 +1063,22 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     } catch (error) {
       if (!mounted) return;
       final socialDisabled = (error.toString().contains('social_features_disabled_by_parent') || error.toString().contains('موافقة ولي الأمر')) || error.toString().contains('موافقة ولي الأمر');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(socialDisabled
-          ? 'هذه الميزة تحتاج موافقة ولي الأمر من إعدادات الحماية.'
-          : 'تعذر إنشاء التحدي. تحقق من اتصالك ثم حاول مجدداً.'),
-      ));
+      if (socialDisabled) {
+        _showGuardianApprovalInfo();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('تعذر إنشاء التحدي. تحقق من الرمز والاتصال ثم حاول مجدداً.'),
+        ));
+      }
     }
   }
 
   Future<void> _joinFriendChallenge() async {
     unawaited(AppFeedback.tap());
-    if (_playerId == null || _token == null) return;
+    if (!_onlineActionsAvailable) {
+      _showFriendAccessInfo();
+      return;
+    }
     final controller = TextEditingController();
     final code = await showDialog<String>(
       context: context,
@@ -1091,16 +1107,21 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     } catch (error) {
       if (!mounted) return;
       final socialDisabled = (error.toString().contains('social_features_disabled_by_parent') || error.toString().contains('موافقة ولي الأمر')) || error.toString().contains('موافقة ولي الأمر');
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(socialDisabled
-          ? 'هذه الميزة تحتاج موافقة ولي الأمر من إعدادات الحماية.'
-          : 'الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'),
-      ));
+      if (socialDisabled) {
+        _showGuardianApprovalInfo();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'),
+        ));
+      }
     }
   }
 
   Future<void> _addFriendByCode() async {
-    if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
+    if (!_onlineActionsAvailable) {
+      _showFriendAccessInfo();
+      return;
+    }
     final controller = TextEditingController();
     final code = await showDialog<String>(
       context: context,
@@ -1134,16 +1155,23 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       ));
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text((error.toString().contains('social_features_disabled_by_parent') || error.toString().contains('موافقة ولي الأمر')) || error.toString().contains('موافقة ولي الأمر')
-            ? 'إضافة الأصدقاء تحتاج موافقة ولي الأمر للحسابات المخصصة للأطفال.'
-            : 'تعذر إرسال طلب الصداقة. تحقق من الرمز والاتصال.'),
-      ));
+      final socialDisabled = error.toString().contains('social_features_disabled_by_parent') ||
+          error.toString().contains('موافقة ولي الأمر');
+      if (socialDisabled) {
+        _showGuardianApprovalInfo();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('تعذر إرسال طلب الصداقة. تحقق من الرمز والاتصال.'),
+        ));
+      }
     }
   }
 
   Future<void> _respondToFriendRequest(String friendshipId, bool accept) async {
-    if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
+    if (!_onlineActionsAvailable) {
+      _showFriendAccessInfo();
+      return;
+    }
     try {
       await _api.respondFriendRequest(
         playerId: _playerId!, friendshipId: friendshipId,
@@ -1152,12 +1180,61 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       await _load();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text((error.toString().contains('social_features_disabled_by_parent') || error.toString().contains('موافقة ولي الأمر')) || error.toString().contains('موافقة ولي الأمر')
-            ? 'إدارة طلبات الأصدقاء تحتاج موافقة ولي الأمر.'
-            : 'تعذر تحديث طلب الصداقة.'),
-      ));
+      final socialDisabled = error.toString().contains('social_features_disabled_by_parent') ||
+          error.toString().contains('موافقة ولي الأمر');
+      if (socialDisabled) {
+        _showGuardianApprovalInfo();
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('تعذر تحديث طلب الصداقة. حاول مرة أخرى.'),
+        ));
+      }
     }
+  }
+
+  void _showFriendAccessInfo() {
+    final messenger = ScaffoldMessenger.of(context);
+    if (_playerId == null) {
+      final navigator = Navigator.of(context);
+      messenger.showSnackBar(SnackBar(
+        content: const Text(
+          'لإنشاء تحدٍ مع صديق، اربط بريدك من صفحة حسابي أولاً. تقدم الضيف يبقى محفوظاً على هذا الجهاز.',
+        ),
+        action: SnackBarAction(
+          label: 'حسابي',
+          onPressed: () {
+            unawaited(navigator.push<void>(
+              MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
+            ).then((_) async {
+              if (mounted) await _load(silent: true);
+            }));
+          },
+        ),
+      ));
+      return;
+    }
+    messenger.showSnackBar(const SnackBar(
+      content: Text('تحديات الأصدقاء تحتاج اتصالاً بالإنترنت. أعد الاتصال ثم حدّث مركز التحديات.'),
+    ));
+  }
+
+  void _showGuardianApprovalInfo() {
+    final navigator = Navigator.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: const Text(
+        'تحتاج هذه الميزة إلى موافقة ولي الأمر. افتح الإعدادات ثم «الأسرة والحماية» وفعّل السماح بطلبات الصداقة والتحديات.',
+      ),
+      action: SnackBarAction(
+        label: 'الإعدادات',
+        onPressed: () {
+          unawaited(navigator.push<void>(
+            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+          ).then((_) async {
+            if (mounted) await _load(silent: true);
+          }));
+        },
+      ),
+    ));
   }
 
   Widget _friendsTab() {
@@ -1173,7 +1250,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           const Card(child: Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'أضف أصدقاءك برمز أو اختر صديقاً من القائمة لبدء تحدٍ حقيقي في مرحلة أو عالم. اللعب الفردي يعمل دون إنترنت؛ إنشاء الصداقة والتحديات المباشرة يحتاجان اتصالاً، وملفات الأطفال تحتاج موافقة ولي الأمر من إعدادات الحماية.',
+              'اربط بريدك من صفحة حسابي لتفعيل الأصدقاء والتحديات. بعد ذلك يمكن إضافة صديق برمزه أو إنشاء تحدٍ في مرحلة أو عالم. ملفات الأطفال تحتاج موافقة ولي الأمر من إعدادات الأسرة والحماية.',
               style: TextStyle(color: AbqariColors.muted, height: 1.6),
             ),
           )),
@@ -1197,20 +1274,20 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           )),
           Row(children: [
             Expanded(child: FilledButton.icon(
-              onPressed: _onlineActionsAvailable ? _addFriendByCode : null,
+              onPressed: _addFriendByCode,
               icon: const Icon(Icons.person_add_alt_1_rounded),
               label: const Text('إضافة صديق'),
             )),
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(
-              onPressed: _onlineActionsAvailable ? _createFriendChallenge : null,
+              onPressed: _createFriendChallenge,
               icon: const Icon(Icons.add_circle_outline),
               label: const Text('تحدٍ برمز'),
             )),
           ]),
           const SizedBox(height: 8),
           OutlinedButton.icon(
-            onPressed: _onlineActionsAvailable ? _joinFriendChallenge : null,
+            onPressed: _joinFriendChallenge,
             icon: const Icon(Icons.vpn_key_outlined),
             label: const Text('الانضمام برمز دعوة'),
           ),
@@ -1222,8 +1299,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                 leading: const CircleAvatar(child: Icon(Icons.person_outline_rounded)),
                 title: Text(request['displayName']?.toString() ?? 'لاعب'),
                 trailing: Wrap(spacing: 4, children: [
-                  IconButton(onPressed: _onlineActionsAvailable ? () => _respondToFriendRequest(request['friendshipId'].toString(), true) : null, icon: const Icon(Icons.check_circle, color: AbqariColors.success)),
-                  IconButton(onPressed: _onlineActionsAvailable ? () => _respondToFriendRequest(request['friendshipId'].toString(), false) : null, icon: const Icon(Icons.close_rounded, color: AbqariColors.danger)),
+                  IconButton(onPressed: () => _respondToFriendRequest(request['friendshipId'].toString(), true), icon: const Icon(Icons.check_circle, color: AbqariColors.success)),
+                  IconButton(onPressed: () => _respondToFriendRequest(request['friendshipId'].toString(), false), icon: const Icon(Icons.close_rounded, color: AbqariColors.danger)),
                 ]),
               ),
             )),
@@ -1243,7 +1320,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               title: Text(friend['displayName']?.toString() ?? 'صديق'),
               subtitle: Text(friend['friendCode']?.toString() ?? 'صديقك'),
               trailing: FilledButton.tonalIcon(
-                onPressed: _onlineActionsAvailable ? () => _createFriendChallenge(friend: friend) : null,
+                onPressed: () => _createFriendChallenge(friend: friend),
                 icon: const Icon(Icons.sports_esports_rounded),
                 label: const Text('تحديه'),
               ),
@@ -1576,7 +1653,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           child: ListTile(
             leading: Icon(Icons.sync_rounded, color: AbqariColors.turquoise),
             title: Text('إشعارات داخل اللعبة'),
-            subtitle: Text('تظهر الرسائل الجديدة هنا مباشرة عند اتصال اللعبة بخدمة Supabase Realtime.'),
+            subtitle: Text('تظهر الرسائل الجديدة هنا مباشرة عند اتصال اللعبة بالإنترنت.'),
           ),
         ),
         if (items.isEmpty)

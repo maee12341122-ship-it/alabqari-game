@@ -398,6 +398,11 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
     }
     _moves = widget.initialMoves.clamp(0, 5000);
     _publishBoard();
+    // A solved board restored from local storage must complete exactly like a
+    // board solved during the current session.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _isSolved) unawaited(_complete());
+    });
   }
 
   void _publishBoard() => widget.onBoardChanged?.call({
@@ -418,6 +423,7 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
       _selectedSlot = -1;
     });
     _publishBoard();
+    if (_isSolved) unawaited(_complete());
   }
 
   Future<void> _complete() async {
@@ -549,20 +555,18 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
           ),
           const SizedBox(height: 12),
           if (_isSolved) ...[
-            const Text(
-              'اكتملت الصورة! أحسنت.',
+            Text(
+              _finishing ? 'اكتملت الصورة! جارٍ حفظ نتيجتك...' : 'اكتملت الصورة! أحسنت.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w900),
+              style: const TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w900),
             ),
-            const SizedBox(height: 10),
-            FilledButton.icon(
-              onPressed: _finishing ? null : _complete,
-              icon: const Icon(Icons.check_circle_rounded),
-              label: const Text('تأكيد الصورة'),
-            ),
+            if (_finishing) ...[
+              const SizedBox(height: 10),
+              const Center(child: CircularProgressIndicator()),
+            ],
           ] else
             const Text(
-              'اسحب القطع إلى أماكنها أو اضغط قطعتين للتبديل، ثم أكّد الصورة.',
+              'اسحب القطع إلى أماكنها أو اضغط قطعتين للتبديل. عند اكتمال الصورة تُحفظ نتيجتك تلقائياً.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
             ),

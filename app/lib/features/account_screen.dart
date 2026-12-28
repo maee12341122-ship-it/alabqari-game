@@ -383,7 +383,7 @@ class _AccountScreenState extends State<AccountScreen> {
       return 'الرمز غير صحيح أو انتهت صلاحيته.';
     }
     if (message.contains('smtp') || message.contains('email')) {
-      return 'لم تصل رسالة التحقق. راجع إعدادات البريد في Supabase أو حاول لاحقاً.';
+      return 'تعذر إرسال رسالة التحقق. تأكد من صحة البريد وحاول مجدداً، أو تواصل مع الدعم إذا تكررت المشكلة.';
     }
     return 'تعذر إكمال التحقق. حاول مرة أخرى.';
   }
@@ -915,7 +915,7 @@ class _AccountScreenState extends State<AccountScreen> {
             if (user == null) ...[
               _sectionHeading('ربط تقدمك بالبريد', subtitle: 'احفظ تقدمك على حسابك واستعده عند تغيير الجهاز.'),
               if (!AppConfig.supabaseConfigured)
-                const _AccountMessage('خدمة الحساب غير مهيأة. يمكنك اللعب محلياً حتى إعداد Supabase.'),
+                const _AccountMessage('خدمة الحساب غير متاحة حالياً. يمكنك اللعب وحفظ تقدمك على هذا الجهاز.'),
               TextField(
                 controller: _email,
                 enabled: !_busy && !_codeSent,

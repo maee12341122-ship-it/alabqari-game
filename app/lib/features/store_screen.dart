@@ -48,7 +48,7 @@ class _StoreScreenState extends State<StoreScreen> {
     });
     try {
       if (!AppConfig.supabaseConfigured) {
-        throw StateError('اتصال Supabase غير مهيأ. تحقق من إعدادات التطبيق في Codemagic.');
+        throw StateError('المتجر غير متاح حالياً. تحقق من اتصال الإنترنت وحاول مرة أخرى.');
       }
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
       if (token == null) throw StateError('سجّل الدخول أولاً لعرض المتجر وحفظ مشترياتك.');

@@ -52,7 +52,7 @@ class _AdminMobileConsoleState extends State<AdminMobileConsole>
     if (mounted) setState(() { _loading = true; _error = null; });
     try {
       if (!AppConfig.supabaseConfigured) {
-        throw StateError('إعداد Supabase غير مكتمل. تحقق من مجموعة ALABQARI_SUPABASE في Codemagic.');
+        throw StateError('خدمة الإدارة غير مهيأة حالياً. تواصل مع مسؤول التطبيق.');
       }
       final client = Supabase.instance.client;
       final user = client.auth.currentUser;
@@ -216,7 +216,7 @@ class _AdminOverviewState extends State<_AdminOverview> {
         child: _MetricCard(label: entry.key, value: entry.value == null ? '—' : (entry.value == 1000 ? '1,000+' : entry.value.toString())),
       )).toList()),
       const SizedBox(height: 18),
-      const _SectionHeading(title: 'آخر عمليات الإدارة', subtitle: 'سجل التدقيق المحفوظ في Supabase.'),
+      const _SectionHeading(title: 'آخر عمليات الإدارة', subtitle: 'سجل التدقيق المحفوظ في قاعدة البيانات.'),
       if (_audit.isEmpty) const _InfoPanel(message: 'لا توجد عمليات مسجلة للعرض حالياً.'),
       ..._audit.map((row) => Card(child: ListTile(
         leading: const Icon(Icons.history_rounded, color: AbqariColors.purple),
@@ -977,7 +977,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
         },
       );
       await _load();
-      _message('تم حفظ الحملة في Supabase، وستظهر للاعبين داخل صندوق الإشعارات عند اتصالهم بالإنترنت.');
+      _message('تم حفظ الحملة، وستظهر للاعبين داخل صندوق الإشعارات عند اتصالهم بالإنترنت.');
     } catch (error) { _message(_friendly(error), error: true); }
   }
   @override
@@ -987,7 +987,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
       const _SectionHeading(title:'مركز الإشعارات', subtitle:'إنشاء رسائل داخل اللعبة وجدولتها للاعبين أو مجموعة محددة.'),
       if (widget.canManage) FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add_alert), label: const Text('إنشاء حملة إشعار')),
       const SizedBox(height: 8),
-      const _InfoPanel(message:'تُحفظ الإشعارات في Supabase وتظهر داخل اللعبة مباشرة عبر Realtime عند اتصال اللاعب بالإنترنت. لا يتطلب ذلك Firebase أو مفاتيح خارجية، ولا يرسل إشعارات للهاتف بعد إغلاق اللعبة.'),
+      const _InfoPanel(message:'تُحفظ الإشعارات وتظهر داخل اللعبة مباشرة عند اتصال اللاعب بالإنترنت. لا يتطلب ذلك مفاتيح خارجية، ولا يرسل إشعارات للهاتف بعد إغلاق اللعبة.'),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) _InfoPanel(message:_error!, warning:true),
       ..._rows.map((row) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1099,7 +1099,7 @@ class _ReleasesAdminTabState extends State<_ReleasesAdminTab> with _AdminFeedbac
       const SizedBox(height:10),
       FilledButton.icon(onPressed:_schedule,icon:const Icon(Icons.schedule),label:const Text('اختيار الموعد وحفظ الجدولة')),
     ],
-    const SizedBox(height:14),const _InfoPanel(message:'تنفيذ الإطلاقات المجدولة يتم عبر وظيفة Supabase Edge مع Cron بعد تطبيق Migration 0047 وإعداد المجدول. الإخفاء لا يحذف المراحل أو معرّفاتها.'),
+    const SizedBox(height:14),const _InfoPanel(message:'تحتاج الإطلاقات المجدولة إلى إعداد خدمة الجدولة قبل تفعيلها. الإخفاء لا يحذف المراحل أو معرّفاتها.'),
     if(_loading)const LinearProgressIndicator(),if(_error!=null)_InfoPanel(message:_error!,warning:true),
     ..._releases.map((r)=>Card(child:ListTile(title:Text('${r['title_ar']}',style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text('${r['target_type']} · ${r['target_status']} · ${_dateText(r['scheduled_at'])}\n${r['error_code']??''}'),isThreeLine:true,trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[_StatusChip(status:'${r['status']}'),if(widget.canManage&&r['status']=='scheduled')TextButton(onPressed:()=>_cancel(r),child:const Text('إلغاء'))])))),
   ]));
@@ -1195,7 +1195,7 @@ class _PlayersAdminTabState extends State<_PlayersAdminTab> with _AdminFeedback<
       _message(_friendly(error), error: true);
     }
   }
-  @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const _SectionHeading(title:'ملفات اللاعبين',subtitle:'عرض ملفات اللاعبين والأرصدة. تُنفذ تغييرات الإدارة عبر Supabase RPC محمية وتُسجل في سجل التدقيق.'),TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),labelText:'بحث باسم اللاعب'),onChanged:(v)=>setState(() {_search=v.trim().toLowerCase();})),if(_loading)const LinearProgressIndicator(),if(_error!=null)_InfoPanel(message:_error!,warning:true),..._players.where((p)=>'${p['display_name']}'.toLowerCase().contains(_search)).map((p){final w=_wallets[p['id']]??{};return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('${p['display_name']}',style:const TextStyle(fontWeight:FontWeight.w900))),_StatusChip(status:p['is_active']==true?'نشط':'معطل')]),Text('لاعب · ${('${p['id']}').substring(0,8)}',style:const TextStyle(color:AbqariColors.muted,fontSize:11)),Wrap(spacing:12,children:[Text('🪙 ${w['coins_balance']??0}'),Text('💎 ${w['gems_balance']??0}'),Text('XP ${w['xp_balance']??0}')]),if(widget.canManage)Wrap(children:[TextButton(onPressed:()=>_setActive(p),child:Text(p['is_active']==true?'تعطيل':'إعادة تفعيل')),TextButton(onPressed:()=>_adjust(p),child:const Text('تعديل الرصيد'))])])));} ),const _InfoPanel(message:'تعطيل الملف لا يحذف تقدمه أو محفظته. عمليات الإدارة تستخدم Supabase RPC وتتحقق من دور المشرف داخل قاعدة البيانات.') ]));
+  @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const _SectionHeading(title:'ملفات اللاعبين',subtitle:'عرض ملفات اللاعبين والأرصدة. تُتحقق صلاحيات الإدارة قبل تنفيذ التغييرات وتُسجل في سجل التدقيق.'),TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),labelText:'بحث باسم اللاعب'),onChanged:(v)=>setState(() {_search=v.trim().toLowerCase();})),if(_loading)const LinearProgressIndicator(),if(_error!=null)_InfoPanel(message:_error!,warning:true),..._players.where((p)=>'${p['display_name']}'.toLowerCase().contains(_search)).map((p){final w=_wallets[p['id']]??{};return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('${p['display_name']}',style:const TextStyle(fontWeight:FontWeight.w900))),_StatusChip(status:p['is_active']==true?'نشط':'معطل')]),Text('لاعب · ${('${p['id']}').substring(0,8)}',style:const TextStyle(color:AbqariColors.muted,fontSize:11)),Wrap(spacing:12,children:[Text('🪙 ${w['coins_balance']??0}'),Text('💎 ${w['gems_balance']??0}'),Text('XP ${w['xp_balance']??0}')]),if(widget.canManage)Wrap(children:[TextButton(onPressed:()=>_setActive(p),child:Text(p['is_active']==true?'تعطيل':'إعادة تفعيل')),TextButton(onPressed:()=>_adjust(p),child:const Text('تعديل الرصيد'))])])));} ),const _InfoPanel(message:'تعطيل الملف لا يحذف تقدمه أو محفظته. تُتحقق صلاحيات المشرف داخل قاعدة البيانات قبل تنفيذ أي تغيير.') ]));
 }
 
 class _StoreAdminTab extends StatefulWidget{const _StoreAdminTab({required this.canEdit});final bool canEdit;@override State<_StoreAdminTab> createState()=>_StoreAdminTabState();}
@@ -1591,7 +1591,7 @@ class _MembersAdminTabState extends State<_MembersAdminTab> with _AdminFeedback<
     final values = await _showFields(context,
       title: existing == null ? 'إضافة مشرف موجود' : 'تعديل صلاحية المشرف',
       fields: [
-        _FieldSpec('userId', 'معرّف مستخدم Supabase Auth (UUID)', initial: '${existing?['user_id'] ?? ''}', required: true),
+        _FieldSpec('userId', 'معرّف مستخدم الحساب (UUID)', initial: '${existing?['user_id'] ?? ''}', required: true),
         _FieldSpec('role', 'الدور: owner / admin / content_editor / support / analyst', initial: '${existing?['role'] ?? 'content_editor'}', required: true),
         _FieldSpec('active', 'الحالة: true أو false', initial: '${existing?['is_active'] ?? true}', required: true),
       ],
@@ -1623,9 +1623,9 @@ class _MembersAdminTabState extends State<_MembersAdminTab> with _AdminFeedback<
   Widget build(BuildContext context) => RefreshIndicator(
     onRefresh: _load,
     child: ListView(padding: const EdgeInsets.all(16), children: [
-      const _SectionHeading(title: 'فريق الإدارة والصلاحيات', subtitle: 'إضافة أو تعديل أعضاء الإدارة الموجودين في Supabase Auth. هذا القسم لمالك النظام فقط.'),
+      const _SectionHeading(title: 'فريق الإدارة والصلاحيات', subtitle: 'إضافة أو تعديل أعضاء الإدارة المسجلين مسبقاً. هذا القسم لمالك النظام فقط.'),
       if (widget.canManage) FilledButton.icon(onPressed: () => _manage(), icon: const Icon(Icons.person_add_alt_1), label: const Text('إضافة عضو إدارة')),
-      const _InfoPanel(message: 'أدخل UUID لمستخدم موجود مسبقاً في Supabase Auth. لا ينشئ هذا القسم حساب تسجيل دخول جديداً، ولا يسمح بتعطيل آخر مالك نشط.'),
+      const _InfoPanel(message: 'أدخل معرّف مستخدم موجود مسبقاً. لا ينشئ هذا القسم حساب تسجيل دخول جديداً، ولا يسمح بتعطيل آخر مالك نشط.'),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) _InfoPanel(message: _error!, warning: true),
       ..._members.map((member) => Card(child: ListTile(
@@ -1856,7 +1856,7 @@ Future<bool> _confirm(BuildContext context,String title,String message)async=>aw
 String _newUuid(){final r=math.Random.secure();final b=List<int>.generate(16,(_)=>r.nextInt(256));b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;final h=b.map((v)=>v.toRadixString(16).padLeft(2,'0')).join();return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';}
 T? _firstOrNull<T>(Iterable<T> values) { for (final value in values) { return value; } return null; }
 String? _nullIfEmpty(String? value){final v=value?.trim()??'';return v.isEmpty?null:v;}
-String _friendly(Object error){final raw=error.toString();if(raw.startsWith('Bad state: '))return raw.substring(11);if(raw.contains('42501'))return 'العملية غير مسموحة لصلاحية هذا الحساب.';if(raw.contains('23505'))return 'هذا المعرّف أو رقم المرحلة مستخدم مسبقاً.';if(raw.contains('PGRST')||raw.contains('42P01'))return 'تعذّر الوصول إلى البيانات. تحقق من تطبيق ترحيلات Supabase المطلوبة.';if(raw.contains('bucket_not_found'))return 'مخزن الوسائط غير موجود. طبّق ترحيل مكتبة الوسائط أولاً.';return raw;}
+String _friendly(Object error){final raw=error.toString();if(raw.startsWith('Bad state: '))return raw.substring(11);if(raw.contains('42501'))return 'العملية غير مسموحة لصلاحية هذا الحساب.';if(raw.contains('23505'))return 'هذا المعرّف أو رقم المرحلة مستخدم مسبقاً.';if(raw.contains('PGRST')||raw.contains('42P01'))return 'تعذّر الوصول إلى البيانات. تحقق من إعدادات قاعدة البيانات ثم حاول مجدداً.';if(raw.contains('bucket_not_found'))return 'مخزن الوسائط غير موجود. طبّق ترحيل مكتبة الوسائط أولاً.';return raw;}
 String _dateText(Object? raw){final date=raw is String?DateTime.tryParse(raw)?.toLocal():null;if(date==null)return '—';return '${date.year}/${date.month.toString().padLeft(2,'0')}/${date.day.toString().padLeft(2,'0')} ${date.hour.toString().padLeft(2,'0')}:${date.minute.toString().padLeft(2,'0')}';}
 String _formatBytes(Object? raw){final n=(raw as num?)?.toInt()??0;if(n<1024)return '$n B';if(n<1024*1024)return '${(n/1024).toStringAsFixed(1)} KB';return '${(n/1024/1024).toStringAsFixed(1)} MB';}
 mixin _AdminFeedback<T extends StatefulWidget> on State<T> {

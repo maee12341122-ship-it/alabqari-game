@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
 import 'main_shell.dart';
+import 'account_screen.dart';
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -21,6 +22,13 @@ class WelcomeScreen extends StatelessWidget {
         ),
         transitionDuration: const Duration(milliseconds: 280),
       ),
+    );
+  }
+
+  void _openAccount(BuildContext context) {
+    unawaited(AppFeedback.tap());
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
     );
   }
 
@@ -115,6 +123,27 @@ class WelcomeScreen extends StatelessWidget {
                         ),
                         child: const Text('ابدأ اللعب', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 52,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _openAccount(context),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                          side: const BorderSide(color: Color(0xFF9ADFD8), width: 1.5),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                        ),
+                        icon: const Icon(Icons.login_rounded),
+                        label: const Text('تسجيل الدخول أو ربط حساب', style: TextStyle(fontWeight: FontWeight.w800)),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'تقدم الضيف يُحفظ على هذا الجهاز، ويمكنك ربطه بحساب لاحقاً.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 11, height: 1.4),
                     ),
                     const SizedBox(height: 18),
                   ],
