@@ -13,8 +13,9 @@ class ApiException implements Exception {
   String toString() => payload['error']?.toString() ?? 'تعذر تنفيذ الطلب.';
 }
 
-/// Authenticated game API backed directly by Supabase RPCs.
-/// No API_BASE_URL, custom Node server, or service_role key is used here.
+/// Authenticated gameplay API backed directly by Supabase RPCs.
+/// Privileged mobile-admin actions use a separate HTTPS helper and the
+/// authenticated session token; this client never sends a service-role key.
 class ApiClient {
   SupabaseClient get _client => Supabase.instance.client;
 
