@@ -20,7 +20,7 @@ class ApiClient {
 
   void _requireSession(String accessToken) {
     if (!AppConfig.supabaseConfigured) {
-      throw StateError('إعدادات Supabase غير مكتملة.');
+      throw StateError('خدمة الحساب غير متاحة حالياً. حاول مرة أخرى بعد التحقق من اتصال الإنترنت.');
     }
     final session = _client.auth.currentSession;
     if (session == null || session.accessToken.isEmpty || accessToken.isEmpty) {
@@ -39,10 +39,23 @@ class ApiClient {
     };
     final cooldownMatch = RegExp(r'level_cooldown_active:(\d+)')
         .firstMatch(error.message);
+    final userMessage = error.message.contains('social_features_disabled_by_parent')
+        ? 'تحتاج هذه الميزة إلى موافقة ولي الأمر من إعدادات الأسرة والحماية.'
+        : error.message.contains('level_cooldown_active')
+            ? 'انتظر انتهاء وقت الاستراحة القصير ثم حاول مجدداً.'
+            : error.message.contains('insufficient_coins')
+                ? 'رصيد العملات غير كافٍ.'
+                : switch (code) {
+                    '28000' => 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.',
+                    '42501' => 'لا تملك صلاحية تنفيذ هذه العملية حالياً.',
+                    'P0002' => 'المحتوى المطلوب غير متاح حالياً.',
+                    'P0001' => 'طلبات كثيرة خلال وقت قصير. حاول بعد قليل.',
+                    _ => 'تعذر تنفيذ العملية حالياً. تحقق من الاتصال وحاول مجدداً.',
+                  };
     return ApiException(
       statusCode: statusCode,
       payload: {
-        'error': error.message,
+        'error': userMessage,
         if (code.isNotEmpty) 'code': code,
         if (cooldownMatch != null)
           'cooldown_seconds': int.tryParse(cooldownMatch.group(1)!) ?? 0,
@@ -69,7 +82,7 @@ class ApiClient {
 
   Map<String, dynamic> _map(dynamic value) {
     if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('استجابة Supabase غير متوقعة.');
+    throw const FormatException('تعذر قراءة البيانات. حاول مرة أخرى.');
   }
 
   Future<String?> startAttempt({

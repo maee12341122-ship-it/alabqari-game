@@ -35,14 +35,18 @@ class GameLevel {
 }
 
 class GameWorld {
-  const GameWorld({
+  GameWorld({
     required this.id,
     required this.slug,
     required this.title,
     required this.description,
     required this.modeKey,
-    required this.levels,
-  });
+    required List<GameLevel> levels,
+  }) : levels = List<GameLevel>.of(levels)
+          ..sort((a, b) {
+            final byNumber = a.number.compareTo(b.number);
+            return byNumber != 0 ? byNumber : a.id.compareTo(b.id);
+          });
 
   final String id;
   final String slug;

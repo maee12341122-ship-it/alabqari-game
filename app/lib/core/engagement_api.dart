@@ -10,7 +10,7 @@ class EngagementApi {
 
   void _requireSession(String accessToken) {
     if (!AppConfig.supabaseConfigured) {
-      throw StateError('إعدادات Supabase غير مكتملة.');
+      throw StateError('خدمة الحساب غير متاحة حالياً. حاول مرة أخرى بعد التحقق من اتصال الإنترنت.');
     }
     final session = _client.auth.currentSession;
     if (session == null || session.accessToken.isEmpty || accessToken.isEmpty) {
@@ -32,20 +32,25 @@ class EngagementApi {
       if (error.message.contains('social_features_disabled_by_parent')) {
         throw StateError('مشاركة الأطفال تحتاج موافقة ولي الأمر من إعدادات الحماية.');
       }
-      final message = switch (error.code) {
-        '28000' => 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.',
-        '42501' => 'الحساب الحالي لا يملك صلاحية تنفيذ هذه العملية.',
-        'P0002' => 'المحتوى المطلوب غير متاح حالياً.',
-        'P0001' => 'طلبات كثيرة خلال وقت قصير. حاول بعد قليل.',
-        _ => error.message,
-      };
+      final message = error.message.contains('insufficient_coins')
+          ? 'رصيد العملات غير كافٍ.'
+          : error.message.contains('invalid_invite_code') ||
+                  error.message.contains('challenge_not_available')
+              ? 'رمز التحدي غير صالح أو انتهت صلاحيته.'
+              : switch (error.code) {
+                  '28000' => 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.',
+                  '42501' => 'لا تملك صلاحية تنفيذ هذه العملية حالياً.',
+                  'P0002' => 'المحتوى المطلوب غير متاح حالياً.',
+                  'P0001' => 'طلبات كثيرة خلال وقت قصير. حاول بعد قليل.',
+                  _ => 'تعذر تنفيذ العملية حالياً. تحقق من الاتصال وحاول مجدداً.',
+                };
       throw StateError(message);
     }
   }
 
   Map<String, dynamic> _map(dynamic value) {
     if (value is Map) return Map<String, dynamic>.from(value);
-    throw const FormatException('استجابة Supabase غير متوقعة.');
+    throw const FormatException('تعذر قراءة البيانات. حاول مرة أخرى.');
   }
 
   Future<Map<String, dynamic>> snapshot({
