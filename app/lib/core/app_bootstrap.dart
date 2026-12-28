@@ -6,8 +6,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app_config.dart';
 import 'app_settings.dart';
 import 'auth_recovery.dart';
-import 'firebase_config.dart';
-import 'push_notification_service.dart';
 
 /// Starts optional services after the first frame. Local content is the source
 /// of truth for first paint; remote services announce readiness independently.
@@ -24,15 +22,6 @@ class AppBootstrap {
     if (_started) return;
     _started = true;
     unawaited(_loadSettings());
-    if (AbqariFirebaseConfig.isConfigured) {
-      unawaited(PushNotificationService.instance
-          .initialize()
-          .timeout(const Duration(seconds: 4), onTimeout: () => false)
-          .catchError((Object error) {
-        debugPrint('Push notifications are not ready yet: $error');
-        return false;
-      }));
-    }
     if (AppConfig.supabaseConfigured) {
       unawaited(_initializeSupabase());
       _supabaseRetryTimer ??= Timer.periodic(const Duration(seconds: 20), (_) {

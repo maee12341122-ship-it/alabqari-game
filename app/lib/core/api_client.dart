@@ -157,34 +157,6 @@ class ApiClient {
         'p_progress': progress,
       }, accessToken));
 
-  Future<void> registerDeviceFid({
-    required String accessToken,
-    required String playerId,
-    required String deviceId,
-    required String fid,
-    required String platform,
-  }) async {
-    await _rpc('alabqari_register_push_fid', {
-      'p_player_id': playerId,
-      'p_device_id': deviceId,
-      'p_platform': platform,
-      'p_fcm_fid': fid,
-    }, accessToken);
-  }
-
-  Future<void> unregisterDeviceFid({
-    required String accessToken,
-    required String playerId,
-    required String deviceId,
-    required String fid,
-  }) async {
-    await _rpc('alabqari_unregister_push_fid', {
-      'p_player_id': playerId,
-      'p_device_id': deviceId,
-      'p_fcm_fid': fid,
-    }, accessToken);
-  }
-
   Future<List<Map<String, dynamic>>> getWorldPairRewards({
     required String accessToken,
     required String playerId,
