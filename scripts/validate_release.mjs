@@ -466,7 +466,7 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 47, `expected 47 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 52, `expected 52 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, admin audit, FCM push, and FID migration must be ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -475,9 +475,16 @@ assert(migrations[42].startsWith('0043_admin_audit_level_content_ids.sql'), 'adm
 assert(migrations[43].startsWith('0044_replace_spatial_and_maze_engines.sql'), 'replacement puzzle engine migration must be 0044');
 assert(migrations[44].startsWith('0045_world_friend_challenges.sql'), 'world friend challenge migration must be 0045');
 assert(migrations[45].startsWith('0046_admin_media_release_and_rich_notifications.sql'), 'admin media and release migration must be 0046');
-assert(migrations[46].startsWith('0047_offline_first_sync_and_friendships.sql'), 'offline-first sync and friendships migration must be 0047');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0047');
-const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[46]), 'utf8');
+assert(migrations[46].startsWith('0047_authenticated_admin_rpcs.sql'), 'authenticated admin RPC migration must remain 0047');
+assert(migrations[47].startsWith('0048_fcm_registration_tokens.sql'), 'FCM registration token migration must remain 0048');
+assert(migrations[48].startsWith('0049_in_app_only_notifications.sql'), 'in-app-only notification migration must remain 0049');
+assert(migrations[49].startsWith('0050_jigsaw_attempt_evaluation.sql'), 'Jigsaw attempt evaluation migration must remain 0050');
+assert(migrations[50].startsWith('0051_daily_challenge_claim.sql'), 'daily challenge claim migration must remain 0051');
+assert(migrations[51].startsWith('0052_offline_first_sync_and_friendships.sql'), 'offline-first sync and friendships migration must be 0052');
+const migrationVersions = migrations.map((name) => name.slice(0, 4));
+assert(new Set(migrationVersions).size === migrations.length, 'migration version prefixes must be unique');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0052');
+const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
 assert(offlineMigrationSql.includes('alabqari_my_friend_code') && offlineMigrationSql.includes('alabqari_send_friend_request') && offlineMigrationSql.includes('alabqari_friend_list'), 'friend code, request, and friend list RPCs must be present');
 assert(offlineMigrationSql.includes('alabqari_create_friend_challenge_for_friend') && offlineMigrationSql.includes('alabqari_assert_social_allowed'), 'direct friend challenges must preserve guardian approval');
