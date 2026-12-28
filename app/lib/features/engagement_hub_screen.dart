@@ -8,8 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/mascot_catalog.dart';
 import '../widgets/mascot_3d_preview.dart';
 import '../core/local_game_database.dart';
-import '../core/firebase_config.dart';
-import '../core/push_notification_service.dart';
 
 import '../core/app_config.dart';
 import '../core/app_bootstrap.dart';
@@ -1529,24 +1527,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     ]);
   }
 
-  Future<void> _enablePushNotifications() async {
-    final playerId = _playerId;
-    final token = _token;
-    if (playerId == null || token == null) return;
-    final enabled = await PushNotificationService.instance.bind(
-      playerId: playerId,
-      accessToken: token,
-      deviceId: await _store.installationId(),
-      requestPermission: true,
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(enabled
-          ? 'تم تفعيل إشعارات الجهاز.'
-          : 'لم يتم تفعيل الإشعارات. تحقق من إعدادات المتصفح أو الجهاز.'),
-    ));
-  }
-
   Widget _notificationsTab() {
     final items = List<Map<String, dynamic>>.from(
       (_snapshot?['notifications'] as List? ?? [])
@@ -1555,15 +1535,13 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (AbqariFirebaseConfig.isConfigured && _token != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: OutlinedButton.icon(
-              onPressed: _enablePushNotifications,
-              icon: const Icon(Icons.notifications_active_outlined),
-              label: const Text('تفعيل إشعارات الجهاز'),
-            ),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.sync_rounded, color: AbqariColors.turquoise),
+            title: Text('إشعارات داخل اللعبة'),
+            subtitle: Text('تظهر الرسائل الجديدة هنا مباشرة عند اتصال اللعبة بخدمة Supabase Realtime.'),
           ),
+        ),
         if (items.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),

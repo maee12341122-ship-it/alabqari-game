@@ -11,7 +11,6 @@ import '../core/app_config.dart';
 import '../core/app_bootstrap.dart';
 import '../core/app_settings.dart';
 import '../core/local_progress_store.dart';
-import '../core/push_notification_service.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/mascot_3d_preview.dart';
@@ -292,16 +291,6 @@ class _AccountScreenState extends State<AccountScreen> {
           playerId: resolved,
         );
         await _store.setActivePlayerId(resolved);
-        final accessToken = client.auth.currentSession?.accessToken;
-        if (accessToken != null) {
-          unawaited(() async {
-            await PushNotificationService.instance.bind(
-              playerId: resolved,
-              accessToken: accessToken,
-              deviceId: await _store.installationId(),
-            );
-          }());
-        }
         if (mounted) setState(() => _playerId = resolved);
         await _syncGuestProgress(resolved);
         await _refreshCloudSnapshot(resolved);
@@ -526,7 +515,6 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _signOut() async {
     unawaited(AppFeedback.back());
     try {
-      await PushNotificationService.instance.unbind();
       await _client?.auth.signOut();
       await _store.setActivePlayerId(null);
       if (mounted) {
