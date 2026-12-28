@@ -15,11 +15,14 @@ class GameLevel {
   final Map<String, dynamic> content;
   final int contentVersion;
 
-  /// User-facing title. Legacy treasure-code content is now presented as a
-  /// picture assembly puzzle without changing stable stage identifiers/data.
-  String get displayTitle => content['kind'] == 'code_breaker'
-      ? 'تركيب الصورة $number'
-      : title;
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'level_number': number,
+        'title_ar': title,
+        'difficulty': difficulty,
+        'content': content,
+        'content_version': contentVersion,
+      };
 
   factory GameLevel.fromJson(Map<String, dynamic> json) => GameLevel(
         id: json['id'] as String,
@@ -39,7 +42,6 @@ class GameWorld {
     required this.description,
     required this.modeKey,
     required this.levels,
-    this.coverAssetPath,
   });
 
   final String id;
@@ -48,7 +50,15 @@ class GameWorld {
   final String description;
   final String modeKey;
   final List<GameLevel> levels;
-  final String? coverAssetPath;
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'slug': slug,
+        'title_ar': title,
+        'description_ar': description,
+        'mode_key': modeKey,
+        'levels': levels.map((level) => level.toJson()).toList(growable: false),
+      };
 
   factory GameWorld.fromJson(Map<String, dynamic> json) => GameWorld(
         id: json['id'] as String,
@@ -56,7 +66,6 @@ class GameWorld {
         title: json['title_ar'] as String,
         description: json['description_ar'] as String,
         modeKey: json['mode_key'] as String,
-        coverAssetPath: json['cover_asset_path'] as String?,
         levels: ((json['levels'] as List)
               .map((item) => GameLevel.fromJson(
                   Map<String, dynamic>.from(item as Map)))
@@ -71,6 +80,10 @@ class GameWorld {
 class GameCatalog {
   const GameCatalog(this.worlds);
   final List<GameWorld> worlds;
+
+  Map<String, dynamic> toJson() => {
+        'worlds': worlds.map((world) => world.toJson()).toList(growable: false),
+      };
 
   factory GameCatalog.fromJson(Map<String, dynamic> json) => GameCatalog(
         (json['worlds'] as List)

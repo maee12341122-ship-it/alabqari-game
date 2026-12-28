@@ -13,9 +13,8 @@ class ApiException implements Exception {
   String toString() => payload['error']?.toString() ?? 'تعذر تنفيذ الطلب.';
 }
 
-/// Authenticated gameplay and device-registration API backed directly by
-/// Supabase RPCs. Administrative actions use separate guarded RPC wrappers;
-/// this client never sends a service-role key.
+/// Authenticated game API backed directly by Supabase RPCs.
+/// No API_BASE_URL, custom Node server, or service_role key is used here.
 class ApiClient {
   SupabaseClient get _client => Supabase.instance.client;
 
@@ -116,6 +115,30 @@ class ApiClient {
         'p_answers': answers,
       }, accessToken));
 
+
+  Future<Map<String, dynamic>> submitOfflineAttempt({
+    required String accessToken,
+    required String requestId,
+    required String playerId,
+    required String levelId,
+    required int contentVersion,
+    required int elapsedSeconds,
+    required Map<String, dynamic> answers,
+    String? friendChallengeId,
+    String? dailyChallengeId,
+    String? tournamentRoundId,
+  }) async => _map(await _rpc('alabqari_submit_offline_attempt', {
+        'p_request_id': requestId,
+        'p_player_id': playerId,
+        'p_level_id': levelId,
+        'p_content_version': contentVersion,
+        'p_elapsed_seconds': elapsedSeconds,
+        'p_answers': answers,
+        'p_friend_challenge_id': friendChallengeId,
+        'p_daily_challenge_id': dailyChallengeId,
+        'p_tournament_round_id': tournamentRoundId,
+      }, accessToken));
+
   Future<Map<String, dynamic>> getProgress({
     required String accessToken,
     required String playerId,
@@ -134,31 +157,31 @@ class ApiClient {
         'p_progress': progress,
       }, accessToken));
 
-  Future<void> registerDeviceToken({
+  Future<void> registerDeviceFid({
     required String accessToken,
     required String playerId,
     required String deviceId,
-    required String token,
+    required String fid,
     required String platform,
   }) async {
-    await _rpc('alabqari_register_push_token', {
+    await _rpc('alabqari_register_push_fid', {
       'p_player_id': playerId,
       'p_device_id': deviceId,
       'p_platform': platform,
-      'p_fcm_token': token,
+      'p_fcm_fid': fid,
     }, accessToken);
   }
 
-  Future<void> unregisterDeviceToken({
+  Future<void> unregisterDeviceFid({
     required String accessToken,
     required String playerId,
     required String deviceId,
-    required String token,
+    required String fid,
   }) async {
-    await _rpc('alabqari_unregister_push_token', {
+    await _rpc('alabqari_unregister_push_fid', {
       'p_player_id': playerId,
       'p_device_id': deviceId,
-      'p_fcm_token': token,
+      'p_fcm_fid': fid,
     }, accessToken);
   }
 

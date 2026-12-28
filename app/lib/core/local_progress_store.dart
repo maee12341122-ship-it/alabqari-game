@@ -24,6 +24,9 @@ class LocalProgressStore {
   static const _pendingSyncTargetPlayerKey = 'alabqari.pending_sync_target_player.v1';
   static const _pendingSyncRevisionKey = 'alabqari.pending_sync_revision.v1';
   static const _activeLevelPrefix = 'alabqari.active_level.v1.';
+  static const _gameSessionPrefix = 'alabqari.game_session.v1.';
+  static const _userPlayerPrefix = 'alabqari.auth_player.v1.';
+  static const _offlineAttemptOutboxKey = 'alabqari.offline_attempt_outbox.v1';
 
   Future<String> installationId() async {
     final existing = await _prefs.getString(_installKey);
@@ -77,8 +80,30 @@ class LocalProgressStore {
     );
   }
 
+  Future<Map<String, LevelProgress>> _readMergedProgress(String scope) async {
+    final current = await _readProgress(_progressKey(scope));
+    if (scope == 'guest') return current;
+    final guest = await _readProgress(_progressKey('guest'));
+    for (final entry in guest.entries) {
+      final existing = current[entry.key];
+      final incoming = entry.value;
+      if (existing == null || incoming.contentVersion > existing.contentVersion) {
+        current[entry.key] = incoming;
+      } else if (incoming.contentVersion == existing.contentVersion) {
+        current[entry.key] = LevelProgress(
+          bestStars: max(existing.bestStars, incoming.bestStars),
+          bestScore: max(existing.bestScore, incoming.bestScore),
+          completed: existing.completed || incoming.completed,
+          contentVersion: existing.contentVersion,
+          serverVerified: existing.serverVerified || incoming.serverVerified,
+        );
+      }
+    }
+    return current;
+  }
+
   Future<Map<String, LevelProgress>> allProgress() async =>
-      _readProgress(_progressKey(await _scope()));
+      _readMergedProgress(await _scope());
 
   Future<Map<String, LevelProgress>> guestProgress() async =>
       _readProgress(_progressKey('guest'));
@@ -102,8 +127,14 @@ class LocalProgressStore {
     }
   }
 
-  Future<Map<String, int>> wallet() async =>
-      _readWallet(_walletKey(await _scope()));
+  Future<Map<String, int>> wallet() async {
+    final scope = await _scope();
+    final stored = await _prefs.getString(_walletKey(scope));
+    if (scope != 'guest' && stored == null) {
+      return _readWallet(_walletKey('guest'));
+    }
+    return _readWallet(_walletKey(scope));
+  }
 
   /// Unlock a third hint once per level for an offline guest.
   /// Cloud-player balances must always be changed through the trusted API.
@@ -141,7 +172,7 @@ class LocalProgressStore {
   }) async {
     final scope = await _scope();
     final progressKey = _progressKey(scope);
-    final progress = await _readProgress(progressKey);
+    final progress = await _readMergedProgress(scope);
     final previous = progress[level.id];
     final sameContentVersion = previous?.contentVersion == level.contentVersion;
     final isFirstCompletion = previous?.completed != true || !sameContentVersion;
@@ -161,7 +192,10 @@ class LocalProgressStore {
     await _writeProgress(progressKey, progress);
 
     final walletKey = _walletKey(scope);
-    final walletData = await _readWallet(walletKey);
+    final accountWalletExists = await _prefs.getString(walletKey) != null;
+    final walletData = scope != 'guest' && !accountWalletExists
+        ? await _readWallet(_walletKey('guest'))
+        : await _readWallet(walletKey);
     final xpEarned = awardLocalCurrency && isFirstCompletion ? 25 + stars * 5 : 0;
     final coinsEarned = awardLocalCurrency && isFirstCompletion ? 5 + stars * 2 : 0;
     walletData['xp'] = walletData['xp']! + xpEarned;
@@ -188,7 +222,7 @@ class LocalProgressStore {
   }) async {
     final scope = await _scope();
     final key = _progressKey(scope);
-    final progress = await _readProgress(key);
+    final progress = await _readMergedProgress(scope);
     final previous = progress[level.id];
     final sameVerifiedVersion = previous?.contentVersion == level.contentVersion &&
         (previous?.serverVerified ?? false);
@@ -253,9 +287,12 @@ class LocalProgressStore {
     }
   }
 
-  Future<List<Map<String, dynamic>>> _exportScope(String scope) async {
+  Future<List<Map<String, dynamic>>> _exportScope(
+    String scope, {bool verifiedOnly = false}
+  ) async {
     final map = await _readProgress(_progressKey(scope));
     return map.entries
+        .where((entry) => !verifiedOnly || entry.value.serverVerified)
         .map((entry) => {
               'level_id': entry.key,
               'best_score': entry.value.bestScore,
@@ -273,11 +310,15 @@ class LocalProgressStore {
       _exportScope('guest');
 
   Future<List<Map<String, dynamic>>> exportSyncProgress() async {
+    // Only server-verified progress may use the legacy guest-claim RPC. New
+    // offline completions are reconciled with their answer payload through
+    // alabqari_submit_offline_attempt first. Sending unverified local results
+    // to claim_guest_progress would bypass the game evaluator.
     final merged = <String, Map<String, dynamic>>{};
-    for (final row in await _exportScope('guest')) {
+    for (final row in await _exportScope('guest', verifiedOnly: true)) {
       merged[row['level_id'] as String] = row;
     }
-    for (final row in await _exportScope(await _scope())) {
+    for (final row in await _exportScope(await _scope(), verifiedOnly: true)) {
       final id = row['level_id'] as String;
       final old = merged[id];
       if (old == null) {
@@ -286,8 +327,6 @@ class LocalProgressStore {
         final oldVersion = old['content_version'] as int;
         final newVersion = row['content_version'] as int;
         if (newVersion > oldVersion) {
-          // Scores belong to the content version that produced them. Do not
-          // carry a score from an older puzzle into a newer puzzle revision.
           merged[id] = row;
         } else if (newVersion == oldVersion) {
           merged[id] = {
@@ -387,12 +426,172 @@ class LocalProgressStore {
     if (playerId == null) {
       await _prefs.remove(_activePlayerKey);
     } else {
-      await _prefs.setString(_activePlayerKey, playerId);
+      final id = playerId.trim();
+      if (id.isEmpty) {
+        await _prefs.remove(_activePlayerKey);
+      } else {
+        // When a guest links an account, carry the resume pointer into that
+        // account scope. The saved puzzle draft itself is migrated lazily by
+        // gameSessionFor(), so the app can reopen the exact board offline.
+        final targetActiveKey = '$_activeLevelPrefix$id';
+        final targetActive = await _prefs.getString(targetActiveKey);
+        final guestActive = await _prefs.getString('${_activeLevelPrefix}guest');
+        if ((targetActive == null || targetActive.isEmpty) &&
+            guestActive != null && guestActive.isNotEmpty) {
+          await _prefs.setString(targetActiveKey, guestActive);
+        }
+        await _prefs.setString(_activePlayerKey, id);
+      }
     }
-    if (previous != playerId) activePlayerRevision.value++;
+    final current = await _prefs.getString(_activePlayerKey);
+    if (previous != current) activePlayerRevision.value++;
   }
 
   Future<String?> activePlayerId() => _prefs.getString(_activePlayerKey);
+
+  Future<void> rememberPlayerForUser({required String userId, required String playerId}) async {
+    final user = userId.trim();
+    final player = playerId.trim();
+    if (user.isEmpty || player.isEmpty) return;
+    await _prefs.setString('$_userPlayerPrefix$user', player);
+  }
+
+  Future<String?> playerForUser(String userId) async {
+    final user = userId.trim();
+    if (user.isEmpty) return null;
+    return _prefs.getString('$_userPlayerPrefix$user');
+  }
+
+  Future<void> enqueueOfflineAttempt(Map<String, dynamic> attempt) async {
+    final requestId = attempt['request_id']?.toString().trim() ?? '';
+    if (requestId.isEmpty) throw ArgumentError('request_id_required');
+    final raw = await _prefs.getString(_offlineAttemptOutboxKey);
+    final List<Map<String, dynamic>> rows = <Map<String, dynamic>>[];
+    if (raw != null && raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final row in decoded) {
+            if (row is Map) rows.add(Map<String, dynamic>.from(row));
+          }
+        }
+      } catch (_) {
+        // A corrupt outbox is not allowed to crash gameplay. Preserve a copy
+        // for diagnostics and start a clean queue.
+        await _prefs.setString('$_offlineAttemptOutboxKey.corrupt', raw);
+      }
+    }
+    if (rows.any((row) => row['request_id'] == requestId)) return;
+    rows.add(Map<String, dynamic>.from(attempt));
+    await _prefs.setString(_offlineAttemptOutboxKey, jsonEncode(rows));
+  }
+
+  Future<List<Map<String, dynamic>>> pendingOfflineAttempts({required String userId}) async {
+    final raw = await _prefs.getString(_offlineAttemptOutboxKey);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded.whereType<Map>().map((row) => Map<String, dynamic>.from(row))
+          .where((row) => (row['status'] ?? 'pending') == 'pending')
+          // Never attach one signed-in account's queued results to another.
+          // Legacy guest rows have no owner and may be claimed when the guest links an account.
+          .where((row) => row['owner_user_id'] == null || row['owner_user_id'] == userId)
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> markOfflineAttemptSynced(String requestId) =>
+      _updateOfflineAttempt(requestId, remove: true);
+
+  Future<void> markOfflineAttemptBlocked(String requestId, String reason) =>
+      _updateOfflineAttempt(requestId, status: 'blocked', reason: reason);
+
+  Future<void> _updateOfflineAttempt(
+    String requestId, {bool remove = false, String? status, String? reason}
+  ) async {
+    final raw = await _prefs.getString(_offlineAttemptOutboxKey);
+    if (raw == null || raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return;
+      final rows = <Map<String, dynamic>>[];
+      for (final item in decoded) {
+        if (item is! Map) continue;
+        final row = Map<String, dynamic>.from(item);
+        if (row['request_id'] == requestId) {
+          if (remove) continue;
+          if (status != null) row['status'] = status;
+          if (reason != null) row['last_error'] = reason;
+          row['updated_at'] = DateTime.now().toUtc().toIso8601String();
+        }
+        rows.add(row);
+      }
+      await _prefs.setString(_offlineAttemptOutboxKey, jsonEncode(rows));
+    } catch (_) {
+      // Do not interrupt a game when an outbox update fails.
+    }
+  }
+
+  String _gameSessionKey(String scope, String levelId) =>
+      '$_gameSessionPrefix$scope.$levelId';
+
+  Future<void> saveGameSession({
+    required String levelId,
+    required int contentVersion,
+    required DateTime startedAt,
+    int hintStage = 0,
+    Map<String, dynamic> engineState = const <String, dynamic>{},
+    String? friendChallengeId,
+    String? dailyChallengeId,
+    String? tournamentRoundId,
+  }) async {
+    final scope = await _scope();
+    final snapshot = <String, dynamic>{
+      'level_id': levelId,
+      'content_version': contentVersion,
+      'started_at': startedAt.toUtc().toIso8601String(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+      'hint_stage': hintStage.clamp(0, 2),
+      'engine_state': engineState,
+      'friend_challenge_id': friendChallengeId,
+      'daily_challenge_id': dailyChallengeId,
+      'tournament_round_id': tournamentRoundId,
+    };
+    await _prefs.setString(_gameSessionKey(scope, levelId), jsonEncode(snapshot));
+    await saveActiveLevel(levelId);
+  }
+
+  Future<Map<String, dynamic>?> gameSessionFor({required String levelId}) async {
+    final scope = await _scope();
+    var raw = await _prefs.getString(_gameSessionKey(scope, levelId));
+    // A guest may link an account while a puzzle is open. Migrate that draft
+    // into the linked profile rather than making the player restart it.
+    if ((raw == null || raw.isEmpty) && scope != 'guest') {
+      raw = await _prefs.getString(_gameSessionKey('guest', levelId));
+      if (raw != null && raw.isNotEmpty) {
+        await _prefs.setString(_gameSessionKey(scope, levelId), raw);
+        await _prefs.remove(_gameSessionKey('guest', levelId));
+      }
+    }
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearGameSession({required String levelId}) async {
+    final scope = await _scope();
+    await _prefs.remove(_gameSessionKey(scope, levelId));
+    if (scope != 'guest') await _prefs.remove(_gameSessionKey('guest', levelId));
+  }
+
 
   /// Remembers the last stage opened by this local player. This is a safe
   /// resume pointer; individual puzzle-board drafts are stored separately by

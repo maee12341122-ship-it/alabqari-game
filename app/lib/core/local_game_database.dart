@@ -35,6 +35,9 @@ class LocalGameDatabase {
     'alabqari.hints.v1.',
     'alabqari.engagement.snapshot.v1.',
     'alabqari.guest_hint3.v1.',
+    'alabqari.game_session.v1.',
+    'alabqari.auth_player.v1.',
+    'alabqari.offline_attempt_outbox.v1',
   ];
 
   static Future<LocalGameDatabase>? _opening;

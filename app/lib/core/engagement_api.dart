@@ -30,7 +30,7 @@ class EngagementApi {
       );
     } on PostgrestException catch (error) {
       if (error.message.contains('social_features_disabled_by_parent')) {
-        throw StateError('social_features_disabled_by_parent');
+        throw StateError('مشاركة الأطفال تحتاج موافقة ولي الأمر من إعدادات الحماية.');
       }
       final message = switch (error.code) {
         '28000' => 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.',
@@ -117,6 +117,59 @@ class EngagementApi {
         'p_player_id': playerId,
       }, accessToken));
 
+
+  Future<Map<String, dynamic>> myFriendCode({
+    required String playerId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_my_friend_code', {
+        'p_player_id': playerId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> friendList({
+    required String playerId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_friend_list', {
+        'p_player_id': playerId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> sendFriendRequest({
+    required String playerId,
+    required String friendCode,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_send_friend_request', {
+        'p_player_id': playerId,
+        'p_friend_code': friendCode,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> respondFriendRequest({
+    required String playerId,
+    required String friendshipId,
+    required bool accept,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_respond_friend_request', {
+        'p_player_id': playerId,
+        'p_friendship_id': friendshipId,
+        'p_accept': accept,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> createFriendChallengeForFriend({
+    required String playerId,
+    required String friendPlayerId,
+    String? levelId,
+    String? worldId,
+    required String accessToken,
+  }) async {
+    if ((levelId == null) == (worldId == null)) {
+      throw ArgumentError('اختر مرحلة واحدة أو عالماً واحداً فقط.');
+    }
+    return _map(await _rpc('alabqari_create_friend_challenge_for_friend', {
+      'p_player_id': playerId,
+      'p_friend_player_id': friendPlayerId,
+      'p_level_id': levelId,
+      'p_world_id': worldId,
+    }, accessToken));
+  }
+
   Future<Map<String, dynamic>> tournaments({
     required String playerId,
     required String accessToken,
@@ -149,15 +202,6 @@ class EngagementApi {
   }) async => _map(await _rpc('alabqari_claim_task', {
         'p_player_id': playerId,
         'p_progress_id': progressId,
-      }, accessToken));
-
-  Future<Map<String, dynamic>> claimDailyChallenge({
-    required String playerId,
-    required String challengeId,
-    required String accessToken,
-  }) async => _map(await _rpc('alabqari_claim_daily_challenge', {
-        'p_player_id': playerId,
-        'p_challenge_id': challengeId,
       }, accessToken));
 
   Future<Map<String, dynamic>> equipCosmetic({
