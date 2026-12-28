@@ -189,7 +189,9 @@ const accountDeletionSql = fs.readFileSync(path.join(root, 'supabase/migrations/
 const idempotentFailuresSql = fs.readFileSync(path.join(root, 'supabase/migrations/0033_idempotent_attempt_failure_events.sql'), 'utf8');
 const pushDeliverySql = fs.readFileSync(path.join(root, 'supabase/migrations/0039_fcm_device_registration_and_push_delivery.sql'), 'utf8');
 const pushFidSql = fs.readFileSync(path.join(root, 'supabase/migrations/0040_firebase_installation_ids.sql'), 'utf8');
-const backendPackage = JSON.parse(fs.readFileSync(path.join(root, 'backend/package.json'), 'utf8'));
+const adminRpcSql = fs.readFileSync(path.join(root, 'supabase/migrations/0047_authenticated_admin_rpcs.sql'), 'utf8');
+const adminEdgeWorker = fs.readFileSync(path.join(root, 'supabase/functions/alabqari-push-dispatch/index.ts'), 'utf8');
+const cronSetupSql = fs.readFileSync(path.join(root, 'supabase/cron/ALABQARI_SCHEDULER_SETUP.sql'), 'utf8');
 const achievements = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/achievements.json'), 'utf8'));
 assert(achievements.length === 15, `expected 15 achievement definitions, found ${achievements.length}`);
 const levelInsertCount = (seed.match(/insert into public\.game_levels \(/g) ?? []).length;
@@ -458,7 +460,7 @@ assert(codemagic.includes('flutter: 3.50.4') && codemagic.includes('node: 22') &
 assert(codemagic.includes('        - ALABQARI_SUPABASE\n'), 'Codemagic must use the ALABQARI_SUPABASE environment group configured in Codemagic');
 assert(codemagic.includes("value_end = source.index('\"', value_start)"), 'Codemagic AdMob manifest updater contains invalid Python quoting');
 assert(codemagic.includes('ADMOB_REWARDED_AD_UNIT_ID') && codemagic.includes('ENABLE_ADS=${ENABLE_ADS:-false}'), 'Codemagic must keep ads opt-in and pass AdMob unit IDs');
-assert(codemagic.includes('npm test') && codemagic.includes('flutter analyze --no-fatal-infos --no-fatal-warnings') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must test backend and Flutter, and build Web without failing on warning/info-level lints');
+assert(!codemagic.includes('API_BASE_URL') && !codemagic.includes('cd backend') && codemagic.includes('flutter analyze --no-fatal-infos --no-fatal-warnings') && codemagic.includes('flutter test') && codemagic.includes('flutter build web'), 'Codemagic must build Flutter without an API_BASE_URL or deployed Node backend step');
 assert(!codemagic.includes('alabqari_app_secrets') && !codemagic.includes('alabqari_google_play') && !codemagic.includes('alabqari_release_keystore'), 'first Codemagic build must not require pre-created secret groups or signing identities');
 assert(pubspec.includes('sdk: " >=3.13.0') || pubspec.includes('sdk: ">=3.13.0'), 'Dart SDK constraint should permit the pinned SDK');
 const commercialConfig = fs.readFileSync(path.join(root, 'app/lib/core/commercial_features.dart'), 'utf8');
@@ -466,7 +468,7 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length >= 46, `expected at least 46 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length >= 48, `expected at least 48 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, admin audit, FCM push, and FID migration must be ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -475,6 +477,8 @@ assert(migrations[42].startsWith('0043_admin_audit_level_content_ids.sql'), 'adm
 assert(migrations[43].startsWith('0044_replace_spatial_and_maze_engines.sql'), 'replacement puzzle engine migration must be 0044');
 assert(migrations[44].startsWith('0045_world_friend_challenges.sql'), 'world friend challenge migration must be 0045');
 assert(migrations[45].startsWith('0046_admin_media_release_and_rich_notifications.sql'), 'admin media, release scheduling, and rich notification migration must be 0046');
+assert(migrations[46].startsWith('0047_authenticated_admin_rpcs.sql'), 'authenticated admin RPC wrappers must be 0047');
+assert(migrations[47].startsWith('0048_fcm_registration_tokens.sql'), 'FCM registration-token migration must be 0048');
 assert(migrations.every((name, index) => /^\d{4}_.+\.sql$/.test(name) && name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'SQL migrations must remain consecutively numbered from 0001 with no gaps or duplicates');
 const realtimeHomeSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
 const realtimeHubSource = fs.readFileSync(path.join(root, 'app/lib/features/engagement_hub_screen.dart'), 'utf8');
@@ -497,6 +501,7 @@ const idempotencySql = fs.readFileSync(path.join(migrationsDir, migrations[36]),
 const adminAuditCoverageSql = fs.readFileSync(path.join(migrationsDir, migrations[37]), 'utf8');
 const pushDeliveryMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[38]), 'utf8');
 const pushFidMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[39]), 'utf8');
+const pushTokenMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[47]), 'utf8');
 const replacementEnginesSql = fs.readFileSync(path.join(migrationsDir, migrations[43]), 'utf8');
 const worldFriendChallengesSql = fs.readFileSync(path.join(migrationsDir, migrations[44]), 'utf8');
 assert(worldFriendChallengesSql.includes("interval '7 days'") && worldFriendChallengesSql.includes("interval '48 hours'"), 'World challenges must have a longer completion window than single-stage challenges');
@@ -513,22 +518,29 @@ assert(pushDeliveryMigrationSql.includes('register_player_push_device') && pushD
 assert(pushDeliveryMigrationSql.includes('claim_due_player_push_deliveries') && pushDeliveryMigrationSql.includes('finish_player_push_delivery') && pushDeliveryMigrationSql.includes('for update of d skip locked'), 'FCM delivery must use service-role-only leased queue RPCs');
 assert(pushDeliveryMigrationSql.includes('enable row level security') && pushDeliveryMigrationSql.includes('from public, anon, authenticated'), 'FCM device tokens and delivery queues must not be directly readable by client roles');
 assert(pushFidMigrationSql.includes('fcm_fid') && pushFidMigrationSql.includes('register_player_push_fid') && pushFidMigrationSql.includes('unregister_player_push_fid'), 'FID migration must add protected registration/unregistration while retaining legacy tokens');
-assert(pushFidMigrationSql.includes('identifier_kind') && pushFidMigrationSql.includes('device_identifier'), 'push queue must return an explicitly typed legacy-token/FID destination');
+assert(pushFidMigrationSql.includes('identifier_kind') && pushFidMigrationSql.includes('device_identifier'), 'legacy FID migration must retain typed historical queue metadata');
+assert(pushTokenMigrationSql.includes('alabqari_register_push_token') && pushTokenMigrationSql.includes('alabqari_unregister_push_token'), 'FCM token registration must use authenticated ownership RPCs');
+assert(pushTokenMigrationSql.includes('pd.fcm_token is not null') && pushTokenMigrationSql.includes('fcm_registration_token_required'), 'FCM dispatcher must only claim sendable registration tokens and safely skip FID-only records');
 assert(adminRewardsSql.includes('dispatch_due_admin_notification_jobs') && adminRewardsSql.includes('for update skip locked'), 'notification scheduler must claim due jobs without concurrent duplicate dispatch');
 assert(adminRewardsSql.includes('unique(player_id,pair_number)') && adminRewardsSql.includes('unique(player_id,request_id)'), 'world-pair rewards must be unique per player and request');
 assert(adminRewardsSql.includes('active_cosmetics jsonb') && adminRewardsSql.includes('slot_key'), 'cosmetics must support independent equipment slots');
-assert(adminRewardsSql.includes('from public,anon,authenticated') && adminRewardsSql.includes('to service_role'), 'admin/reward RPCs must be unavailable to direct client roles');
-const backendAppText = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
-const backendEngagementText = fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8');
-assert(backendAppText.includes("'/api/v1/admin/wallet/adjust'") && backendAppText.includes("'/api/v1/admin/notifications'") && backendAppText.includes("'/api/v1/admin/leaderboard/seasons'") && backendAppText.includes("'admin_schedule_notification_job'"), 'admin wallet, atomic notification, and leaderboard APIs must exist');
-assert(backendEngagementText.includes("router.get('/notifications/:playerId'") && backendEngagementText.includes("router.get('/world-rewards/:playerId'") && backendEngagementText.includes("router.post('/world-rewards/claim'") && backendEngagementText.includes("router.get('/store/cosmetics/:playerId'"), 'player notification, reward, and cosmetic store APIs must exist');
-const serverText = fs.readFileSync(path.join(root, 'backend/src/server.js'), 'utf8');
-assert(serverText.includes('dispatch_due_admin_notification_jobs') && serverText.includes('setInterval'), 'Backend must periodically dispatch due notification jobs');
-assert(serverText.includes('dispatchPendingPushNotifications') && serverText.includes('createFirebaseMessaging'), 'Backend must start the optional Firebase Push dispatcher');
-assert(backendEngagementText.includes("router.post('/devices/register'") && backendEngagementText.includes("router.post('/devices/unregister'"), 'legacy device token APIs must require ownership verification');
-assert(backendEngagementText.includes("router.post('/devices/register-fid'") && backendEngagementText.includes("router.post('/devices/unregister-fid'"), 'FID device APIs must require ownership verification');
-const pushSenderText = fs.readFileSync(path.join(root, 'backend/src/push.js'), 'utf8');
-assert(pushSenderText.includes('identifier_kind') && pushSenderText.includes('{ fid: identifier }') && pushSenderText.includes('{ token: identifier }'), 'push sender must address FIDs and legacy registration tokens with their matching fields');
+assert(adminRewardsSql.includes('from public,anon,authenticated') && adminRewardsSql.includes('to service_role'), 'privileged base admin/reward RPCs must remain unavailable to direct client roles');
+assert(adminRpcSql.includes('auth.uid()') && adminRpcSql.includes('alabqari_admin_set_player_active') && adminRpcSql.includes('alabqari_admin_adjust_player_wallet') && adminRpcSql.includes('alabqari_admin_schedule_notification_job'), 'authenticated admin RPC wrappers must derive actor identity from auth.uid()');
+assert(adminRpcSql.includes('from public, anon, authenticated') && adminRpcSql.includes('to authenticated'), 'authenticated admin wrappers must revoke public access and grant only authenticated execution');
+assert(adminEdgeWorker.includes('dispatch_due_admin_notification_jobs') && adminEdgeWorker.includes('admin_process_due_releases') && adminEdgeWorker.includes('claim_due_player_push_deliveries'), 'Supabase Edge worker must process notification jobs, releases, and FCM deliveries');
+assert(cronSetupSql.includes('cron.schedule') && cronSetupSql.includes('vault.decrypted_secrets') && cronSetupSql.includes('* * * * *'), 'Supabase Cron setup must invoke the Edge worker every minute using Vault secrets');
+const accountDeletionEdge = fs.readFileSync(path.join(root, 'supabase/functions/alabqari-account-deletion/index.ts'), 'utf8');
+const accountDeletionPage = fs.readFileSync(path.join(root, 'admin/src/account_deletion.js'), 'utf8');
+assert(accountDeletionEdge.includes('auth_time') && accountDeletionEdge.includes('auth.admin.deleteUser') && accountDeletionEdge.includes('transfer_owner_role_before_deleting_account'), 'account deletion Edge Function must require recent authentication and protect the final active owner');
+assert(accountDeletionPage.includes('alabqari-account-deletion') && !accountDeletionPage.includes('VITE_API_BASE_URL'), 'public account deletion page must call Supabase Edge instead of a Node API');
+assert(adminRpcSql.includes('admin_set_player_active') && adminRpcSql.includes('admin_adjust_player_wallet') && adminRpcSql.includes('admin_schedule_notification_job'), 'Flutter admin changes must be exposed through guarded Supabase RPCs');
+assert(adminRpcSql.includes('admin_notification_summary') && adminRpcSql.includes('player_push_deliveries'), 'admin delivery details must be read through the guarded Supabase summary RPC');
+const mobileAdminSource = fs.readFileSync(path.join(root, 'app/lib/features/admin_mobile_console.dart'), 'utf8');
+assert(!mobileAdminSource.includes('package:http/http.dart') && !mobileAdminSource.includes('_adminApiGet') && !mobileAdminSource.includes('_adminApiPost'), 'Flutter admin console must not call the legacy HTTP API');
+const appConfigSource = fs.readFileSync(path.join(root, 'app/lib/core/app_config.dart'), 'utf8');
+assert(!appConfigSource.includes('API_BASE_URL') && appConfigSource.includes('supabaseConfigured'), 'Flutter cloud configuration must depend only on Supabase');
+const pushSenderText = fs.readFileSync(path.join(root, 'supabase/functions/alabqari-push-dispatch/index.ts'), 'utf8');
+assert(pushSenderText.includes('token: delivery.device_identifier') && !pushSenderText.includes('{ fid: identifier }'), 'Supabase Edge push sender must target an FCM registration token, not an installation ID');
 const localDatabaseText = fs.readFileSync(path.join(root, 'app/lib/core/local_game_database.dart'), 'utf8');
 const localProgressText = fs.readFileSync(path.join(root, 'app/lib/core/local_progress_store.dart'), 'utf8');
 const attemptGuardText = fs.readFileSync(path.join(root, 'app/lib/core/attempt_cooldown_service.dart'), 'utf8');
@@ -536,9 +548,8 @@ assert(localDatabaseText.includes('databaseFactoryWeb') === false && localDataba
 assert(localDatabaseText.includes('migrateLegacyGameplayData') && localDatabaseText.includes('SharedPreferencesAsync'), 'local gameplay database must migrate existing preferences without losing legacy data');
 assert(localProgressText.includes('LocalGameKeyValueStore') && attemptGuardText.includes('LocalGameKeyValueStore'), 'game progress and attempt outbox must use the unified local database facade');
 const pushServiceText = fs.readFileSync(path.join(root, 'app/lib/core/push_notification_service.dart'), 'utf8');
-assert(pushServiceText.includes('requestPermission') && pushServiceText.includes('registerDeviceFid') && pushServiceText.includes('onRegistered') && pushServiceText.includes('onUnregistered') && pushServiceText.includes('onMessageOpenedApp'), 'Flutter Push must use FID lifecycle callbacks, ask permission, and handle opened notifications');
+assert(pushServiceText.includes('requestPermission') && pushServiceText.includes('registerDeviceToken') && pushServiceText.includes('onTokenRefresh') && pushServiceText.includes('getToken(') && pushServiceText.includes('onMessageOpenedApp'), 'Flutter Push must register real FCM tokens, handle token refresh, ask permission, and handle opened notifications');
 assert(fs.readFileSync(path.join(root, 'app/android/app/src/main/AndroidManifest.xml'), 'utf8').includes('firebase_messaging_installation_id_enabled'), 'Android must enable Firebase Installation ID registration');
-assert(backendPackage.dependencies?.['firebase-admin'], 'Backend must declare Firebase Admin SDK dependency');
 const workerTemplate = fs.readFileSync(path.join(root, 'app/tool/firebase-messaging-sw.js.template'), 'utf8');
 assert(workerTemplate.includes('firebase-messaging-compat.js') && workerTemplate.includes('onBackgroundMessage'), 'Web Push must ship a build-time Firebase service worker template');
 const firebaseSetupScript = fs.readFileSync(path.join(root, 'scripts/configure_firebase_web.mjs'), 'utf8');
@@ -650,7 +661,6 @@ for (const screen of ['store_screen.dart', 'engagement_hub_screen.dart', 'accoun
   assert(source.includes('mascots/') || source.includes('AbqariMascotCatalog'), `${screen} must render ocean mascot artwork`);
 }
 
-assert(backendPackage.scripts.check.includes('src/engagement_routes.js') && backendPackage.scripts.check.includes('src/engagement_calendar.js'), 'Backend check must include engagement routes');
 assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('tournamentRoundId'), 'Backend must bind tournament rounds into attempt sessions');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes("router.get('/tournaments/:playerId'"), 'Backend must list multi-round tournaments');
 assert(fs.readFileSync(path.join(root, 'backend/src/engagement_routes.js'), 'utf8').includes("router.post('/tournaments/join'"), 'Backend must register players into tournaments');
@@ -720,7 +730,7 @@ assert(adminMain.includes('ADMIN_TABS_BY_ROLE') && adminMain.includes('allowedTa
 assert(adminMain.includes("analyst: ['overview', 'players', 'audit', 'leaderboard']"), 'analyst role must remain read-only and limited to overview, players, audit, and leaderboard tabs');
 assert(adminMain.includes('if (!allowedTabs.has(tab))'), 'admin tab loading must reject tabs outside the verified role allowlist');
 const backendApp = fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8');
-assert(backendApp.includes("app.delete('/api/v1/account'") && backendApp.includes('email_verification_required'), 'backend must implement verified-email self-service account deletion');
+assert(accountDeletionEdge.includes('email_confirmed_at') && accountDeletionEdge.includes('prepare_account_deletion_before_auth_user_delete'), 'Supabase account deletion must require verified email and rely on the database cleanup trigger');
 assert(backendApp.includes("app.post('/api/v1/attempts/failure'") && backendApp.includes('record_level_attempt_failure_idempotent'), 'backend must authorize and idempotently record failed answers');
 assert(backendApp.includes("'get_level_attempt_cooldown'") && backendApp.includes('level_cooldown_active'), 'backend must enforce active level cooldowns at attempt start and submit');
 const attemptGuard = fs.readFileSync(path.join(root, 'app/lib/core/attempt_cooldown_service.dart'), 'utf8');
@@ -741,4 +751,4 @@ assert(accountDeletionSql.includes('alter column parent_user_id drop not null') 
 assert(accountDeletionSql.includes('before delete on auth.users') && accountDeletionSql.includes("provider_payload = '{}'::jsonb"), 'account deletion must anonymize retained purchase records and remove raw provider payloads');
 assert(accountDeletionSql.includes('pg_advisory_xact_lock') && accountDeletionSql.includes('v_active_owner_count <= 1'), 'database must serialize concurrent owner deletions and protect the final active owner');
 if (process.exitCode) process.exit(process.exitCode);
-console.log(`AL ABQARI checks passed: 10 worlds, ${allLevels.length} stages, ${evaluatorAccepted}/1000 correct Backend engine evaluations, ${migrations.length} migrations, varied engines, rewards, local database migration, FCM push plumbing, notifications, offline sync, audited admin, and release configuration.`);
+console.log(`AL ABQARI checks passed: 10 worlds, ${allLevels.length} stages, ${evaluatorAccepted}/1000 correct local content-engine evaluations, ${migrations.length} migrations, varied engines, rewards, local database migration, FCM push plumbing, notifications, offline sync, audited admin, and release configuration.`);
