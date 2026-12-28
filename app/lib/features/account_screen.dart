@@ -12,7 +12,6 @@ import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
 import '../core/local_progress_store.dart';
-import '../core/push_notification_service.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/mascot_3d_preview.dart';
@@ -283,16 +282,6 @@ class _AccountScreenState extends State<AccountScreen> {
       final id = raw?.toString() ?? '';
       if (id.isNotEmpty && id != 'null') {
         await _store.setActivePlayerId(id);
-        final accessToken = client.auth.currentSession?.accessToken;
-        if (accessToken != null) {
-          unawaited(() async {
-            await PushNotificationService.instance.bind(
-              playerId: id,
-              accessToken: accessToken,
-              deviceId: await _store.installationId(),
-            );
-          }());
-        }
         if (mounted) setState(() => _playerId = id);
         await _syncGuestProgress(id);
         await _refreshCloudSnapshot(id);
@@ -507,7 +496,6 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _signOut() async {
     unawaited(AppFeedback.back());
     try {
-      await PushNotificationService.instance.unbind();
       await _client?.auth.signOut();
       await _store.setActivePlayerId(null);
       if (mounted) {
@@ -829,7 +817,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   child: ListTile(
                     leading: const CircleAvatar(backgroundColor: AbqariColors.sky, child: Icon(Icons.play_arrow_rounded, color: AbqariColors.navy)),
                     title: const Text('تابع مرحلتك الأخيرة', style: TextStyle(fontWeight: FontWeight.w900)),
-                    subtitle: Text(_catalog!.worlds.expand((world) => world.levels).firstWhere((level) => level.id == _resumeLevelId).displayTitle),
+                    subtitle: Text(_catalog!.worlds.expand((world) => world.levels).firstWhere((level) => level.id == _resumeLevelId).title),
                     trailing: const Icon(Icons.chevron_left_rounded),
                     onTap: _openResumeLevel,
                   ),

@@ -8,8 +8,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/mascot_catalog.dart';
 import '../widgets/mascot_3d_preview.dart';
 import '../core/local_game_database.dart';
-import '../core/firebase_config.dart';
-import '../core/push_notification_service.dart';
 
 import '../core/app_config.dart';
 import '../core/app_settings.dart';
@@ -111,7 +109,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         'level': {
           'id': level.id,
           'number': level.number,
-          'title': level.displayTitle,
+          'title': level.title,
           'difficulty': level.difficulty,
           'contentVersion': level.contentVersion,
           'content': level.content,
@@ -635,7 +633,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       Card(child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(level.displayTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+          Text(level.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
           const SizedBox(height: 6),
           Text(_offlineSnapshot ? 'تدريب محلي دون مكافأة منافسة' : 'مكافأة الإكمال: ${(challenge['reward_coins'] as num?)?.toInt() ?? 25} عملة', style: const TextStyle(color: AbqariColors.muted)),
           const SizedBox(height: 14),
@@ -785,7 +783,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     decoration: const InputDecoration(labelText: 'اختر المرحلة'),
                     items: _catalogWorlds.expand((world) => world.levels.map((level) => DropdownMenuItem(
                       value: level.id,
-                      child: Text('${world.title} · ${level.number} · ${level.displayTitle}', overflow: TextOverflow.ellipsis),
+                      child: Text('${world.title} · ${level.number} · ${level.title}', overflow: TextOverflow.ellipsis),
                     ))).toList(),
                     onChanged: (value) { if (value != null) setDialogState(() => selectedLevel = value); },
                   )
@@ -832,7 +830,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       if (!mounted) return;
       final targetLabel = selection['scope'] == 'world'
           ? _catalogWorlds.firstWhere((world) => world.id == selection['worldId']).title
-          : _catalogLevels.firstWhere((level) => level.id == selection['levelId']).displayTitle;
+          : _catalogLevels.firstWhere((level) => level.id == selection['levelId']).title;
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
@@ -1250,24 +1248,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     ]);
   }
 
-  Future<void> _enablePushNotifications() async {
-    final playerId = _playerId;
-    final token = _token;
-    if (playerId == null || token == null) return;
-    final enabled = await PushNotificationService.instance.bind(
-      playerId: playerId,
-      accessToken: token,
-      deviceId: await _store.installationId(),
-      requestPermission: true,
-    );
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(enabled
-          ? 'تم تفعيل إشعارات الجهاز.'
-          : 'لم يتم تفعيل الإشعارات. تحقق من إعدادات المتصفح أو الجهاز.'),
-    ));
-  }
-
   Widget _notificationsTab() {
     final items = List<Map<String, dynamic>>.from(
       (_snapshot?['notifications'] as List? ?? [])
@@ -1276,15 +1256,13 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (AbqariFirebaseConfig.isConfigured && _token != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: OutlinedButton.icon(
-              onPressed: _enablePushNotifications,
-              icon: const Icon(Icons.notifications_active_outlined),
-              label: const Text('تفعيل إشعارات الجهاز'),
-            ),
+        const Padding(
+          padding: EdgeInsets.only(bottom: 12),
+          child: Text(
+            'تصل إشعارات اللعبة إلى هذا الصندوق مباشرة عبر Supabase عند اتصالك بالإنترنت.',
+            style: TextStyle(color: AbqariColors.muted),
           ),
+        ),
         if (items.isEmpty)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 28),

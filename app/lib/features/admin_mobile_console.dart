@@ -618,7 +618,7 @@ class _LevelsAdminTabState extends State<_LevelsAdminTab> with _AdminFeedback<_L
     } else if (kind == 'spot_difference') {
       if (!_isValidSpotDifference(content)) throw const FormatException('اختلاف الصور يحتاج شبكتين متساويتين و2–4 اختلافات دقيقة.');
     } else if (kind == 'code_breaker') {
-      if (!_isValidCodeBreaker(content)) throw const FormatException('محتوى المرحلة القديمة المرتبط بمحرك تركيب الصور غير صالح.');
+      if (!_isValidCodeBreaker(content)) throw const FormatException('شفرة الكنز تحتاج شفرة وحيدة من أربعة أرقام وأدلة صحيحة.');
     } else if (kind == 'pattern') {
       if (!_isValidPattern(content)) throw const FormatException('شبكة الأنماط أو الخانة الناقصة أو الإجابة غير متوافقة.');
     } else if (kind == 'deduction') {
@@ -977,7 +977,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
         },
       );
       await _load();
-      _message('تم حفظ الحملة في Supabase. يتولى مجدول Supabase توزيعها وإرسال Push عند تفعيل الإعدادات.');
+      _message('تم حفظ الحملة في Supabase، وستظهر للاعبين داخل صندوق الإشعارات عند اتصالهم بالإنترنت.');
     } catch (error) { _message(_friendly(error), error: true); }
   }
   @override
@@ -987,7 +987,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
       const _SectionHeading(title:'مركز الإشعارات', subtitle:'إنشاء رسائل داخل اللعبة وجدولتها للاعبين أو مجموعة محددة.'),
       if (widget.canManage) FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add_alert), label: const Text('إنشاء حملة إشعار')),
       const SizedBox(height: 8),
-      const _InfoPanel(message:'يُنشأ صندوق الإشعارات في Supabase. يتطلب Push إعداد Firebase Secrets ووظيفة Edge ومجدول Supabase؛ حفظ الحملة وحده لا يعني وصول إشعار الهاتف.'),
+      const _InfoPanel(message:'تُحفظ الإشعارات في Supabase وتظهر داخل اللعبة مباشرة عبر Realtime عند اتصال اللاعب بالإنترنت. لا يتطلب ذلك Firebase أو مفاتيح خارجية، ولا يرسل إشعارات للهاتف بعد إغلاق اللعبة.'),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) _InfoPanel(message:_error!, warning:true),
       ..._rows.map((row) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
