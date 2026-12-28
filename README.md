@@ -1,6 +1,6 @@
 # العبقري — AL ABQARI
 
-منصة ألعاب عربية ذهنية وتعليمية مبنية باستخدام Flutter/Flame وNode.js وSupabase، مع لوحة مشرف Flutter تعمل من داخل التطبيق على الهاتف. يستهدف المشروع Android وWeb، ويدعم واجهة RTL والسمات الفاتحة والداكنة.
+منصة ألعاب عربية ذهنية وتعليمية مبنية باستخدام Flutter/Flame وSupabase فقط في التشغيل، مع لوحة مشرف Flutter تعمل من داخل التطبيق على الهاتف. يستهدف المشروع Android وWeb، ويدعم واجهة RTL والسمات الفاتحة والداكنة.
 
 ## كتالوج اللعبة
 
@@ -8,15 +8,14 @@
 - كل عالم يحتوي محركات اللعب الـ11: `memory`, `choice`, `word`, `sequence`, `ordering`, `matching`, `arithmetic`, `spatial`, `maze`, `deduction`, `pattern`.
 - لا يتكرر محرك اللعب في مرحلتين متتاليتين ضمن العالم.
 - نقل محتوى الألغاز بين مراحل من مستوى الصعوبة نفسه مع الحفاظ على UUID المرحلة ورقمها وصعوبتها و`content_version`.
-- مدقق الإصدار يشغّل المقيم الموجود في Backend على جميع مراحل الكتالوج للتحقق من صحة الإجابات.
+- مدقق الإصدار يتحقق من بنية كتالوج المراحل وإجاباتها. تقييم اللعب السحابي وتنفيذ العمليات الحساسة يتم عبر PostgreSQL RPC وRLS داخل Supabase.
 
 ## الأنظمة
 
 - **Flutter:** تجربة لعب عربية RTL، كتالوج محلي، تقدم محلي، لوحة اللاعب، إعدادات العرض والصوت، محركات الألغاز، نتائج فورية محلية ثم تحقق ومزامنة سحابية في الخلفية، صندوق أخطاء محاولات بمعرفات UUID وإعادة إرسال بتدرج زمني.
-- **Backend:** Node.js 22 وExpress، تقييم الإجابات، حماية قفل المحاولة، مزامنة التقدم، إدارة الإشعارات المجدولة، مطالبة مكافآت أزواج العوالم، عمليات المتجر، وضوابط إدارية.
-- **Supabase:** PostgreSQL وAuth وRLS وRPCs محمية وسجل تدقيق. سلسلة الترحيلات الحالية من `0001` إلى `0046`.
-- **لوحة المشرف داخل التطبيق:** واجهات Flutter لإدارة العوالم والأنماط والمراحل والنشر والوسائط والإشعارات واللاعبين والأرصدة والمنتجات والمهام والتحديات وفريق الإدارة. لا تحتاج إلى موقع إدارة منفصل أو `ADMIN_CONSOLE_URL`. صلاحيات التنفيذ الحساسة يعيد Backend وRLS التحقق منها، ولا تعتمد على إخفاء أزرار الواجهة.
-- **Codemagic:** ملف `codemagic.yaml` يضم مسار فحوص Backend وبناء Flutter/Android/Web. لا يشترط بناء أو نشر لوحة إدارة ويب مستقلة.
+- **Supabase:** PostgreSQL وAuth وRLS وRPCs محمية وسجل تدقيق، بالإضافة إلى Edge Functions لتوزيع الإشعارات وتشغيل الجدولة وحذف الحساب بعد تحقق Auth. سلسلة الترحيلات الحالية من `0001` إلى `0048`.
+- **لوحة المشرف داخل التطبيق:** واجهات Flutter لإدارة العوالم والأنماط والمراحل والنشر والوسائط والإشعارات واللاعبين والأرصدة والمنتجات والمهام والتحديات وفريق الإدارة. لا تحتاج إلى موقع إدارة منفصل أو `ADMIN_CONSOLE_URL`. صلاحيات التنفيذ الحساسة تتحقق منها RPCs داخل قاعدة البيانات باستخدام `auth.uid()` ودور المشرف، ولا تعتمد على إخفاء أزرار الواجهة.
+- **Codemagic:** ملف `codemagic.yaml` يشغّل فحوص المحتوى وأدوات JavaScript المساعدة ثم يبني Flutter/Android/Web. يستعمل مدقق المحتوى محرك التقييم المحلي من `backend/src/evaluate.js` كأداة اختبار، لكن لا يثبّت خادم Backend ولا يشغله ولا ينشره؛ لا يحتاج التطبيق إلى API Node وقت التشغيل.
 
 ## المكافآت والمتجر
 
@@ -26,7 +25,7 @@
 
 ## الإشعارات
 
-تنشئ لوحة المشرف إشعارات فورية أو مجدولة لجمهور اللاعبين النشطين أو لمجموعة مختارة. Backend يعالج صندوق اللعبة وطابور FCM كل 30 ثانية. أضيف تسجيل أجهزة Android/Web وحماية رموز FCM، وطابور مستقل لكل إشعار/جهاز مع إعادة المحاولة وتعطيل الرموز غير الصالحة. يلزم إدخال Firebase client values وVAPID في Codemagic، وحساب Firebase Admin سري في Backend قبل تفعيل الإرسال الحي.
+تنشئ لوحة المشرف إشعارات فورية أو مجدولة لجمهور اللاعبين النشطين أو لمجموعة مختارة. توزيع حملات صندوق اللعبة وطابور FCM يتم عبر Supabase Edge Function تستدعيها جدولة Supabase كل دقيقة. أضيف تسجيل أجهزة Android/Web وحماية رموز FCM، وطابور مستقل لكل إشعار/جهاز مع إعادة المحاولة وتعطيل الرموز غير الصالحة. يلزم إدخال Firebase client values وVAPID في Codemagic، وإضافة حساب Firebase Service Account كسر في Supabase Edge Function قبل تفعيل الإرسال الحي.
 
 ## العمل دون اتصال
 
@@ -34,29 +33,30 @@
 
 ## الإعداد والأمان
 
-- في Flutter: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. `API_BASE_URL` مطلوب لعمليات الإدارة الحساسة التي تمر عبر خادم Node.js (تعطيل ملفات اللاعبين، تعديل الأرصدة، وإنشاء حملات الإشعارات). يجب أن يكون رابط HTTPS للخادم المنشور.
-- في Backend فقط: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGINS`, `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` أو `GOOGLE_APPLICATION_CREDENTIALS`.
+- في Flutter/Codemagic: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`، إضافة إلى قيم Firebase العامة اللازمة للعميل. لم يعد `API_BASE_URL` مطلوباً.
+- في Supabase Edge Function Secrets: `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `ALABQARI_PUSH_DISPATCH_SECRET`. يوفّر Supabase `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` لبيئة الوظيفة.
 - لا تضع `SUPABASE_SERVICE_ROLE_KEY` في Flutter أو ملفات الويب أو مستودع GitHub.
 - استخدم `supabase migration list --linked` لمعرفة آخر ترحيل مطبق، وخذ نسخة احتياطية، وطبّق فقط الترحيلات اللاحقة على Staging أولاً.
-- سلسلة الترحيلات الحالية هي `0001`–`0046`. تضيف `0039` طابور Push، و`0040` تسجيل Firebase Installation ID (FID)، و`0041_authenticated_game_rpcs.sql` نقاط RPC المصادق عليها، و`0042_engagement_snapshot_rpc.sql` لقطة مركز التفاعل، و`0043_admin_audit_level_content_ids.sql` تصحيح معرفات عناصر سجل تدقيق المشرف، و`0046_admin_media_release_and_rich_notifications.sql` مكتبة الوسائط وجدولة إطلاق المحتوى وصور الإشعارات. تم نقل ترحيل التدقيق المكرر من رقم `0041` إلى `0043` مع الإبقاء على `0041` و`0042` كما هما. تحقّق من سجل Supabase قبل تطبيق أي ترحيل؛ لا تعِد تطبيق إصدار سبق تسجيله باسم أو محتوى مختلف.
+- سلسلة الترحيلات الحالية هي `0001`–`0048`. تضيف `0039` طابور Push، و`0040` حقول Firebase Installation ID للتوافق المرحلي، و`0041_authenticated_game_rpcs.sql` نقاط RPC المصادق عليها، و`0042_engagement_snapshot_rpc.sql` لقطة مركز التفاعل، و`0043_admin_audit_level_content_ids.sql` تصحيح معرفات عناصر سجل تدقيق المشرف، و`0046_admin_media_release_and_rich_notifications.sql` مكتبة الوسائط وجدولة إطلاق المحتوى وصور الإشعارات، و`0047_authenticated_admin_rpcs.sql` عمليات المشرف المصادق عليها، و`0048_fcm_registration_tokens.sql` تسجيل رموز FCM القابلة للإرسال عبر HTTP v1. تستخدم الأجهزة الجديدة رمز FCM الفعلي بدلاً من FID وحده؛ سجلات FID القديمة تبقى محفوظة ولا تُحذف معها بيانات اللاعبين. تم نقل ترحيل التدقيق المكرر من رقم `0041` إلى `0043` مع الإبقاء على `0041` و`0042` كما هما. تحقّق من سجل Supabase قبل تطبيق أي ترحيل؛ لا تعِد تطبيق إصدار سبق تسجيله باسم أو محتوى مختلف.
 
 ## البناء والتحقق
 
 ```bash
 node scripts/validate_release.mjs
-(cd backend && npm run check && npm test)
 (cd app && flutter pub get && flutter analyze --fatal-infos && flutter test --reporter expanded)
 ```
+
+يُستخدم Node.js 22 داخل Codemagic لتشغيل مدقق الإصدار وأدوات إعداد Web Service Worker. يعتمد مدقق الكتالوج على محرك التقييم الموجود في `backend/src/evaluate.js` كأداة تحقق محلية فقط؛ لا يُثبّت `backend/` ولا يُشغّل كخدمة API أو خادم إنتاج، ولا يحتاج التطبيق إلى `API_BASE_URL`. كما أن بوابة الإدارة القديمة في `admin/` ليست ضمن المنتج التشغيلي الحالي؛ لوحة المشرف المعتمدة داخل Flutter.
 
 الاختبارات المذكورة أعلاه أوامر مطلوبة لإطلاق النسخة، وليست ادعاء بأن جميعها نُفذت في بيئة إعداد ZIP. راجع `RELEASE_STATUS.md` و`docs/IMPLEMENTATION_REPORT_AR.md` للتمييز بين الفحوص التي نجحت والاختبارات التي لم تتوفر بيئتها. يلزم بناء Android/Web واختبار SQL وRLS على Supabase Staging، وتجربة عمليات لوحة المشرف من هاتف فعلي قبل إعلان الجاهزية الإنتاجية.
 
 ## مستندات التشغيل
 
-- `DO_THIS_FIRST_AR.md`: طريقة رفع الملفات، إعداد Auth وSMTP وBackend وCodemagic، وتسلسل migrations.
+- `DO_THIS_FIRST_AR.md`: إعداد Auth وSMTP وSupabase وCodemagic وتسلسل migrations.
 - `RELEASE_STATUS.md`: ملخص حالة الإصدار والتحقق والقيود.
 - `docs/PUSH_NOTIFICATIONS_SETUP_AR.md`: إعداد Firebase Push وخطوات الاختبار.
 - `docs/IMPLEMENTATION_REPORT_AR.md`: التقرير التفصيلي لهذه الدورة.
-- `docs/DEPLOYMENT.md`: إعداد التطبيق ولوحة المشرف الداخلية ونشر Backend.
+- `docs/DEPLOYMENT.md`: إعداد Flutter ولوحة المشرف وSupabase Edge Function وCron.
 
 
 ## نماذج الشخصيات ومعاينة المتجر 3D

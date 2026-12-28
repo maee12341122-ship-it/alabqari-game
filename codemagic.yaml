@@ -30,13 +30,6 @@ workflows:
         script: |
           set -euo pipefail
           node scripts/validate_release_extended.mjs
-      - name: Install and test trusted Node.js API
-        script: |
-          set -euo pipefail
-          cd backend
-          npm install --no-audit --no-fund
-          npm run check
-          npm test
       - name: Resolve Flutter dependencies and run quality gates
         script: |
           set -euo pipefail
@@ -73,7 +66,6 @@ workflows:
           FLUTTER_DEFINES=(
             "--dart-define=SUPABASE_URL=${SUPABASE_URL:-}"
             "--dart-define=SUPABASE_PUBLISHABLE_KEY=${SUPABASE_PUBLISHABLE_KEY:-}"
-            "--dart-define=API_BASE_URL=${API_BASE_URL:-}"
             "--dart-define=FIREBASE_API_KEY=${FIREBASE_API_KEY:-}"
             "--dart-define=FIREBASE_MESSAGING_SENDER_ID=${FIREBASE_MESSAGING_SENDER_ID:-}"
             "--dart-define=FIREBASE_PROJECT_ID=${FIREBASE_PROJECT_ID:-}"
@@ -104,7 +96,6 @@ workflows:
           flutter build web --release --web-content-hash --base-href=/ \
             --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
             --dart-define=SUPABASE_PUBLISHABLE_KEY="${SUPABASE_PUBLISHABLE_KEY:-}" \
-            --dart-define=API_BASE_URL="${API_BASE_URL:-}" \
             --dart-define=FIREBASE_API_KEY="${FIREBASE_API_KEY:-}" \
             --dart-define=FIREBASE_MESSAGING_SENDER_ID="${FIREBASE_MESSAGING_SENDER_ID:-}" \
             --dart-define=FIREBASE_PROJECT_ID="${FIREBASE_PROJECT_ID:-}" \
