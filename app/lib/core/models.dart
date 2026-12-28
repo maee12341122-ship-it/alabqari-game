@@ -15,6 +15,12 @@ class GameLevel {
   final Map<String, dynamic> content;
   final int contentVersion;
 
+  /// User-facing title. Legacy treasure-code content is now presented as a
+  /// picture assembly puzzle without changing stable stage identifiers/data.
+  String get displayTitle => content['kind'] == 'code_breaker'
+      ? 'تركيب الصورة $number'
+      : title;
+
   factory GameLevel.fromJson(Map<String, dynamic> json) => GameLevel(
         id: json['id'] as String,
         number: json['level_number'] as int,
