@@ -10,7 +10,6 @@ import '../core/app_settings.dart';
 import '../core/local_progress_store.dart';
 import '../core/mascot_catalog.dart';
 import '../core/mascot_selection.dart';
-import '../core/push_notification_service.dart';
 import '../widgets/mascot_3d_preview.dart';
 import 'main_shell.dart';
 
@@ -172,17 +171,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         throw const FormatException('تعذر تجهيز ملف اللاعب.');
       }
       await _store.setActivePlayerId(playerId);
-      final accessToken = client.auth.currentSession?.accessToken;
-      if (accessToken != null && accessToken.isNotEmpty) {
-        unawaited(() async {
-          await PushNotificationService.instance.bind(
-            playerId: playerId,
-            accessToken: accessToken,
-            deviceId: await _store.installationId(),
-            requestPermission: true,
-          );
-        }());
-      }
       if (!mounted) return;
       _code.clear();
       await _openGame();
@@ -227,7 +215,6 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     try {
       final client = _client;
       if (client?.auth.currentSession != null) {
-        await PushNotificationService.instance.unbind();
         await client!.auth.signOut();
       }
       // Guest progress remains in its own durable local scope; nothing is deleted.
