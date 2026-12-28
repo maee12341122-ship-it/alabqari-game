@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/mascot_catalog.dart';
-import '../core/mascot_selection.dart';
-import '../core/app_bootstrap.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/app_bootstrap.dart';
 import '../core/app_settings.dart';
 import '../core/local_progress_store.dart';
+import '../core/push_notification_service.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../widgets/mascot_3d_preview.dart';
@@ -58,7 +58,7 @@ class _AccountScreenState extends State<AccountScreen> {
   int _streakDays = 0;
 
   SupabaseClient? get _client {
-    if (!AppConfig.supabaseConfigured || !AppBootstrap.supabaseReady) return null;
+    if (!AppConfig.supabaseConfigured) return null;
     try {
       return Supabase.instance.client;
     } catch (_) {
@@ -70,12 +70,6 @@ class _AccountScreenState extends State<AccountScreen> {
   void initState() {
     super.initState();
     AppBootstrap.revision.addListener(_onBootstrapChanged);
-    _attachAuthListener();
-    unawaited(_loadAccount());
-  }
-
-  void _onBootstrapChanged() {
-    if (!mounted || !AppBootstrap.supabaseReady) return;
     _attachAuthListener();
     unawaited(_loadAccount());
   }
@@ -103,6 +97,12 @@ class _AccountScreenState extends State<AccountScreen> {
         }());
       }
     });
+  }
+
+  void _onBootstrapChanged() {
+    if (!mounted || !AppBootstrap.supabaseReady) return;
+    _attachAuthListener();
+    unawaited(_loadAccount());
   }
 
   @override
@@ -195,19 +195,14 @@ class _AccountScreenState extends State<AccountScreen> {
       final row = rows[0] is Map ? Map<String, dynamic>.from(rows[0] as Map) : null;
       final settings = rows[1] is Map ? Map<String, dynamic>.from(rows[1] as Map) : null;
       if (row == null) return;
-      final avatarKey = row['avatar_key']?.toString();
-      final activeAvatarKey = settings?['active_cosmetic_key']?.toString();
       setState(() {
         _playerName = row['display_name']?.toString();
-        _avatarKey = avatarKey;
-        _activeCosmeticAvatarKey = activeAvatarKey;
+        _avatarKey = row['avatar_key']?.toString();
+        _activeCosmeticAvatarKey = settings?['active_cosmetic_key']?.toString();
         _activeCosmetics = settings?['active_cosmetics'] is Map
             ? (settings!['active_cosmetics'] as Map).map((key, value) => MapEntry(key.toString(), value.toString()))
             : const {};
       });
-      await MascotSelectionController.instance.setActiveMascot(
-        activeAvatarKey ?? avatarKey,
-      );
     } catch (_) {
       // Profile details are optional; local game progress remains available.
     }
@@ -271,25 +266,53 @@ class _AccountScreenState extends State<AccountScreen> {
       });
     }
 
+    // Resolve only the player previously linked to this auth identity. Never
+    // reuse another account's active player when accounts are switched.
+    var playerId = await _store.playerForUser(user.id);
+    if (playerId != null && playerId.isNotEmpty) {
+      await _store.setActivePlayerId(playerId);
+      if (mounted) setState(() => _playerId = playerId);
+    } else {
+      await _store.setActivePlayerId(null);
+      if (mounted) setState(() => _playerId = null);
+    }
+
     try {
-      final preferred = await _store.activePlayerId();
       final raw = await client!
           .rpc(
             'ensure_single_player_profile_secure',
-            params: {'p_preferred_player_id': preferred},
+            params: {'p_preferred_player_id': playerId},
           )
           .timeout(const Duration(seconds: 8));
-      final id = raw?.toString() ?? '';
-      if (id.isNotEmpty && id != 'null') {
-        await _store.setActivePlayerId(id);
-        if (mounted) setState(() => _playerId = id);
-        await _syncGuestProgress(id);
-        await _refreshCloudSnapshot(id);
-        await _loadPlayerProfile(id);
+      final resolved = raw?.toString() ?? '';
+      if (resolved.isNotEmpty && resolved != 'null') {
+        playerId = resolved;
+        await _store.rememberPlayerForUser(
+          userId: user.id,
+          playerId: resolved,
+        );
+        await _store.setActivePlayerId(resolved);
+        final accessToken = client.auth.currentSession?.accessToken;
+        if (accessToken != null) {
+          unawaited(() async {
+            await PushNotificationService.instance.bind(
+              playerId: resolved,
+              accessToken: accessToken,
+              deviceId: await _store.installationId(),
+            );
+          }());
+        }
+        if (mounted) setState(() => _playerId = resolved);
+        await _syncGuestProgress(resolved);
+        await _refreshCloudSnapshot(resolved);
+        await _loadPlayerProfile(resolved);
       }
     } catch (_) {
+      // A verified Supabase session is enough to continue playing locally.
+      // Profile creation and guest-progress transfer retry on the next online
+      // sync; do not sign the player out or force the OTP screen again.
       if (mounted) {
-        _show('تعذر تحديث بيانات السحابة حالياً. سنعرض آخر تقدم محفوظ على الجهاز.');
+        _show('تم تسجيل الدخول. سنجهّز ملف اللاعب ونزامن تقدمك تلقائياً عند توفر الإنترنت.');
       }
     }
     await _loadDashboard();
@@ -482,8 +505,15 @@ class _AccountScreenState extends State<AccountScreen> {
     for (final world in catalog.worlds) {
       for (final level in world.levels) {
         if (level.id != id) continue;
+        final session = await _store.gameSessionFor(levelId: level.id);
         await navigator.push(
-          MaterialPageRoute(builder: (_) => GameScreen(level: level)),
+          MaterialPageRoute(builder: (_) => GameScreen(
+            level: level,
+            worldLevels: world.levels,
+            friendChallengeId: session?['friend_challenge_id']?.toString(),
+            dailyChallengeId: session?['daily_challenge_id']?.toString(),
+            tournamentRoundId: session?['tournament_round_id']?.toString(),
+          )),
         );
         if (!mounted) return;
         await _loadDashboard();
@@ -496,6 +526,7 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _signOut() async {
     unawaited(AppFeedback.back());
     try {
+      await PushNotificationService.instance.unbind();
       await _client?.auth.signOut();
       await _store.setActivePlayerId(null);
       if (mounted) {
@@ -517,12 +548,9 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
-  String get _effectiveAvatarKey => _activeCosmeticAvatarKey ??
-      _avatarKey ?? MascotSelectionController.instance.activeKey.value;
+  String? get _avatarAsset => AbqariMascotCatalog.assetForAvatar(_activeCosmeticAvatarKey ?? _avatarKey);
 
-  String? get _avatarAsset => AbqariMascotCatalog.assetForAvatar(_effectiveAvatarKey);
-
-  String? get _avatarModel => AbqariMascotCatalog.modelForAvatar(_effectiveAvatarKey);
+  String? get _avatarModel => AbqariMascotCatalog.modelForAvatar(_activeCosmeticAvatarKey ?? _avatarKey);
 
   Future<void> _previewEquippedCosmetic({
     required String label,
@@ -594,7 +622,7 @@ class _AccountScreenState extends State<AccountScreen> {
     );
   }
 
-  String get _avatarEmoji => switch (_effectiveAvatarKey) {
+  String get _avatarEmoji => switch (_activeCosmeticAvatarKey ?? _avatarKey) {
         'ocean_octopus' => '🐙',
         'ocean_turtle' => '🐢',
         'ocean_whale_pirate' => '🐳',

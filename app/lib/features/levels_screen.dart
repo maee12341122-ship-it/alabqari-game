@@ -8,14 +8,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/api_client.dart';
 import '../core/app_settings.dart';
 import '../core/app_config.dart';
-import '../core/app_bootstrap.dart';
 import '../core/attempt_cooldown_service.dart';
 import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../game_engine/abqari_ambient_game.dart';
-import '../widgets/mascot_3d_preview.dart';
 import 'hint_assistant.dart';
 import 'replacement_puzzle_panels.dart';
 
@@ -41,7 +39,6 @@ class WorldLevelsScreen extends StatefulWidget {
 
 class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
   final _store = LocalProgressStore();
-  final ScrollController _scrollController = ScrollController(initialScrollOffset: 0);
   Future<Map<String, LevelProgress>>? _progressFuture;
 
   @override
@@ -56,12 +53,6 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
   }
 
   @override
-  void dispose() {
-    _scrollController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.world.title)),
         body: FutureBuilder<Map<String, LevelProgress>>(
@@ -69,17 +60,10 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
           builder: (context, snapshot) {
             if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
             final progress = snapshot.data!;
-            final orderedLevels = widget.world.levels.toList(growable: true)
-              ..sort((a, b) {
-                final byNumber = a.number.compareTo(b.number);
-                return byNumber != 0 ? byNumber : a.id.compareTo(b.id);
-              });
-            final completed = orderedLevels.where((level) => progress[level.id]?.completed == true).length;
+            final completed = widget.world.levels.where((level) => progress[level.id]?.completed == true && progress[level.id]?.contentVersion == level.contentVersion).length;
             return RefreshIndicator(
               onRefresh: _refresh,
               child: CustomScrollView(
-                controller: _scrollController,
-                reverse: false,
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   if (widget.friendChallengeId != null)
@@ -107,11 +91,11 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                           const Icon(Icons.flag_circle_rounded, color: AbqariColors.gold, size: 38),
                           const SizedBox(width: 12),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text('${widget.world.title} • ${orderedLevels.length} مرحلة', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+                            Text('${widget.world.title} • ${widget.world.levels.length} مرحلة', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
                             const SizedBox(height: 5),
-                            Text('أنجزت $completed من ${orderedLevels.length}', style: const TextStyle(color: Colors.white70)),
+                            Text('أنجزت $completed من ${widget.world.levels.length}', style: const TextStyle(color: Colors.white70)),
                           ])),
-                          Text('${orderedLevels.isEmpty ? 0 : (completed / orderedLevels.length * 100).round()}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
+                          Text('${(completed / widget.world.levels.length * 100).round()}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
                         ]),
                       ),
                     ),
@@ -120,9 +104,9 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                     padding: const EdgeInsets.fromLTRB(18, 0, 18, 30),
                     sliver: SliverGrid(
                       delegate: SliverChildBuilderDelegate((context, index) {
-                        final level = orderedLevels[index];
-                        final previous = index == 0 ? null : progress[orderedLevels[index - 1].id];
-                        final previousLevel = index == 0 ? null : orderedLevels[index - 1];
+                        final level = widget.world.levels[index];
+                        final previous = index == 0 ? null : progress[widget.world.levels[index - 1].id];
+                        final previousLevel = index == 0 ? null : widget.world.levels[index - 1];
                         final unlocked = widget.friendChallengeId != null || index == 0 || (previous?.completed == true && previous?.contentVersion == previousLevel?.contentVersion);
                         final result = progress[level.id];
                         final currentVersionResult = result?.contentVersion == level.contentVersion;
@@ -135,14 +119,14 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
                               ? () async {
                                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(
                                     level: level,
-                                    worldLevels: orderedLevels,
+                                    worldLevels: widget.world.levels,
                                     friendChallengeId: widget.friendChallengeId,
                                   )));
                                   await _refresh();
                                 }
                               : null,
                         );
-                      }, childCount: orderedLevels.length),
+                      }, childCount: widget.world.levels.length),
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                         maxCrossAxisExtent: 88,
                         mainAxisSpacing: 12,
@@ -201,12 +185,10 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
-class _GameScreenState extends State<GameScreen> {
+class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final _store = LocalProgressStore();
   final _api = ApiClient();
-  final DateTime _startedAt = DateTime.now();
-  String? _attemptId;
-  late final Future<void> _remoteAttemptFuture;
+  DateTime _startedAt = DateTime.now();
   bool _finished = false;
   bool _remoteSaved = false;
   bool _backgroundSubmissionStarted = false;
@@ -216,21 +198,95 @@ class _GameScreenState extends State<GameScreen> {
   Timer? _cooldownTicker;
   Timer? _failureSyncTimer;
   late Future<void> _activeLevelSave;
+  Map<String, dynamic> _sessionEngineState = <String, dynamic>{};
+  Timer? _sessionSaveTimer;
+  bool _sessionReady = false;
 
   void _applyHintStage(int stage) {
     if (!mounted || stage <= _hintStage) return;
     setState(() => _hintStage = stage.clamp(0, 2).toInt());
+    unawaited(_persistGameSession());
   }
 
   @override
   void initState() {
     super.initState();
-    _activeLevelSave = _store.saveActiveLevel(widget.level.id).catchError((_) {});
+    WidgetsBinding.instance.addObserver(this);
+    _activeLevelSave = _restoreGameSession();
     unawaited(_loadLocalCooldown());
-    _remoteAttemptFuture = _startRemoteAttempt();
     _failureSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       unawaited(_retryQueuedFailureEvents());
     });
+    _sessionSaveTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      unawaited(_persistGameSession());
+    });
+  }
+
+  Future<void> _restoreGameSession() async {
+    try {
+      final saved = await _store.gameSessionFor(levelId: widget.level.id);
+      if (saved != null &&
+          (saved['content_version'] as num?)?.toInt() == widget.level.contentVersion) {
+        final started = DateTime.tryParse(saved['started_at']?.toString() ?? '');
+        if (started != null && !started.isAfter(DateTime.now())) {
+          _startedAt = started;
+        }
+        _hintStage = ((saved['hint_stage'] as num?)?.toInt() ?? 0).clamp(0, 2);
+        if (saved['engine_state'] is Map) {
+          _sessionEngineState = Map<String, dynamic>.from(saved['engine_state'] as Map);
+        }
+      } else {
+        await _store.clearGameSession(levelId: widget.level.id);
+      }
+      await _store.saveGameSession(
+        levelId: widget.level.id,
+        contentVersion: widget.level.contentVersion,
+        startedAt: _startedAt,
+        hintStage: _hintStage,
+        engineState: _sessionEngineState,
+        friendChallengeId: widget.friendChallengeId,
+        dailyChallengeId: widget.dailyChallengeId,
+        tournamentRoundId: widget.tournamentRoundId,
+      );
+    } catch (error) {
+      // A damaged/unavailable local draft must not trap the player on a spinner.
+      // The puzzle remains playable, and future checkpoints keep retrying storage.
+      debugPrint('Could not restore local game session: $error');
+    } finally {
+      if (mounted) setState(() => _sessionReady = true);
+    }
+  }
+
+  Future<void> _persistGameSession() async {
+    if (!mounted || _finished || !_sessionReady) return;
+    try {
+      await _store.saveGameSession(
+        levelId: widget.level.id,
+        contentVersion: widget.level.contentVersion,
+        startedAt: _startedAt,
+        hintStage: _hintStage,
+        engineState: _sessionEngineState,
+        friendChallengeId: widget.friendChallengeId,
+        dailyChallengeId: widget.dailyChallengeId,
+        tournamentRoundId: widget.tournamentRoundId,
+      );
+    } catch (_) {
+      // Local game input remains playable if storage temporarily fails.
+    }
+  }
+
+  void _saveJigsawBoard(Map<String, dynamic> state) {
+    _sessionEngineState = Map<String, dynamic>.from(state);
+    unawaited(_persistGameSession());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_persistGameSession());
+    }
   }
 
   Future<void> _loadLocalCooldown() async {
@@ -269,7 +325,7 @@ class _GameScreenState extends State<GameScreen> {
       );
       if (receipt.remainingSeconds > 0) _showCooldown(receipt.remainingSeconds);
       final requestId = receipt.requestId;
-      if (requestId == null || playerId == 'guest' || !AppBootstrap.supabaseReady || !AppConfig.apiConfigured) {
+      if (requestId == null || playerId == 'guest' || !AppConfig.apiConfigured || !AppConfig.supabaseConfigured) {
         return;
       }
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
@@ -311,7 +367,7 @@ class _GameScreenState extends State<GameScreen> {
 
 
   Future<void> _retryQueuedFailureEvents() async {
-    if (!mounted || _finished || !AppBootstrap.supabaseReady || !AppConfig.apiConfigured) return;
+    if (!mounted || _finished || !AppConfig.apiConfigured || !AppConfig.supabaseConfigured) return;
     try {
       final playerId = await _store.activePlayerId();
       final token = Supabase.instance.client.auth.currentSession?.accessToken;
@@ -332,7 +388,7 @@ class _GameScreenState extends State<GameScreen> {
             occurredAt: occurredAt,
           );
           await guard.markEventSynced(requestId);
-          if (levelId == widget.level.id && widget.level.content['kind'] != 'code_breaker') {
+          if (levelId == widget.level.id) {
             final seconds = (response['cooldown_seconds'] as num?)?.toInt() ?? 0;
             if (seconds > _cooldownRemaining) _showCooldown(seconds);
           }
@@ -346,38 +402,12 @@ class _GameScreenState extends State<GameScreen> {
     }
   }
 
-  Future<void> _startRemoteAttempt() async {
-    if (!AppBootstrap.supabaseReady || !AppConfig.apiConfigured) return;
-    try {
-      final client = Supabase.instance.client;
-      final token = client.auth.currentSession?.accessToken;
-      final playerId = await _store.activePlayerId();
-      if (token == null || playerId == null) return;
-      final attempt = await _api.startAttempt(
-        accessToken: token,
-        playerId: playerId,
-        levelId: widget.level.id,
-        friendChallengeId: widget.friendChallengeId,
-        dailyChallengeId: widget.dailyChallengeId,
-        tournamentRoundId: widget.tournamentRoundId,
-      );
-      _attemptId = attempt;
-      if (mounted) setState(() {});
-    } catch (error) {
-      if (error is ApiException && error.statusCode == 429) {
-        final seconds = (error.payload['cooldown_seconds'] as num?)?.toInt() ?? 0;
-        if (seconds > 0) _showCooldown(seconds);
-      }
-      // Offline play remains available; local result is preserved.
-    }
-  }
-
   Future<void> _finish({required int score, required int stars, required Map<String, dynamic> answers}) async {
     if (_finished) return;
     _finished = true;
     _failureSyncTimer?.cancel();
     final activePlayerId = await _store.activePlayerId();
-    final hasLinkedProfile = AppBootstrap.supabaseReady && AppConfig.supabaseConfigured &&
+    final hasLinkedProfile = AppConfig.supabaseConfigured &&
         activePlayerId != null &&
         Supabase.instance.client.auth.currentUser != null;
     final isCloudPlayer = hasLinkedProfile &&
@@ -385,27 +415,55 @@ class _GameScreenState extends State<GameScreen> {
         Supabase.instance.client.auth.currentSession != null;
     var displayedScore = score;
     var displayedStars = stars;
-    final orderedWorldLevels = widget.worldLevels.toList(growable: true)
-      ..sort((a, b) {
-        final byNumber = a.number.compareTo(b.number);
-        return byNumber != 0 ? byNumber : a.id.compareTo(b.id);
-      });
-    final currentLevelIndex = orderedWorldLevels.indexWhere((item) => item.id == widget.level.id);
-    final GameLevel? nextLevel = currentLevelIndex >= 0 && currentLevelIndex + 1 < orderedWorldLevels.length
-        ? orderedWorldLevels[currentLevelIndex + 1]
+    final currentLevelIndex = widget.worldLevels.indexWhere((item) => item.id == widget.level.id);
+    final GameLevel? nextLevel = currentLevelIndex >= 0 && currentLevelIndex + 1 < widget.worldLevels.length
+        ? widget.worldLevels[currentLevelIndex + 1]
         : null;
+    final requestId = _store.createOperationId();
+    final elapsedSeconds = DateTime.now().difference(_startedAt).inSeconds.clamp(30, 7200).toInt();
+    String? ownerUserId;
+    try {
+      if (AppConfig.supabaseConfigured) {
+        ownerUserId = Supabase.instance.client.auth.currentUser?.id;
+      }
+    } catch (_) {}
+    try {
+      await _store.enqueueOfflineAttempt({
+        'request_id': requestId,
+        'owner_user_id': ownerUserId,
+        'level_id': widget.level.id,
+        'content_version': widget.level.contentVersion,
+        'elapsed_seconds': elapsedSeconds,
+        'answers': answers,
+        'friend_challenge_id': widget.friendChallengeId,
+        'daily_challenge_id': widget.dailyChallengeId,
+        'tournament_round_id': widget.tournamentRoundId,
+        'created_at': DateTime.now().toUtc().toIso8601String(),
+        'status': 'pending',
+      });
+    } catch (_) {
+      // Progress and rewards must still be stored locally even if the sync queue
+      // cannot be written; the local database remains the immediate source of truth.
+    }
     final localReward = await _store.recordResult(
       level: widget.level,
       score: score,
       stars: stars,
-      awardLocalCurrency: !isCloudPlayer,
+      // The device wallet is the immediate playable balance. The idempotent
+      // offline-attempt RPC replaces it with the authoritative cloud wallet.
+      awardLocalCurrency: true,
     );
     await AttemptCooldownService.instance.reset(
       playerId: activePlayerId ?? 'guest',
       levelId: widget.level.id,
     );
-    await _activeLevelSave;
-    await _store.clearActiveLevel(expectedLevelId: widget.level.id);
+    try {
+      await _activeLevelSave;
+      await _store.clearGameSession(levelId: widget.level.id);
+      await _store.clearActiveLevel(expectedLevelId: widget.level.id);
+    } catch (_) {
+      // Result was already committed locally; cleanup can be retried next launch.
+    }
     var displayedXpEarned = (localReward['xp_earned'] as num?)?.toInt() ?? 0;
     var displayedCoinsEarned = (localReward['coins_earned'] as num?)?.toInt() ?? 0;
 
@@ -417,6 +475,7 @@ class _GameScreenState extends State<GameScreen> {
         score: score,
         stars: stars,
         answers: answers,
+        requestId: requestId,
       ));
     }
     if (!mounted) return;
@@ -428,13 +487,6 @@ class _GameScreenState extends State<GameScreen> {
       builder: (context) => AlertDialog(
         title: const Text('أحسنت! 🎉', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900)),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const MascotCompanionPanel(
-            compact: true,
-            celebrating: true,
-            initialMessage: 'أحسنت! أنا فخور بتقدمك. هيا نكمل المغامرة!',
-            showTapHint: false,
-          ),
-          const SizedBox(height: 12),
           Text(List<String>.filled(displayedStars, '⭐').join() + List<String>.filled(3 - displayedStars, '☆').join(), style: const TextStyle(fontSize: 29, color: Color(0xFFE3A52D))),
           const SizedBox(height: 8),
           Text('حصلت على $displayedScore نقطة', style: const TextStyle(fontWeight: FontWeight.w800)),
@@ -462,7 +514,13 @@ class _GameScreenState extends State<GameScreen> {
     if (!mounted) return;
     if (goToNextLevel == true && nextLevel != null) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => GameScreen(level: nextLevel, worldLevels: orderedWorldLevels, friendChallengeId: widget.friendChallengeId),
+        builder: (_) => GameScreen(
+          level: nextLevel,
+          worldLevels: widget.worldLevels,
+          friendChallengeId: widget.friendChallengeId,
+          dailyChallengeId: widget.dailyChallengeId,
+          tournamentRoundId: widget.tournamentRoundId,
+        ),
       ));
     } else {
       Navigator.of(context).pop();
@@ -474,22 +532,39 @@ class _GameScreenState extends State<GameScreen> {
     required int score,
     required int stars,
     required Map<String, dynamic> answers,
+    required String requestId,
   }) async {
     try {
-      await _remoteAttemptFuture;
-      final attemptId = _attemptId;
-      if (attemptId == null || !AppBootstrap.supabaseReady || !AppConfig.supabaseConfigured) return;
-      final token = Supabase.instance.client.auth.currentSession?.accessToken;
-      if (token == null) return;
-      final response = await _api.submitAttempt(
+      if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured) return;
+      final client = Supabase.instance.client;
+      final token = client.auth.currentSession?.accessToken;
+      final playerId = await _store.activePlayerId();
+      if (token == null || playerId == null) return;
+      // Submit through the same idempotent RPC used by the offline outbox.
+      // A background sync tick may race this request; both carry requestId,
+      // so the database advisory lock and receipt ensure only one reward.
+      final elapsedSeconds = DateTime.now()
+          .difference(_startedAt)
+          .inSeconds
+          .clamp(30, 7200)
+          .toInt();
+      final response = await _api.submitOfflineAttempt(
         accessToken: token,
-        attemptId: attemptId,
+        requestId: requestId,
+        playerId: playerId,
+        levelId: widget.level.id,
+        contentVersion: widget.level.contentVersion,
+        elapsedSeconds: elapsedSeconds,
         answers: answers,
+        friendChallengeId: widget.friendChallengeId,
+        dailyChallengeId: widget.dailyChallengeId,
+        tournamentRoundId: widget.tournamentRoundId,
       );
       final evaluation = response['evaluation'];
       if (evaluation is! Map || evaluation['accepted'] != true) {
         throw StateError('لم يقبل الخادم نتيجة المرحلة؛ بقي التقدم محلياً.');
       }
+      await _store.markOfflineAttemptSynced(requestId);
       await _store.markLevelServerVerified(
         level: widget.level,
         score: (evaluation['score'] as num?)?.toInt() ?? score,
@@ -504,8 +579,8 @@ class _GameScreenState extends State<GameScreen> {
       }
       if (mounted) setState(() => _remoteSaved = true);
     } catch (_) {
-      // Local completion remains available; only verified online results award
-      // the account wallet. The progress outbox is retried from the home screen.
+      // Local completion remains available. The same idempotent request stays
+      // in the outbox and is retried from HomeScreen when connectivity returns.
     } finally {
       _api.close();
       _apiClosed = true;
@@ -516,6 +591,9 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _sessionSaveTimer?.cancel();
+    if (!_finished) unawaited(_persistGameSession());
     _cooldownTicker?.cancel();
     _failureSyncTimer?.cancel();
     if (!_backgroundSubmissionStarted && !_apiClosed) {
@@ -527,24 +605,21 @@ class _GameScreenState extends State<GameScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_sessionReady) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
     final content = widget.level.content;
     final kind = content['kind'] as String? ?? 'choice';
     return Scaffold(
-      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.level.displayTitle), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text('مرحلة ${widget.level.number}', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800))))]),
+      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.level.title), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text('مرحلة ${widget.level.number}', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800))))]),
       body: SafeArea(
         child: Stack(
           children: [
             ListView(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
           children: [
-            if (kind != 'code_breaker') ...[
-              MascotCompanionPanel(
-                compact: true,
-                levelKind: kind,
-                initialMessage: 'أنا معك في هذه المرحلة. اضغط عليّ لأعطيك فكرة تساعدك على التفكير.',
-              ),
-              const SizedBox(height: 12),
-            ],
             if (kind != 'code_breaker' && !AppSettingsController.instance.reduceMotion)
               SizedBox(
                 height: 94,
@@ -554,35 +629,8 @@ class _GameScreenState extends State<GameScreen> {
                 ),
               ),
             const SizedBox(height: 16),
-            if ((content['image_url'] as String?)?.startsWith('https://') ?? false) ...[
-              ClipRRect(
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  width: double.infinity,
-                  constraints: const BoxConstraints(maxHeight: 220),
-                  color: AbqariColors.surface,
-                  child: Image.network(
-                    content['image_url'] as String,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox(
-                      height: 120,
-                      child: Center(child: Icon(Icons.broken_image_outlined, color: AbqariColors.muted, size: 36)),
-                    ),
-                    loadingBuilder: (context, child, progress) => progress == null
-                        ? child
-                        : const SizedBox(
-                            height: 120,
-                            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-            ],
             if (kind != 'code_breaker') ...[
-              Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+              Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               HintAssistant(
                 levelId: widget.level.id,
@@ -597,6 +645,8 @@ class _GameScreenState extends State<GameScreen> {
                 key: ValueKey(widget.level.id),
                 pairs: List<String>.from(content['pairs'] as List),
                 hintStage: _hintStage,
+                initialState: _sessionEngineState,
+                onStateChanged: (state) { _sessionEngineState = state; unawaited(_persistGameSession()); },
                 onMistake: _registerWrongAnswer,
                 onComplete: (pairs, mistakes) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
@@ -609,6 +659,8 @@ class _GameScreenState extends State<GameScreen> {
                 key: ValueKey(widget.level.id),
                 content: content,
                 hintStage: _hintStage,
+                initialSelection: (_sessionEngineState['selected'] as List? ?? const []).whereType<num>().map((v) => v.toInt()).toList(),
+                onDraftChanged: (selected) { _sessionEngineState = {'selected': selected}; unawaited(_persistGameSession()); },
                 onMistake: _registerWrongAnswer,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
@@ -631,6 +683,8 @@ class _GameScreenState extends State<GameScreen> {
                 key: ValueKey(widget.level.id),
                 content: content,
                 hintStage: _hintStage,
+                initialOrder: List<String>.from(_sessionEngineState['order'] as List? ?? const []),
+                onDraftChanged: (order) { _sessionEngineState = {'order': order}; unawaited(_persistGameSession()); },
                 onMistake: _registerWrongAnswer,
                 onComplete: (order) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
@@ -642,6 +696,8 @@ class _GameScreenState extends State<GameScreen> {
                 key: ValueKey(widget.level.id),
                 content: content,
                 hintStage: _hintStage,
+                initialAnswer: _sessionEngineState['answer']?.toString() ?? '',
+                onDraftChanged: (answer) { _sessionEngineState = {'answer': answer}; unawaited(_persistGameSession()); },
                 onMistake: _registerWrongAnswer,
                 onComplete: (answer) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
@@ -657,6 +713,10 @@ class _GameScreenState extends State<GameScreen> {
                 key: ValueKey(widget.level.id),
                 content: content,
                 hintStage: _hintStage,
+                initialMatches: Map<String, String>.from(_sessionEngineState['matches'] as Map? ?? const {}),
+                initialSelectedLeft: _sessionEngineState['selected_left']?.toString(),
+                initialMistakes: (_sessionEngineState['mistakes'] as num?)?.toInt() ?? 0,
+                onDraftChanged: (state) { _sessionEngineState = state; unawaited(_persistGameSession()); },
                 onMistake: _registerWrongAnswer,
                 onComplete: (matches, mistakes) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
@@ -704,6 +764,9 @@ class _GameScreenState extends State<GameScreen> {
                 key: ValueKey(widget.level.id),
                 content: content,
                 hintStage: _hintStage,
+                initialSelected: List<int>.from((_sessionEngineState['selected'] as List? ?? const []).whereType<num>().map((v) => v.toInt())),
+                initialMistakes: (_sessionEngineState['mistakes'] as num?)?.toInt() ?? 0,
+                onDraftChanged: (state) { _sessionEngineState = state; unawaited(_persistGameSession()); },
                 onMistake: _registerWrongAnswer,
                 onComplete: (selected, mistakes) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
@@ -719,15 +782,16 @@ class _GameScreenState extends State<GameScreen> {
               JigsawGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
-                levelNumber: widget.level.number,
-                difficulty: widget.level.difficulty,
-                hintStage: _hintStage,
-                onComplete: (completionToken, mistakes, moves) {
+                initialTiles: (_sessionEngineState['tiles'] as List? ?? const [])
+                    .whereType<num>().map((value) => value.toInt()).toList(),
+                initialMoves: (_sessionEngineState['moves'] as num?)?.toInt() ?? 0,
+                onBoardChanged: _saveJigsawBoard,
+                onComplete: (code, moves) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(
                     score: max(100, 1200 - seconds * 5),
                     stars: _starsByDuration(seconds),
-                    answers: {'code': completionToken, 'mistakes': mistakes},
+                    answers: {'code': code, 'mistakes': 0, 'moves': moves},
                   );
                 },
               )
@@ -736,6 +800,8 @@ class _GameScreenState extends State<GameScreen> {
                 key: ValueKey(widget.level.id),
                 content: content,
                 hintStage: _hintStage,
+                initialPath: List<int>.from((_sessionEngineState['path'] as List? ?? const []).whereType<num>().map((v) => v.toInt())),
+                onDraftChanged: (path) { _sessionEngineState = {'path': path}; unawaited(_persistGameSession()); },
                 onComplete: (path) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
                   return _finish(
@@ -1423,9 +1489,11 @@ class _SequenceGamePanelState extends State<SequenceGamePanel> {
 }
 
 class OrderingGamePanel extends StatefulWidget {
-  const OrderingGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake});
+  const OrderingGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake, this.initialOrder = const <String>[], this.onDraftChanged});
 
   final Map<String, dynamic> content;
+  final List<String> initialOrder;
+  final ValueChanged<List<String>>? onDraftChanged;
   final int hintStage;
   final Future<void> Function(List<String> order) onComplete;
 
@@ -1437,6 +1505,15 @@ class OrderingGamePanel extends StatefulWidget {
 
 class _OrderingGamePanelState extends State<OrderingGamePanel> {
   final List<String> _selected = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final items = List<String>.from(widget.content['items'] as List);
+    _selected.addAll(widget.initialOrder.where(items.contains).toSet());
+  }
+
+  void _notifyDraft() => widget.onDraftChanged?.call(List<String>.unmodifiable(_selected));
   bool _checking = false;
   bool _wrong = false;
   String? _message;
@@ -1460,6 +1537,7 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
       ..addAll(preservedCorrectNextSteps);
     _message = 'ثبّت المساعد أول $revealCount خطوة صحيحة في ترتيبك.';
     _wrong = false;
+    _notifyDraft();
   }
 
   void _add(String item) {
@@ -1470,6 +1548,7 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
       _message = null;
       _wrong = false;
     });
+    _notifyDraft();
   }
 
   void _remove(String item) {
@@ -1480,6 +1559,7 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
       _message = null;
       _wrong = false;
     });
+    _notifyDraft();
   }
 
   Future<void> _verify(List<String> correctOrder) async {
@@ -1593,11 +1673,14 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
         ),
         if (_selected.isNotEmpty)
           TextButton.icon(
-            onPressed: _checking ? null : () => setState(() {
-              _selected.clear();
-              _message = null;
-              _wrong = false;
-            }),
+            onPressed: _checking ? null : () {
+              setState(() {
+                _selected.clear();
+                _message = null;
+                _wrong = false;
+              });
+              _notifyDraft();
+            },
             icon: const Icon(Icons.restart_alt_rounded),
             label: const Text('ابدأ الترتيب من جديد'),
           ),
@@ -1614,9 +1697,13 @@ class _OrderingGamePanelState extends State<OrderingGamePanel> {
 }
 
 class MatchingGamePanel extends StatefulWidget {
-  const MatchingGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake});
+  const MatchingGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake, this.initialMatches = const <String, String>{}, this.initialSelectedLeft, this.initialMistakes = 0, this.onDraftChanged});
 
   final Map<String, dynamic> content;
+  final Map<String, String> initialMatches;
+  final String? initialSelectedLeft;
+  final int initialMistakes;
+  final ValueChanged<Map<String, dynamic>>? onDraftChanged;
   final int hintStage;
   final Future<void> Function(List<Map<String, String>> matches, int mistakes) onComplete;
 
@@ -1650,7 +1737,24 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
     _leftItems = _pairs.map((pair) => pair['left']!).toList(growable: false);
     _rightItems = _pairs.map((pair) => pair['right']!).toList()
       ..shuffle(Random((widget.content['level_number'] as num?)?.toInt() ?? 1));
+    for (final pair in _pairs) {
+      final right = widget.initialMatches[pair['left']!];
+      if (right != null && pair['right'] == right && !_matches.containsValue(right)) {
+        _matches[pair['left']!] = right;
+      }
+    }
+    final selected = widget.initialSelectedLeft;
+    if (selected != null && _pairs.any((pair) => pair['left'] == selected) && !_matches.containsKey(selected)) {
+      _selectedLeft = selected;
+    }
+    _mistakes = widget.initialMistakes.clamp(0, 500);
   }
+
+  void _notifyDraft() => widget.onDraftChanged?.call({
+    'matches': Map<String, String>.from(_matches),
+    'selected_left': _selectedLeft,
+    'mistakes': _mistakes,
+  });
 
   @override
   void didUpdateWidget(covariant MatchingGamePanel oldWidget) {
@@ -1664,6 +1768,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
     _selectedLeft = null;
     _wrong = false;
     _message = 'كشف المساعد $revealCount من المطابقات الصحيحة.';
+    _notifyDraft();
   }
 
   void _selectLeft(String item) {
@@ -1674,6 +1779,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
       _message = 'اختر العنصر المرتبط به من العمود الآخر.';
       _wrong = false;
     });
+    _notifyDraft();
   }
 
   Future<void> _selectRight(String item) async {
@@ -1696,6 +1802,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
         _message = 'هذه ليست المطابقة الصحيحة. حاول مرة أخرى.';
         _wrong = true;
       });
+      _notifyDraft();
       await widget.onMistake?.call();
       return;
     }
@@ -1709,6 +1816,7 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
       completed = _matches.length == _pairs.length;
       _checking = completed;
     });
+    _notifyDraft();
 
     if (completed) {
       await Future<void>.delayed(const Duration(milliseconds: 400));
@@ -1832,9 +1940,11 @@ class _MatchingGamePanelState extends State<MatchingGamePanel> {
 }
 
 class ArithmeticGamePanel extends StatefulWidget {
-  const ArithmeticGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake});
+  const ArithmeticGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake, this.initialAnswer = '', this.onDraftChanged});
 
   final Map<String, dynamic> content;
+  final String initialAnswer;
+  final ValueChanged<String>? onDraftChanged;
   final int hintStage;
   final Future<void> Function(String answer) onComplete;
 
@@ -1852,6 +1962,12 @@ class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
   String? _feedback;
 
   @override
+  void initState() {
+    super.initState();
+    _answerController.text = widget.initialAnswer;
+  }
+
+  @override
   void didUpdateWidget(covariant ArithmeticGamePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.hintStage <= oldWidget.hintStage) return;
@@ -1867,6 +1983,7 @@ class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
       _hintedPrefixLength = count;
       _feedback = 'كشف المساعد بداية الناتج؛ أكمل بقية الأرقام.';
       _wrong = false;
+      widget.onDraftChanged?.call(_answerController.text);
     }
   }
 
@@ -1956,6 +2073,7 @@ class _ArithmeticGamePanelState extends State<ArithmeticGamePanel> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
             textAlign: TextAlign.center,
             textDirection: TextDirection.ltr,
+            onChanged: (value) => widget.onDraftChanged?.call(value),
             onSubmitted: (_) => _submit(),
             decoration: InputDecoration(
               labelText: 'اكتب الناتج',
@@ -2048,8 +2166,10 @@ class _ChoiceGamePanelState extends State<ChoiceGamePanel> {
 }
 
 class WordGamePanel extends StatefulWidget {
-  const WordGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake});
+  const WordGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.onMistake, this.initialSelection = const <int>[], this.onDraftChanged});
   final Map<String, dynamic> content;
+  final List<int> initialSelection;
+  final ValueChanged<List<int>>? onDraftChanged;
   final int hintStage;
   final Future<void> Function(String answer) onComplete;
   final Future<void> Function()? onMistake;
@@ -2064,6 +2184,14 @@ class _WordGamePanelState extends State<WordGamePanel> {
   String? _feedback;
   bool _busy = false;
   String get _answer => _selected.map((index) => _letters[index]).join();
+
+  @override
+  void initState() {
+    super.initState();
+    _selected.addAll(widget.initialSelection.where((index) => index >= 0 && index < _letters.length).toSet());
+  }
+
+  void _notifyDraft() => widget.onDraftChanged?.call(List<int>.unmodifiable(_selected));
 
   @override
   void didUpdateWidget(covariant WordGamePanel oldWidget) {
@@ -2109,6 +2237,7 @@ class _WordGamePanelState extends State<WordGamePanel> {
       }
     }
     _feedback = 'كشف المساعد $revealCount من حروف الكلمة في الخانات.';
+    _notifyDraft();
   }
 
   Future<void> _submitIfReady() async {
@@ -2147,7 +2276,7 @@ class _WordGamePanelState extends State<WordGamePanel> {
             if (_selected.isEmpty) const Text('اضغط الحروف بالترتيب', style: TextStyle(color: AbqariColors.muted)),
             ..._selected.asMap().entries.map((entry) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 3),
-                  child: InkWell(onTap: () => setState(() { _selected.removeAt(entry.key); _feedback = null; }), child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: Text(_letters[entry.value], style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: AbqariColors.navy)))),
+                  child: InkWell(onTap: () { setState(() { _selected.removeAt(entry.key); _feedback = null; }); _notifyDraft(); }, child: Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8), decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)), child: Text(_letters[entry.value], style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: AbqariColors.navy)))),
                 )),
           ]),
         ),
@@ -2164,6 +2293,7 @@ class _WordGamePanelState extends State<WordGamePanel> {
               child: FilledButton.tonal(
                 onPressed: used || _busy ? null : () async {
                   setState(() { _selected.add(index); _feedback = null; });
+                  _notifyDraft();
                   await _submitIfReady();
                 },
                 style: FilledButton.styleFrom(backgroundColor: used ? const Color(0xFFE7EAF2) : Colors.white, foregroundColor: AbqariColors.purple, side: const BorderSide(color: AbqariColors.border)),
@@ -2173,15 +2303,17 @@ class _WordGamePanelState extends State<WordGamePanel> {
           }),
         ),
         const SizedBox(height: 14),
-        TextButton.icon(onPressed: _selected.isEmpty || _busy ? null : () => setState(() { _selected.clear(); _feedback = null; }), icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة ترتيب')),
+        TextButton.icon(onPressed: _selected.isEmpty || _busy ? null : () { setState(() { _selected.clear(); _feedback = null; }); _notifyDraft(); }, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة ترتيب')),
         if (_feedback != null) Text(_feedback!, textAlign: TextAlign.center, style: TextStyle(color: _feedback!.startsWith('أحسنت') ? AbqariColors.green : Colors.red.shade700, fontWeight: FontWeight.w800)),
       ]);
 }
 
 class MemoryGamePanel extends StatefulWidget {
-  const MemoryGamePanel({super.key, required this.pairs, required this.onComplete, this.hintStage = 0, this.onMistake});
+  const MemoryGamePanel({super.key, required this.pairs, required this.onComplete, this.hintStage = 0, this.onMistake, this.initialState = const <String, dynamic>{}, this.onStateChanged});
   final List<String> pairs;
   final int hintStage;
+  final Map<String, dynamic> initialState;
+  final ValueChanged<Map<String, dynamic>>? onStateChanged;
   final Future<void> Function(int pairs, int mistakes) onComplete;
   final Future<void> Function()? onMistake;
 
@@ -2215,18 +2347,70 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
       cards.add(_MemoryCard(pair: index, value: widget.pairs[index]));
       cards.add(_MemoryCard(pair: index, value: widget.pairs[index]));
     }
-    cards.shuffle(Random(widget.pairs.length * 713 + DateTime.now().microsecond));
-    _cards = cards;
-    _previewRemaining = widget.pairs.length <= 3 ? 3 : (widget.pairs.length <= 5 ? 4 : 5);
+    final savedOrder = (widget.initialState['order'] as List? ?? const [])
+        .whereType<num>().map((value) => value.toInt()).toList();
+    if (savedOrder.length == cards.length && savedOrder.every((pair) => pair >= 0 && pair < widget.pairs.length)) {
+      final remaining = List<_MemoryCard>.from(cards);
+      final restored = <_MemoryCard>[];
+      for (final pair in savedOrder) {
+        final index = remaining.indexWhere((card) => card.pair == pair);
+        if (index < 0) break;
+        restored.add(remaining.removeAt(index));
+      }
+      if (restored.length == cards.length) {
+        _cards = restored;
+      } else {
+        cards.shuffle(Random(widget.pairs.length * 713));
+        _cards = cards;
+      }
+    } else {
+      cards.shuffle(Random(widget.pairs.length * 713 + DateTime.now().microsecond));
+      _cards = cards;
+    }
+    final validIndexes = _cards.isEmpty ? <int>{} : Set<int>.from(List<int>.generate(_cards.length, (i) => i));
+    _matched.addAll((widget.initialState['matched'] as List? ?? const [])
+        .whereType<num>().map((value) => value.toInt()).where(validIndexes.contains));
+    _hintRevealed.addAll((widget.initialState['hint_revealed'] as List? ?? const [])
+        .whereType<num>().map((value) => value.toInt()).where(validIndexes.contains));
+    final savedOpen = (widget.initialState['open'] as List? ?? const [])
+        .whereType<num>().map((value) => value.toInt()).where(validIndexes.contains).toList();
+    if (savedOpen.length == 1 && !_matched.contains(savedOpen.first)) _open.add(savedOpen.first);
+    _mistakes = ((widget.initialState['mistakes'] as num?)?.toInt() ?? 0).clamp(0, 500);
+    _previewRemaining = ((widget.initialState['preview_remaining'] as num?)?.toInt() ??
+      (widget.pairs.length <= 3 ? 3 : (widget.pairs.length <= 5 ? 4 : 5))).clamp(0, 5);
+    _previewing = widget.initialState['previewing'] == true || widget.initialState.isEmpty;
+    _completed = _matched.length == _cards.length;
+    if (_completed) _previewing = false;
+    _notifyState();
+    if (_previewing && _previewRemaining == 0) _previewRemaining = 1;
     _previewTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) { timer.cancel(); return; }
       if (_previewRemaining <= 1) {
         timer.cancel();
         setState(() { _previewRemaining = 0; _previewing = false; });
+        _notifyState();
         unawaited(AppFeedback.tap());
       } else {
         setState(() => _previewRemaining--);
+        _notifyState();
       }
+    });
+    if (_completed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(widget.onComplete(widget.pairs.length, _mistakes));
+      });
+    }
+  }
+
+  void _notifyState() {
+    widget.onStateChanged?.call({
+      'order': _cards.map((card) => card.pair).toList(growable: false),
+      'matched': _matched.toList(growable: false),
+      'open': _open.length == 1 ? List<int>.from(_open) : const <int>[],
+      'hint_revealed': _hintRevealed.toList(growable: false),
+      'mistakes': _mistakes,
+      'preview_remaining': _previewRemaining,
+      'previewing': _previewing,
     });
   }
 
@@ -2240,12 +2424,14 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
         if (_cards[index].pair == pair) _hintRevealed.add(index);
       }
     }
+    _notifyState();
   }
 
   Future<void> _tap(int index) async {
     if (_previewing || _waiting || _completed || _matched.contains(index) || _open.contains(index)) return;
     unawaited(AppFeedback.tap());
     setState(() => _open.add(index));
+    _notifyState();
     if (_open.length == 2) {
       final first = _cards[_open[0]];
       final second = _cards[_open[1]];
@@ -2256,12 +2442,14 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
           _open.clear();
           if (_matched.length == _cards.length) _completed = true;
         });
+        _notifyState();
         if (_completed) {
           unawaited(AppFeedback.success());
           await widget.onComplete(widget.pairs.length, _mistakes);
         }
       } else {
         _mistakes++;
+        _notifyState();
         unawaited(AppFeedback.error());
         await widget.onMistake?.call();
         if (!mounted) return;
@@ -2269,6 +2457,7 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
         await Future<void>.delayed(const Duration(milliseconds: 780));
         if (!mounted) return;
         setState(() { _open.clear(); _waiting = false; });
+        _notifyState();
       }
     }
   }
@@ -2329,9 +2518,11 @@ class _MemoryGamePanelState extends State<MemoryGamePanel> {
 
 
 class MazeGamePanel extends StatefulWidget {
-  const MazeGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0});
+  const MazeGamePanel({super.key, required this.content, required this.onComplete, this.hintStage = 0, this.initialPath = const <int>[], this.onDraftChanged});
 
   final Map<String, dynamic> content;
+  final List<int> initialPath;
+  final ValueChanged<List<int>>? onDraftChanged;
   final int hintStage;
   final Future<void> Function(List<int> path) onComplete;
 
@@ -2356,7 +2547,15 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
   void initState() {
     super.initState();
     _path.add(_start);
+    for (final cell in widget.initialPath.skip(1)) {
+      if (cell < 0 || cell >= _size * _size || !_adjacent(_path.last, cell) ||
+          _hasWall(_path.last, cell) || _path.contains(cell)) break;
+      _path.add(cell);
+      if (cell == _goal) break;
+    }
   }
+
+  void _notifyDraft() => widget.onDraftChanged?.call(List<int>.unmodifiable(_path));
 
   String _edgeKey(int a, int b) => a < b ? '$a-$b' : '$b-$a';
 
@@ -2377,6 +2576,7 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
         _message = null;
         _error = false;
       });
+      _notifyDraft();
       return;
     }
     if (cell == _path.last || _path.contains(cell)) return;
@@ -2396,6 +2596,7 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
       _message = null;
       _error = false;
     });
+    _notifyDraft();
     if (cell == _goal) {
       setState(() => _busy = true);
       unawaited(AppFeedback.success());
@@ -2426,6 +2627,7 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
       _message = null;
       _error = false;
     });
+    _notifyDraft();
   }
 
   BorderSide _side(bool wall) => BorderSide(

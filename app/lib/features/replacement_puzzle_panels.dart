@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:math';
+import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,10 +13,16 @@ class SpotDifferenceGamePanel extends StatefulWidget {
     required this.onComplete,
     this.hintStage = 0,
     this.onMistake,
+    this.initialSelected = const <int>[],
+    this.initialMistakes = 0,
+    this.onDraftChanged,
   });
 
   final Map<String, dynamic> content;
   final int hintStage;
+  final List<int> initialSelected;
+  final int initialMistakes;
+  final ValueChanged<Map<String, dynamic>>? onDraftChanged;
   final Future<void> Function(List<int> selected, int mistakes) onComplete;
   final Future<void> Function()? onMistake;
 
@@ -30,6 +36,18 @@ class _SpotDifferenceGamePanelState extends State<SpotDifferenceGamePanel> {
   int _mistakes = 0;
   String? _message;
 
+  @override
+  void initState() {
+    super.initState();
+    final total = _size * _size;
+    _selected.addAll(widget.initialSelected.where((index) => index >= 0 && index < total));
+    _mistakes = widget.initialMistakes.clamp(0, 500);
+  }
+
+  void _notifyDraft() => widget.onDraftChanged?.call({
+    'selected': _selected.toList()..sort(), 'mistakes': _mistakes,
+  });
+
   List<String> get _reference => List<String>.from(widget.content['reference_tiles'] as List);
   List<String> get _target => List<String>.from(widget.content['target_tiles'] as List);
   Set<int> get _expected => Set<int>.from(widget.content['difference_indices'] as List);
@@ -42,6 +60,7 @@ class _SpotDifferenceGamePanelState extends State<SpotDifferenceGamePanel> {
       if (!_selected.add(index)) _selected.remove(index);
       _message = null;
     });
+    _notifyDraft();
   }
 
   Future<void> _check() async {
@@ -63,6 +82,7 @@ class _SpotDifferenceGamePanelState extends State<SpotDifferenceGamePanel> {
       _selected.clear();
       _message = 'هناك خانة ناقصة أو اختيار غير صحيح. قارن الشبكتين مرة أخرى.';
     });
+    _notifyDraft();
     unawaited(AppFeedback.error());
     await widget.onMistake?.call();
   }
@@ -167,235 +187,323 @@ class _SpotDifferenceGamePanelState extends State<SpotDifferenceGamePanel> {
   );
 }
 
-/// A child-friendly picture puzzle used for all former treasure-code stages.
-/// The stored `code_breaker` payload is retained only as a server compatibility token.
+class CodeBreakerGamePanel extends StatefulWidget {
+  const CodeBreakerGamePanel({
+    super.key,
+    required this.content,
+    required this.onComplete,
+    this.onMistake,
+  });
+
+  final Map<String, dynamic> content;
+  final Future<void> Function(String code, int mistakes) onComplete;
+  final Future<void> Function()? onMistake;
+
+  @override
+  State<CodeBreakerGamePanel> createState() => _CodeBreakerGamePanelState();
+}
+
+class _CodeBreakerGamePanelState extends State<CodeBreakerGamePanel> {
+  final TextEditingController _controller = TextEditingController();
+  bool _checking = false;
+  int _mistakes = 0;
+  String? _message;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_checking) return;
+    final code = _controller.text.trim().replaceAllMapped(
+      RegExp(r'[٠-٩۰-۹]'),
+      (match) {
+        final digit = match[0]!.codeUnitAt(0);
+        final western = digit >= 0x06F0 ? digit - 0x06F0 : digit - 0x0660;
+        return String.fromCharCode(0x30 + western);
+      },
+    );
+    if (!RegExp(r'^[1-9][0-9]{3}$').hasMatch(code)) {
+      setState(() => _message = 'أدخل أربعة أرقام، ويجب ألا يبدأ الرمز بصفر.');
+      return;
+    }
+    if (code.split('').toSet().length != 4) {
+      setState(() => _message = 'استخدم أربعة أرقام مختلفة دون تكرار.');
+      return;
+    }
+    if (code == widget.content['answer']?.toString()) {
+      setState(() {
+        _checking = true;
+        _message = 'رائع! فتحت شفرة الكنز.';
+      });
+      unawaited(AppFeedback.success());
+      await Future<void>.delayed(const Duration(milliseconds: 280));
+      if (mounted) await widget.onComplete(code, _mistakes);
+      return;
+    }
+    setState(() {
+      _mistakes++;
+      _message = 'هذه ليست الشفرة. ارجع إلى الأدلة وحاول من جديد.';
+    });
+    unawaited(AppFeedback.error());
+    await widget.onMistake?.call();
+    _controller.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final clues = (widget.content['clues'] as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList(growable: false);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFECF8F6), Color(0xFFFFF7E6)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AbqariColors.border),
+          ),
+          child: const Column(children: [
+            Icon(Icons.lock_open_rounded, color: AbqariColors.purple, size: 32),
+            SizedBox(height: 7),
+            Text('شفرة الكنز', style: TextStyle(color: AbqariColors.navy, fontSize: 19, fontWeight: FontWeight.w900)),
+            SizedBox(height: 4),
+            Text('كل شفرة تتكون من 4 أرقام مختلفة.', textAlign: TextAlign.center,
+              style: TextStyle(color: AbqariColors.muted, height: 1.5)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        const Text('أدلة الشفرة', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
+        const SizedBox(height: 8),
+        ...clues.asMap().entries.map((entry) {
+          final clue = entry.value;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AbqariColors.border),
+            ),
+            child: Row(children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: const Color(0xFFF0EAFE), borderRadius: BorderRadius.circular(10)),
+                child: Text('${entry.key + 1}', style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(child: Text((clue['guess'] ?? '').toString().split('').join('  '),
+                style: const TextStyle(letterSpacing: 2, fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy))),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text('في مكانه: ${clue['exact']}', style: const TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w800, fontSize: 11)),
+                Text('في مكان آخر: ${clue['misplaced']}', style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w800, fontSize: 11)),
+              ]),
+            ]),
+          );
+        }),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _controller,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 26, letterSpacing: 12, color: AbqariColors.navy, fontWeight: FontWeight.w900),
+          decoration: const InputDecoration(
+            labelText: 'أدخل الشفرة المكوّنة من أربعة أرقام',
+            counterText: '',
+            prefixIcon: Icon(Icons.password_rounded),
+          ),
+          onChanged: (_) { if (_message != null) setState(() => _message = null); },
+        ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          onPressed: _checking ? null : _submit,
+          icon: const Icon(Icons.lock_open_rounded),
+          label: const Text('افتح الكنز'),
+        ),
+        if (_message != null) ...[
+          const SizedBox(height: 10),
+          Text(_message!, textAlign: TextAlign.center, style: TextStyle(
+            color: _checking ? AbqariColors.success : AbqariColors.danger,
+            fontWeight: FontWeight.w800,
+            height: 1.5,
+          )),
+        ],
+      ],
+    );
+  }
+}
+
+
+/// Offline-first image puzzle. Its permutation can be checkpointed locally so
+/// a player returning to the same stage keeps the arrangement already made.
 class JigsawGamePanel extends StatefulWidget {
   const JigsawGamePanel({
     super.key,
     required this.content,
-    required this.levelNumber,
-    required this.difficulty,
     required this.onComplete,
-    this.hintStage = 0,
+    this.initialTiles = const <int>[],
+    this.initialMoves = 0,
+    this.onBoardChanged,
   });
 
   final Map<String, dynamic> content;
-  final int levelNumber;
-  final String difficulty;
-  final int hintStage;
-  final Future<void> Function(String completionToken, int mistakes, int moves) onComplete;
+  final List<int> initialTiles;
+  final int initialMoves;
+  final ValueChanged<Map<String, dynamic>>? onBoardChanged;
+  final Future<void> Function(String compatibilityToken, int moves) onComplete;
 
   @override
   State<JigsawGamePanel> createState() => _JigsawGamePanelState();
 }
 
 class _JigsawGamePanelState extends State<JigsawGamePanel> {
-  static const List<String> _allScenes = [
-    'assets/images/mascots/pirate_whale.png',
-    'assets/images/mascots/turtle.png',
-    'assets/images/mascots/octopus.png',
-    'assets/images/mascots/sea_dragon.png',
-    'assets/images/mascots/robot_ocean.png',
-    'assets/images/mascots/fox_ocean.png',
-    'assets/images/mascots/owl_ocean.png',
-    'assets/images/mascots/bird.png',
-    'assets/images/mascots/phoenix.png',
-    'assets/images/mascots/robot.png',
-    'assets/images/mascots/fox.png',
-    'assets/images/mascots/owl.png',
-  ];
-
-  late final int _gridSize = switch (widget.difficulty.toLowerCase()) {
-    'easy' => 2,
-    'medium' => 3,
-    'hard' => 3,
-    'expert' => 4,
-    'master' => 4,
-    _ => 2,
-  };
-  late final String _sceneAsset = _selectSceneAsset();
+  static const int _pieceCount = 4;
+  static const String _sceneAsset = 'assets/images/mascots/octopus.png';
   late List<int> _tiles;
   int _moves = 0;
-  int _appliedHintStage = 0;
+  int _selectedSlot = -1;
   bool _finishing = false;
 
-  int get _pieceCount => _gridSize * _gridSize;
+  bool get _isSolved =>
+      _tiles.length == _pieceCount &&
+      List<int>.generate(_pieceCount, (index) => index)
+          .every((index) => _tiles[index] == index);
+
   int get _placedCount => List<int>.generate(_pieceCount, (index) => index)
       .where((index) => _tiles[index] == index).length;
-  bool get _isSolved => _placedCount == _pieceCount;
 
   @override
   void initState() {
     super.initState();
-    final worldSlug = widget.content['world_slug']?.toString() ?? '';
-    final worldSeed = worldSlug.codeUnits.fold<int>(0, (sum, value) => sum + value);
-    _tiles = List<int>.generate(_pieceCount, (index) => index)
-      ..shuffle(Random(widget.levelNumber * 7919 + worldSeed));
-    if (_isSolved && _tiles.length > 1) {
-      final first = _tiles[0];
-      _tiles[0] = _tiles[1];
-      _tiles[1] = first;
+    final saved = widget.initialTiles;
+    if (saved.length == _pieceCount &&
+        saved.toSet().length == _pieceCount &&
+        saved.every((value) => value >= 0 && value < _pieceCount)) {
+      _tiles = List<int>.from(saved);
+    } else {
+      // Start with a predictable but unsolved board; no randomness means the
+      // same local save is deterministic on every device restore.
+      _tiles = <int>[1, 0, 3, 2];
     }
+    _moves = widget.initialMoves.clamp(0, 5000);
+    _publishBoard();
   }
 
-  @override
-  void didUpdateWidget(covariant JigsawGamePanel oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.hintStage > oldWidget.hintStage) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _applyHint(widget.hintStage);
-      });
-    }
-  }
-
-  String _selectSceneAsset() {
-    final slug = widget.content['world_slug']?.toString() ?? '';
-    final sceneIndexes = switch (slug) {
-      'memory' => const [1, 2, 0],
-      'adventure' => const [0, 3, 8],
-      'technology' || 'tech' => const [4, 9],
-      'focus' => const [6, 10, 11],
-      'classification' => const [1, 2, 7],
-      'words' || 'vocabulary' => const [5, 6, 7],
-      _ => const [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
-    };
-    final index = sceneIndexes[(widget.levelNumber - 1).abs() % sceneIndexes.length];
-    return _allScenes[index];
-  }
-
-  void _applyHint(int requestedStage) {
-    if (_finishing || requestedStage <= _appliedHintStage) return;
-    setState(() {
-      while (_appliedHintStage < requestedStage.clamp(0, 2)) {
-        _appliedHintStage++;
-        // The second hint places one correctly located piece.
-        if (_appliedHintStage >= 2) {
-          var slot = -1;
-          for (var index = 0; index < _tiles.length; index++) {
-            if (_tiles[index] != index) {
-              slot = index;
-              break;
-            }
-          }
-          if (slot >= 0) {
-            final source = _tiles.indexOf(slot);
-            if (source >= 0) {
-              final value = _tiles[slot];
-              _tiles[slot] = _tiles[source];
-              _tiles[source] = value;
-            }
-          }
-        }
-      }
-    });
-  }
+  void _publishBoard() => widget.onBoardChanged?.call({
+    'tiles': List<int>.from(_tiles),
+    'moves': _moves,
+  });
 
   void _movePiece(int sourceSlot, int targetSlot) {
     if (_finishing || sourceSlot == targetSlot ||
-        sourceSlot < 0 || targetSlot < 0 ||
-        sourceSlot >= _tiles.length || targetSlot >= _tiles.length) {
-      return;
-    }
+        sourceSlot < 0 || sourceSlot >= _pieceCount ||
+        targetSlot < 0 || targetSlot >= _pieceCount) return;
     unawaited(AppFeedback.tap());
     setState(() {
       final value = _tiles[sourceSlot];
       _tiles[sourceSlot] = _tiles[targetSlot];
       _tiles[targetSlot] = value;
       _moves++;
+      _selectedSlot = -1;
     });
+    _publishBoard();
   }
 
   Future<void> _complete() async {
     if (_finishing || !_isSolved) return;
     setState(() => _finishing = true);
     unawaited(AppFeedback.success());
-    await Future<void>.delayed(const Duration(milliseconds: 180));
+    await Future<void>.delayed(const Duration(milliseconds: 160));
     if (!mounted) return;
-    // Keep the existing content contract without showing this value to the player.
     final token = widget.content['answer']?.toString() ?? '';
-    // Jigsaw has no failed attempts or mistake penalties.
-    await widget.onComplete(token, 0, _moves);
+    await widget.onComplete(token, _moves);
   }
 
-  Widget _pieceArt(int pieceIndex, double pieceSide) {
-    final row = pieceIndex ~/ _gridSize;
-    final column = pieceIndex % _gridSize;
-    final boardSide = pieceSide * _gridSize;
+  Widget _pieceArt(int pieceIndex, double side) {
+    final row = pieceIndex ~/ 2;
+    final column = pieceIndex % 2;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(9),
-      child: SizedBox.square(
-        dimension: pieceSide,
-        child: Stack(
-          clipBehavior: Clip.hardEdge,
-          children: [
-            Positioned(
-              left: -column * pieceSide,
-              top: -row * pieceSide,
-              width: boardSide,
-              height: boardSide,
-              child: Image.asset(
-                _sceneAsset,
-                width: boardSide,
-                height: boardSide,
-                fit: BoxFit.contain,
-                errorBuilder: (_, _, _) => const ColoredBox(
-                  color: Color(0xFFE6F5F2),
-                  child: Center(child: Icon(Icons.pets_rounded, color: AbqariColors.turquoise, size: 30)),
-                ),
+      borderRadius: BorderRadius.circular(12),
+      child: SizedBox(
+        width: side,
+        height: side,
+        child: ColoredBox(
+          color: const Color(0xFFEAF7F5),
+          child: OverflowBox(
+            alignment: Alignment(column == 0 ? -1 : 1, row == 0 ? -1 : 1),
+            minWidth: side * 2,
+            maxWidth: side * 2,
+            minHeight: side * 2,
+            maxHeight: side * 2,
+            child: Image.asset(
+              _sceneAsset,
+              width: side * 2,
+              height: side * 2,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Center(
+                child: Icon(Icons.image_not_supported_outlined, size: 38),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildPiece(int slot, double pieceSide) {
-    final pieceIndex = _tiles[slot];
-    final correct = pieceIndex == slot;
-    Widget tile({required bool faded}) => AnimatedContainer(
-      duration: const Duration(milliseconds: 140),
-      decoration: BoxDecoration(
-        color: const Color(0xFFEAF7F5),
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(
-          color: correct ? AbqariColors.turquoise : const Color(0xFFD5E3E2),
-          width: correct ? 2.5 : 1.2,
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x120A3140), blurRadius: 5, offset: Offset(0, 2))],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Opacity(opacity: faded ? .22 : 1, child: _pieceArt(pieceIndex, pieceSide)),
-    );
-
+  Widget _slot(int slot, double side) {
+    final selected = _selectedSlot == slot;
     return DragTarget<int>(
-      onWillAcceptWithDetails: (details) => !_finishing && details.data != slot,
+      onWillAcceptWithDetails: (details) =>
+          !_finishing && details.data != slot,
       onAcceptWithDetails: (details) => _movePiece(details.data, slot),
       builder: (context, candidates, rejected) {
-        final highlighted = candidates.isNotEmpty;
-        return LongPressDraggable<int>(
-          data: slot,
-          maxSimultaneousDrags: _finishing ? 0 : 1,
-          feedback: Material(
-            color: Colors.transparent,
-            child: SizedBox.square(
-              dimension: pieceSide,
-              child: DecoratedBox(
-                decoration: BoxDecoration(borderRadius: BorderRadius.circular(11), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 10)]),
-                child: _pieceArt(pieceIndex, pieceSide),
-              ),
-            ),
-          ),
-          childWhenDragging: tile(faded: true),
+        final content = GestureDetector(
+          onTap: () {
+            if (_selectedSlot < 0) {
+              setState(() => _selectedSlot = slot);
+            } else {
+              _movePiece(_selectedSlot, slot);
+            }
+          },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 120),
+            width: side,
+            height: side,
+            padding: const EdgeInsets.all(3),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(11),
-              border: highlighted ? Border.all(color: AbqariColors.gold, width: 3) : null,
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(
+                color: selected || candidates.isNotEmpty
+                    ? AbqariColors.turquoise
+                    : AbqariColors.border,
+                width: selected || candidates.isNotEmpty ? 3 : 1.5,
+              ),
+              boxShadow: const [BoxShadow(
+                color: Color(0x120A3440), blurRadius: 5, offset: Offset(0, 2),
+              )],
             ),
-            padding: highlighted ? const EdgeInsets.all(2) : EdgeInsets.zero,
-            child: tile(faded: false),
+            child: _pieceArt(_tiles[slot], side - 6),
           ),
+        );
+        return LongPressDraggable<int>(
+          data: slot,
+          feedback: Material(
+            color: Colors.transparent,
+            child: SizedBox(width: side, height: side, child: _pieceArt(_tiles[slot], side)),
+          ),
+          childWhenDragging: Opacity(opacity: .28, child: content),
+          child: content,
         );
       },
     );
@@ -403,56 +511,63 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(
-          'القطع الصحيحة: $_placedCount من $_pieceCount',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: AbqariColors.navy,
-            fontWeight: FontWeight.w900,
+    return LayoutBuilder(builder: (context, constraints) {
+      final boardSide = math.min(constraints.maxWidth, 430.0).toDouble();
+      final gap = 8.0;
+      final tileSide = (boardSide - gap) / 2;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'القطع الصحيحة: $_placedCount من $_pieceCount',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: AbqariColors.navy,
+              fontWeight: FontWeight.w900,
+              fontSize: 17,
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        LayoutBuilder(builder: (context, constraints) {
-          final boardSide = min(constraints.maxWidth, 430.0).toDouble();
-          final gap = _gridSize == 4 ? 3.0 : 5.0;
-          final pieceSide = (boardSide - gap * (_gridSize - 1)) / _gridSize;
-          return Center(
+          const SizedBox(height: 12),
+          Center(
             child: SizedBox(
               width: boardSide,
               height: boardSide,
-              child: GridView.builder(
-                padding: EdgeInsets.zero,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: _pieceCount,
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: _gridSize,
-                  crossAxisSpacing: gap,
-                  mainAxisSpacing: gap,
-                  childAspectRatio: 1,
-                ),
-                itemBuilder: (context, index) => _buildPiece(index, pieceSide),
-              ),
+              child: Column(children: [
+                Expanded(child: Row(children: [
+                  _slot(0, tileSide),
+                  const SizedBox(width: gap),
+                  _slot(1, tileSide),
+                ])),
+                const SizedBox(height: gap),
+                Expanded(child: Row(children: [
+                  _slot(2, tileSide),
+                  const SizedBox(width: gap),
+                  _slot(3, tileSide),
+                ])),
+              ]),
             ),
-          );
-        }),
-        const SizedBox(height: 11),
-        if (_isSolved) ...[
-          const Text('اكتملت الصورة! أحسنت.', textAlign: TextAlign.center,
-              style: TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: _finishing ? null : _complete,
-            icon: const Icon(Icons.check_circle_rounded),
-            label: const Text('تأكيد الصورة'),
           ),
-        ] else
-          const Text('رتّب القطع ثم أكّد الصورة.',
+          const SizedBox(height: 12),
+          if (_isSolved) ...[
+            const Text(
+              'اكتملت الصورة! أحسنت.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.4)),
-      ],
-    );
+              style: TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 10),
+            FilledButton.icon(
+              onPressed: _finishing ? null : _complete,
+              icon: const Icon(Icons.check_circle_rounded),
+              label: const Text('تأكيد الصورة'),
+            ),
+          ] else
+            const Text(
+              'اسحب القطع إلى أماكنها أو اضغط قطعتين للتبديل، ثم أكّد الصورة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
+            ),
+        ],
+      );
+    });
   }
 }

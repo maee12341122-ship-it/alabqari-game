@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/app_settings.dart';
+import '../core/app_config.dart';
+import '../core/local_progress_store.dart';
 import '../core/theme.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -118,6 +121,9 @@ class SettingsScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 18),
+            const _SettingsSectionTitle(title: 'الأسرة والحماية'),
+            const _ParentalSocialSettings(),
+            const SizedBox(height: 18),
             const _SettingsSectionTitle(title: 'الصوت والتفاعل'),
             Card(
               child: Column(
@@ -156,4 +162,55 @@ class _SettingsSectionTitle extends StatelessWidget {
         padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
         child: Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 16, fontWeight: FontWeight.w900)),
       );
+}
+
+
+class _ParentalSocialSettings extends StatefulWidget {
+  const _ParentalSocialSettings();
+  @override
+  State<_ParentalSocialSettings> createState() => _ParentalSocialSettingsState();
+}
+
+class _ParentalSocialSettingsState extends State<_ParentalSocialSettings> {
+  bool _loading = true, _saving = false, _isChild = false, _socialDisabled = true;
+  String? _message;
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    if (!AppConfig.supabaseConfigured) { if (mounted) setState(() { _loading=false; _message='إعداد الحماية يتطلب اتصالاً بالإنترنت وتسجيل الدخول.'; }); return; }
+    try {
+      final client=Supabase.instance.client; final user=client.auth.currentUser;
+      final playerId=await LocalProgressStore().activePlayerId();
+      if (user==null || playerId==null) { if (mounted) setState(() { _loading=false; _message='اربط حساب ولي الأمر أولاً لإدارة صلاحيات اللعب الاجتماعي.'; }); return; }
+      final profile=await client.from('player_profiles').select('player_kind').eq('id',playerId).maybeSingle().timeout(const Duration(seconds:8));
+      if ((profile?['player_kind']?.toString() ?? 'child')!='child') { if(mounted) setState(() { _isChild=false; _loading=false; _message='هذا الملف مصنف كبالغ؛ لا يحتاج موافقة ولي الأمر لتحديات الأصدقاء.'; }); return; }
+      final settings=await client.from('parental_settings').select('social_features_disabled').eq('player_id',playerId).maybeSingle().timeout(const Duration(seconds:8));
+      if(mounted) setState(() { _isChild=true; _socialDisabled=settings?['social_features_disabled']!=false; _loading=false; _message=null; });
+    } catch (_) { if(mounted) setState(() { _loading=false; _message='تعذر تحميل إعدادات الحماية. ستبقى تحديات الأصدقاء مغلقة حتى التحقق من الموافقة.'; }); }
+  }
+  Future<void> _setAllowed(bool allowed) async {
+    if (_saving || !_isChild || !AppConfig.supabaseConfigured) return;
+    final playerId=await LocalProgressStore().activePlayerId(); if(playerId==null) return;
+    setState(()=>_saving=true);
+    try {
+      await Supabase.instance.client.from('parental_settings').upsert({
+        'player_id': playerId,
+        'social_features_disabled': !allowed,
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }, onConflict: 'player_id').timeout(const Duration(seconds: 8));
+      if(mounted) setState(() { _socialDisabled=!allowed; _message=allowed?'تم حفظ موافقة ولي الأمر. أعد فتح مركز التحديات لتحديث الصلاحيات.':'تم إيقاف طلبات الصداقة وتحديات الأصدقاء.'; });
+    } catch (_) { if(mounted) setState(()=>_message='لم يتم حفظ الموافقة. تحقق من اتصال الإنترنت وحاول مجدداً.'); }
+    finally { if(mounted) setState(()=>_saving=false); }
+  }
+  @override
+  Widget build(BuildContext context) {
+    if(_loading) return const Card(child:ListTile(leading:Icon(Icons.shield_outlined,color:AbqariColors.purple),title:Text('إعدادات حماية الأسرة'),subtitle:Text('جارٍ التحقق من إعدادات الملف...')));
+    return Card(child:Column(children:[
+      if(_isChild) SwitchListTile(value:!_socialDisabled,onChanged:_saving?null:_setAllowed,secondary:const Icon(Icons.people_alt_outlined,color:AbqariColors.purple),title:const Text('السماح بطلبات الصداقة وتحديات الأصدقاء',style:TextStyle(color:AbqariColors.navy,fontWeight:FontWeight.w900)),subtitle:const Text('يتطلب هذا الخيار موافقة ولي الأمر. عند إيقافه لا يمكن للملف إرسال أو قبول طلبات الصداقة.',style:TextStyle(color:AbqariColors.muted,height:1.4)))
+      else const ListTile(leading:Icon(Icons.verified_user_outlined,color:AbqariColors.success),title:Text('قيود اللعب الاجتماعي'),subtitle:Text('لا ينطبق قفل موافقة ولي الأمر على هذا الملف البالغ.')),
+      if(_saving) const LinearProgressIndicator(),
+      if(_message!=null) Padding(padding:const EdgeInsets.fromLTRB(16,0,16,14),child:Text(_message!,style:const TextStyle(color:AbqariColors.muted,fontSize:12,height:1.5))),
+      if(_message!=null&&!_isChild) Align(alignment:AlignmentDirectional.centerEnd,child:TextButton.icon(onPressed:_load,icon:const Icon(Icons.refresh_rounded),label:const Text('إعادة التحقق'))),
+    ]));
+  }
 }

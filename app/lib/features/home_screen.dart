@@ -7,17 +7,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/admin_access.dart';
+import '../core/app_bootstrap.dart';
 import '../core/api_client.dart';
 import '../core/app_settings.dart';
-import '../core/app_bootstrap.dart';
 import '../core/app_config.dart';
 import '../core/attempt_cooldown_service.dart';
 import '../core/hint_heart_service.dart';
 import '../core/local_progress_store.dart';
+import '../core/local_game_database.dart';
 import '../core/models.dart';
 import '../core/providers.dart';
 import '../core/theme.dart';
-import '../widgets/mascot_3d_preview.dart';
 import 'account_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'achievements_screen.dart';
@@ -32,7 +32,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver {
   late final Future<GameCatalog> _catalogFuture = _loadCatalog();
   GameCatalog? _publishedCatalogOverride;
   late final LocalProgressStore _store = ref.read(localProgressProvider);
@@ -49,6 +49,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   int _streakDays = 0;
   Map<String, LevelProgress> _progressCache = {};
   GameLevel? _resumeLevel;
+  List<GameLevel> _resumeWorldLevels = const <GameLevel>[];
+  Map<String, dynamic>? _resumeSession;
   String? _adminRole;
   int _adminCheckGeneration = 0;
   List<Map<String, dynamic>> _worldPairRewards = [];
@@ -58,35 +60,63 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   DateTime? _lastCloudPanelRefresh;
   int _cloudPanelGeneration = 0;
 
+  static const String _publishedCatalogCacheKey = 'alabqari.published_catalog.v1';
+
   Future<GameCatalog> _loadCatalog() async {
-    // The packaged catalog is the first paint source. Do not make the home
-    // screen wait for a remote request or a slow Yemen network connection.
+    // The bundled catalog guarantees first-run play. A previously downloaded
+    // catalog is preferred so recently published content remains playable
+    // after an app restart with no connection.
     final raw = await rootBundle.loadString('assets/content/levels.json');
     final bundled = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    if (AppBootstrap.supabaseReady) {
-      unawaited(_refreshPublishedCatalog(bundled));
+    var initial = bundled;
+    try {
+      final cached = await LocalGameKeyValueStore.instance
+          .getString(_publishedCatalogCacheKey);
+      if (cached != null && cached.isNotEmpty) {
+        final decoded = jsonDecode(cached);
+        if (decoded is Map) {
+          final candidate = GameCatalog.fromJson(
+            Map<String, dynamic>.from(decoded),
+          );
+          if (candidate.worlds.isNotEmpty &&
+              candidate.worlds.every((world) => world.levels.isNotEmpty)) {
+            initial = candidate;
+          }
+        }
+      }
+    } catch (_) {
+      // A corrupt downloaded cache never blocks the packaged catalog.
     }
-    return bundled;
+    if (AppConfig.supabaseConfigured) {
+      unawaited(_refreshPublishedCatalog(initial));
+    }
+    return initial;
   }
 
-  Future<void> _refreshPublishedCatalog(GameCatalog bundled) async {
+  Future<void> _refreshPublishedCatalog(GameCatalog fallback) async {
     try {
-      final published = await _loadPublishedCatalog(bundled)
+      final published = await _loadPublishedCatalog(fallback)
           .timeout(const Duration(seconds: 12));
+      if (published.worlds.isNotEmpty &&
+          published.worlds.every((world) => world.levels.isNotEmpty)) {
+        await LocalGameKeyValueStore.instance.setString(
+          _publishedCatalogCacheKey,
+          jsonEncode(published.toJson()),
+        );
+      }
       if (!mounted) return;
       setState(() => _publishedCatalogOverride = published);
       await _refreshStats();
     } catch (_) {
-      // Keep the packaged catalog visible and playable when the network is slow.
+      // Keep the last downloaded catalog and bundled catalog playable offline.
     }
   }
 
   Future<GameCatalog> _loadPublishedCatalog(GameCatalog bundled) async {
-    if (!AppBootstrap.supabaseReady) return bundled;
     final client = Supabase.instance.client;
     final worldRows = await client
         .from('game_worlds')
-        .select('id,slug,title_ar,description_ar,sort_order,cover_asset_path')
+        .select('id,slug,title_ar,description_ar,sort_order')
         .eq('status', 'published')
         .order('sort_order');
     if (worldRows.isEmpty) return bundled;
@@ -148,11 +178,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           content: contentByLevel[id]!,
           contentVersion: (level['content_version'] as num?)?.toInt() ?? 1,
         );
-      }).toList(growable: true)
-        ..sort((a, b) {
-          final byNumber = a.number.compareTo(b.number);
-          return byNumber != 0 ? byNumber : a.id.compareTo(b.id);
-        });
+      }).toList(growable: false);
       if (worldLevels.isEmpty || worldModes.isEmpty) continue;
       resultWorlds.add(GameWorld(
         id: world['id'] as String,
@@ -161,7 +187,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         description: world['description_ar'] as String? ?? '',
         modeKey: worldModes.first['mode_key'] as String,
         levels: worldLevels,
-        coverAssetPath: world['cover_asset_path'] as String?,
       ));
     }
     return resultWorlds.isEmpty ? bundled : GameCatalog(resultWorlds);
@@ -185,8 +210,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       }
     }
     final resumeLevel = resume != null && !_isCompleted(resume, progress) ? resume : null;
+    List<GameLevel> resumeWorldLevels = const <GameLevel>[];
+    Map<String, dynamic>? resumeSession;
+    if (resumeLevel != null) {
+      for (final world in catalog.worlds) {
+        if (world.levels.any((item) => item.id == resumeLevel.id)) {
+          resumeWorldLevels = world.levels;
+          break;
+        }
+      }
+      resumeSession = await _store.gameSessionFor(levelId: resumeLevel.id);
+    }
     if (resume != null && resumeLevel == null) {
       await _store.clearActiveLevel(expectedLevelId: resume.id);
+      await _store.clearGameSession(levelId: resume.id);
     }
     if (!mounted) return;
     setState(() {
@@ -195,6 +232,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _streakDays = streak;
       _progressCache = progress;
       _resumeLevel = resumeLevel;
+      _resumeWorldLevels = resumeWorldLevels;
+      _resumeSession = resumeSession;
     });
   }
 
@@ -245,7 +284,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _refreshCloudPanels({bool force = false}) async {
-    if ((_cloudPanelsLoading && !force) || !AppBootstrap.supabaseReady || !AppConfig.apiConfigured) return;
+    if ((_cloudPanelsLoading && !force) || !AppConfig.supabaseConfigured || !AppConfig.apiConfigured) return;
     final generation = ++_cloudPanelGeneration;
     final now = DateTime.now();
     if (!force && _lastCloudPanelRefresh != null &&
@@ -283,7 +322,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Future<void> _claimWorldPairReward(Map<String, dynamic> pair) async {
     final playerId = await _store.activePlayerId();
     if (!mounted) return;
-    final token = AppBootstrap.supabaseReady && AppConfig.supabaseConfigured
+    final token = AppConfig.supabaseConfigured
         ? Supabase.instance.client.auth.currentSession?.accessToken
         : null;
     final pairNumber = (pair['pairNumber'] as num?)?.toInt();
@@ -331,7 +370,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (!mounted) return;
     final playerId = await _store.activePlayerId();
     if (!mounted) return;
-    final token = AppBootstrap.supabaseReady && AppConfig.supabaseConfigured
+    final token = AppConfig.supabaseConfigured
         ? Supabase.instance.client.auth.currentSession?.accessToken
         : null;
     final rows = List<Map<String, dynamic>>.from(_notifications);
@@ -351,20 +390,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     itemBuilder: (context, index) {
                       final row = rows[index];
                       final isRead = row['read_at'] != null;
-                      final imageUrl = row['image_url']?.toString();
-                      final hasImage = imageUrl != null && imageUrl.startsWith('https://');
                       return ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: hasImage
-                            ? ClipRRect(
-                                borderRadius: BorderRadius.circular(9),
-                                child: Image.network(
-                                  imageUrl!, width: 48, height: 48, fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.notifications_none_rounded),
-                                ),
-                              )
-                            : Icon(isRead ? Icons.drafts_outlined : Icons.mark_email_unread_rounded,
-                                color: isRead ? AbqariColors.muted : AbqariColors.turquoise),
+                        leading: Icon(isRead ? Icons.drafts_outlined : Icons.mark_email_unread_rounded,
+                            color: isRead ? AbqariColors.muted : AbqariColors.turquoise),
                         title: Text(row['title_ar']?.toString() ?? 'إشعار'),
                         subtitle: Text('${row['body_ar'] ?? ''}\n${row['created_at'] ?? ''}'),
                         trailing: isRead ? const Icon(Icons.check, color: AbqariColors.success) : TextButton(
@@ -403,7 +432,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _syncPendingHintUnlocks() async {
-    if (!AppBootstrap.supabaseReady) return;
+    if (!AppConfig.supabaseConfigured) return;
     try {
       final client = Supabase.instance.client;
       if (client.auth.currentSession == null) return;
@@ -454,14 +483,134 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<String?> _resolveCloudPlayerId() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    final token = client.auth.currentSession?.accessToken;
+    if (user == null || token == null) return null;
+    final mapped = await _store.playerForUser(user.id);
+    final active = await _store.activePlayerId();
+    if (mapped != null && mapped.isNotEmpty) {
+      if (active != mapped) await _store.setActivePlayerId(mapped);
+      return mapped;
+    }
+    // A verified email session can exist even when profile bootstrap failed
+    // on the first attempt. Retry silently whenever connectivity returns.
+    try {
+      final raw = await client.rpc(
+        'ensure_single_player_profile_secure',
+        params: {'p_preferred_player_id': active},
+      ).timeout(const Duration(seconds: 8));
+      final id = raw?.toString() ?? '';
+      if (id.isEmpty || id == 'null') return null;
+      await _store.rememberPlayerForUser(userId: user.id, playerId: id);
+      if (active != id) await _store.setActivePlayerId(id);
+      return id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _syncOfflineAttemptOutbox({
+    required String playerId,
+    required String accessToken,
+    required String userId,
+  }) async {
+    final pending = await _store.pendingOfflineAttempts(userId: userId);
+    var acceptedAny = false;
+    for (final item in pending) {
+      final requestId = item['request_id']?.toString();
+      final levelId = item['level_id']?.toString();
+      final answers = item['answers'];
+      if (requestId == null || levelId == null || answers is! Map) continue;
+      try {
+        final response = await _api.submitOfflineAttempt(
+          accessToken: accessToken,
+          requestId: requestId,
+          playerId: playerId,
+          levelId: levelId,
+          contentVersion: (item['content_version'] as num?)?.toInt() ?? 1,
+          elapsedSeconds: (item['elapsed_seconds'] as num?)?.toInt() ?? 30,
+          answers: Map<String, dynamic>.from(answers),
+          friendChallengeId: item['friend_challenge_id']?.toString(),
+          dailyChallengeId: item['daily_challenge_id']?.toString(),
+          tournamentRoundId: item['tournament_round_id']?.toString(),
+        );
+        final evaluation = response['evaluation'];
+        if (evaluation is Map && evaluation['accepted'] == true) {
+          final catalog = _publishedCatalogOverride ?? await _catalogFuture;
+          GameLevel? localLevel;
+          for (final world in catalog.worlds) {
+            for (final level in world.levels) {
+              if (level.id == levelId) {
+                localLevel = level;
+                break;
+              }
+            }
+            if (localLevel != null) break;
+          }
+          if (localLevel != null &&
+              localLevel.contentVersion == (item['content_version'] as num?)?.toInt()) {
+            await _store.markLevelServerVerified(
+              level: localLevel,
+              score: (evaluation['score'] as num?)?.toInt() ?? 0,
+              stars: (evaluation['stars'] as num?)?.toInt() ?? 0,
+            );
+          }
+          await _store.markOfflineAttemptSynced(requestId);
+          acceptedAny = true;
+        } else {
+          await _store.markOfflineAttemptBlocked(requestId, 'server_rejected_result');
+        }
+      } on ApiException catch (error) {
+        if (const {400, 403, 404, 422}.contains(error.statusCode)) {
+          await _store.markOfflineAttemptBlocked(
+            requestId,
+            error.payload['error']?.toString() ?? 'permanent_server_rejection',
+          );
+          continue;
+        }
+        // Keep the remaining chronological queue for the next online window.
+        break;
+      } catch (_) {
+        break;
+      }
+    }
+    if (acceptedAny) {
+      // Bring the local wallet and verification flags back to the authoritative
+      // server snapshot after one or more queued completions were accepted.
+      try {
+        final cloud = await _api.getProgress(
+          accessToken: accessToken,
+          playerId: playerId,
+        );
+        final progress = cloud['progress'];
+        if (progress is List) await _store.importCloudProgress(progress);
+        final wallet = cloud['wallet'];
+        if (wallet is Map) {
+          await _store.setCloudWallet(
+            coins: (wallet['coins_balance'] as num?)?.toInt() ?? 0,
+            xp: (wallet['xp_balance'] as num?)?.toInt() ?? 0,
+          );
+        }
+        if (mounted) await _refreshStats();
+      } catch (_) {
+        // Accepted results remain synced; the next refresh can update wallet UI.
+      }
+    }
+  }
+
   Future<void> _trySyncPending() async {
-    if (_syncInFlight || !mounted || !AppBootstrap.supabaseReady || !AppConfig.apiConfigured) return;
+    if (_syncInFlight || !mounted || !AppConfig.supabaseConfigured || !AppConfig.apiConfigured) return;
     _syncInFlight = true;
     try {
       final client = Supabase.instance.client;
       final token = client.auth.currentSession?.accessToken;
-      final playerId = await _store.activePlayerId();
-      if (token == null || playerId == null) return;
+      final userId = client.auth.currentUser?.id;
+      if (token == null || userId == null) return;
+      final playerId = await _resolveCloudPlayerId();
+      if (playerId == null) return;
+      await _syncOfflineAttemptOutbox(playerId: playerId, accessToken: token, userId: userId);
       await _syncPendingAttemptFailures(accessToken: token, playerId: playerId);
       if (!(await _store.hasPendingSync())) return;
       final syncedRevision = await _store.pendingSyncRevision();
@@ -498,7 +647,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _refreshAdminAccess() async {
-    if (!mounted || !AppBootstrap.supabaseReady) return;
+    if (!mounted) return;
     final generation = ++_adminCheckGeneration;
     String? role;
     try {
@@ -529,7 +678,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Future<void> _ensureHomeRealtimeSubscription() async {
-    if (!AppBootstrap.supabaseReady) return;
+    if (!AppConfig.supabaseConfigured) return;
     final playerId = await _store.activePlayerId();
     final token = Supabase.instance.client.auth.currentSession?.accessToken;
     if (playerId == null || token == null) {
@@ -622,11 +771,42 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     });
   }
 
+  void _attachAuthListener() {
+    if (_authSubscription != null || !AppConfig.supabaseConfigured) return;
+    try {
+      _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
+          if (state.event == AuthChangeEvent.signedIn && mounted) {
+            unawaited(_ensureHomeRealtimeSubscription());
+            unawaited(_refreshStats());
+            unawaited(_refreshAdminAccess());
+            unawaited(_trySyncPending());
+            unawaited(_syncPendingHintUnlocks());
+            unawaited(_refreshCloudPanels(force: true));
+          } else if (state.event == AuthChangeEvent.signedOut && mounted) {
+            final old = _realtimeChannel;
+            _realtimeChannel = null;
+            _realtimePlayerId = null;
+            if (old != null) unawaited(Supabase.instance.client.removeChannel(old));
+            _adminCheckGeneration++;
+            _cloudPanelGeneration++;
+            setState(() {
+              _adminRole = null;
+              _worldPairRewards = [];
+              _notifications = [];
+            });
+          }
+      });
+    } catch (_) {
+      // Supabase may not be initialized until the post-frame bootstrap finishes.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
-    LocalProgressStore.activePlayerRevision.addListener(_onActivePlayerChanged);
+    WidgetsBinding.instance.addObserver(this);
     AppBootstrap.revision.addListener(_onBootstrapChanged);
+    LocalProgressStore.activePlayerRevision.addListener(_onActivePlayerChanged);
     _attachAuthListener();
     unawaited(_ensureHomeRealtimeSubscription());
     unawaited(_refreshStats());
@@ -650,36 +830,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     unawaited(_trySyncPending());
     unawaited(_syncPendingHintUnlocks());
     unawaited(_refreshCloudPanels(force: true));
-    unawaited(_catalogFuture.then(_refreshPublishedCatalog));
+    unawaited(_refreshRemoteCatalogAfterBootstrap());
   }
 
-  void _attachAuthListener() {
-    if (_authSubscription != null || !AppBootstrap.supabaseReady) return;
+  Future<void> _refreshRemoteCatalogAfterBootstrap() async {
     try {
-      _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((state) {
-        if (state.event == AuthChangeEvent.signedIn && mounted) {
-          unawaited(_ensureHomeRealtimeSubscription());
-          unawaited(_refreshStats());
-          unawaited(_refreshAdminAccess());
-          unawaited(_trySyncPending());
-          unawaited(_syncPendingHintUnlocks());
-          unawaited(_refreshCloudPanels(force: true));
-        } else if (state.event == AuthChangeEvent.signedOut && mounted) {
-          final old = _realtimeChannel;
-          _realtimeChannel = null;
-          _realtimePlayerId = null;
-          if (old != null) unawaited(Supabase.instance.client.removeChannel(old));
-          _adminCheckGeneration++;
-          _cloudPanelGeneration++;
-          setState(() {
-            _adminRole = null;
-            _worldPairRewards = [];
-            _notifications = [];
-          });
-        }
-      });
+      final current = _publishedCatalogOverride ?? await _catalogFuture;
+      await _refreshPublishedCatalog(current);
     } catch (_) {
-      // A later AppBootstrap revision will retry once Supabase is ready.
+      // Bundled and previously cached content remain playable offline.
     }
   }
 
@@ -693,9 +852,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    unawaited(_trySyncPending());
+    unawaited(_syncPendingHintUnlocks());
+    unawaited(_refreshStats());
+    unawaited(_refreshCloudPanels(force: true));
+  }
+
+  @override
   void dispose() {
-    LocalProgressStore.activePlayerRevision.removeListener(_onActivePlayerChanged);
+    WidgetsBinding.instance.removeObserver(this);
     AppBootstrap.revision.removeListener(_onBootstrapChanged);
+    LocalProgressStore.activePlayerRevision.removeListener(_onActivePlayerChanged);
     _syncTimer?.cancel();
     _realtimeRefreshTimer?.cancel();
     _contentRefreshTimer?.cancel();
@@ -760,21 +929,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                     SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-                      sliver: const SliverToBoxAdapter(
-                        child: MascotCompanionPanel(
-                          compact: true,
-                          initialMessage: 'أنا رفيقك! سأساعدك بنصائح بسيطة في كل مرحلة.',
-                        ),
-                      ),
-                    ),
-                    SliverPadding(
                       padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
                       sliver: SliverToBoxAdapter(
                         child: Builder(builder: (context) {
                           final availableWorlds = _unlockedWorlds(catalog);
                           final dailyLevels = availableWorlds.expand(_playableLevels).toList(growable: false);
-                          if (dailyLevels.isEmpty) return const SizedBox.shrink();
                           final dayOfYear = DateTime.now().difference(DateTime(DateTime.now().year, 1, 1)).inDays;
                           final dailyLevel = dailyLevels[dayOfYear % dailyLevels.length];
                           return _DailyChallengeCard(
@@ -797,7 +956,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             onTap: () async {
                               unawaited(AppFeedback.tap());
                               await Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => GameScreen(level: _resumeLevel!),
+                                builder: (_) => GameScreen(
+                                  level: _resumeLevel!,
+                                  worldLevels: _resumeWorldLevels,
+                                  friendChallengeId: _resumeSession?['friend_challenge_id']?.toString(),
+                                  dailyChallengeId: _resumeSession?['daily_challenge_id']?.toString(),
+                                  tournamentRoundId: _resumeSession?['tournament_round_id']?.toString(),
+                                ),
                               ));
                               await _refreshStats();
                             },
@@ -1250,15 +1415,7 @@ class _WorldCard extends StatelessWidget {
                     decoration: BoxDecoration(color: style.$1, borderRadius: BorderRadius.circular(18)),
                     child: Padding(
                       padding: const EdgeInsets.all(3),
-                      child: world.coverAssetPath != null && world.coverAssetPath!.startsWith('https://')
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(15),
-                              child: Image.network(
-                                world.coverAssetPath!, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => Image.asset(style.$3, fit: BoxFit.contain),
-                              ),
-                            )
-                          : Image.asset(style.$3, fit: BoxFit.contain),
+                      child: Image.asset(style.$3, fit: BoxFit.contain),
                     ),
                   ),
                   const Spacer(),
@@ -1333,7 +1490,7 @@ class _ResumeLevelCard extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('العودة إلى مرحلتك الأخيرة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 4),
-                Text(level.displayTitle, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                Text(level.title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
               ])),
               const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white70, size: 16),
             ]),
@@ -1376,7 +1533,7 @@ class _DailyChallengeCard extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('مرحلة مقترحة', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text(level.displayTitle, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+                Text(level.title, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
               ])),
               const Icon(Icons.arrow_back_ios_new_rounded, color: AbqariColors.purple, size: 18),
             ]),
