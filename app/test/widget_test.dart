@@ -26,19 +26,25 @@ void main() {
         MascotSelectionController.defaultMascotKey;
   });
 
-  testWidgets('first launch shows the letter-tile welcome screen', (tester) async {
+  testWidgets('first launch shows Supabase sign-in and opens the home tab as guest', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'العبقري | AL ABQARI');
     expect(find.byType(WelcomeScreen), findsOneWidget);
-    expect(find.text('ابدأ اللعب'), findsOneWidget);
+    expect(find.text('أهلاً بك في مغامرة العبقري!'), findsOneWidget);
+    expect(find.text('سجّل دخولك لحفظ تقدمك ومتابعته على أجهزتك.'), findsOneWidget);
 
-    final startButton = find.byType(FilledButton);
-    expect(startButton, findsOneWidget);
-    expect(tester.widget<FilledButton>(startButton).onPressed, isNotNull);
-    await tester.ensureVisible(startButton);
-    await tester.tap(startButton);
+    // Supabase is intentionally not initialized by this widget-only test.
+    // Verify the offline guest entry remains available and routes to Home.
+    final guestButton = find.widgetWithText(
+      OutlinedButton,
+      'العب كضيف دون إنشاء حساب',
+    );
+    expect(guestButton, findsOneWidget);
+    expect(tester.widget<OutlinedButton>(guestButton).onPressed, isNotNull);
+    await tester.ensureVisible(guestButton);
+    await tester.tap(guestButton);
 
     // Do not use pumpAndSettle here: HomeScreen can contain an indeterminate
     // progress indicator. Pump bounded frames until the replacement route is
