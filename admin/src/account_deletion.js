@@ -2,7 +2,6 @@ import { createClient } from '@supabase/supabase-js';
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const notice = document.querySelector('#notice');
 const emailForm = document.querySelector('#email-form');
 const verifyForm = document.querySelector('#verify-form');
@@ -16,8 +15,7 @@ const verifyButton = document.querySelector('#verify');
 
 const ready = Boolean(
   SUPABASE_URL?.startsWith('https://') &&
-  SUPABASE_KEY?.startsWith('sb_publishable_') &&
-  API_BASE_URL.startsWith('https://'),
+  SUPABASE_KEY?.startsWith('sb_publishable_'),
 );
 const supabase = ready ? createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
@@ -109,9 +107,12 @@ deleteButton.addEventListener('click', async () => {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     if (!token) throw new Error('session_expired');
-    const response = await fetch(`${API_BASE_URL}/api/v1/account`, {
+    const response = await fetch(`${SUPABASE_URL.replace(/\/+$/, '')}/functions/v1/alabqari-account-deletion`, {
       method: 'DELETE',
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: `Bearer ${token}`,
+      },
     });
     const payload = response.status === 204 ? {} : await response.json().catch(() => ({}));
     if (!response.ok) {
