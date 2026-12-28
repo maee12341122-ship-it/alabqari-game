@@ -1,3 +1,5 @@
+> **تنبيه تحديث:** هذه وثيقة تاريخية من دفعة سابقة. تعليمات Node.js و`API_BASE_URL` الواردة داخلها superseded ولا تمثل معمارية التشغيل الحالية. المرجع الحالي هو `README.md` و`docs/DEPLOYMENT.md` و`docs/NO_NODE_CONVERSION_STATUS_AR.md` بعد Migration `0048`.
+
 # التقرير التفصيلي لدورة استكمال AL ABQARI
 
 **المستودع المرجعي:** `maee12341122-ship-it/alabqari-game`  

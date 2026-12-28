@@ -1,3 +1,5 @@
+ > **Historical / not active:** This document describes a proposed older Node.js AdMob SSV integration. It is not part of the current Flutter + Supabase runtime. Rewarded-ad rewards remain disabled until a trusted server-side verification flow is implemented and tested; do not deploy `backend/` or configure a Node API from this document. Current architecture and deployment instructions are in `README.md` and `docs/DEPLOYMENT.md`.
+
 # Monetization and ad safety — AL ABQARI
 
 ## Advertising now integrated (Android)

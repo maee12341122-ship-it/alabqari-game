@@ -82,7 +82,7 @@
 
 ## Migration 0025 — Audited player profile controls
 
-تضيف `admin_set_player_active` كدالة `SECURITY DEFINER` لا يمكن استدعاؤها من `anon` أو `authenticated`؛ يسمح بالتنفيذ لـ `service_role` فقط عبر Backend بعد التحقق من جلسة المستخدم. تتحقق الدالة مجدداً من أن المنفذ مالك أو مدير نشط، وتتطلب سبباً بطول 3–250 حرفاً، وتقفل صف ملف اللاعب أثناء التحديث، وتسجل `suspend` أو `reactivate` في `admin_audit_logs`. لا تحذف حساب Auth أو تقدم اللاعب أو محفظته. تعرض لوحة Admin أحدث 500 ملف مع بحث محلي؛ يجب ضبط `VITE_API_BASE_URL` إلى رابط Backend المنشور عبر HTTPS لتفعيل إجراءات الحالة.
+تضيف `admin_set_player_active` كدالة `SECURITY DEFINER` لا يمكن استدعاؤها من `anon` أو `authenticated`؛ يسمح بالتنفيذ لـ `service_role` فقط عبر Backend بعد التحقق من جلسة المستخدم. تتحقق الدالة مجدداً من أن المنفذ مالك أو مدير نشط، وتتطلب سبباً بطول 3–250 حرفاً، وتقفل صف ملف اللاعب أثناء التحديث، وتسجل `suspend` أو `reactivate` في `admin_audit_logs`. لا تحذف حساب Auth أو تقدم اللاعب أو محفظته. تستدعيها الآن RPC المصادقة `alabqari_admin_set_player_active` بعد استخراج actor من `auth.uid()` والتحقق من دوره داخل Supabase؛ لا يلزم `VITE_API_BASE_URL` للوحة Flutter المعتمدة.
 
 
 ## Migration 0028 — Maze world

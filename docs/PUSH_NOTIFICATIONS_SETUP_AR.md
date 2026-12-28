@@ -1,68 +1,76 @@
-# إعداد إشعارات Push عبر Firebase — ALABQARI
+# إعداد إشعارات Push عبر Firebase وSupabase — ALABQARI
 
 ## المتطلبات
 
-الإشعارات داخل اللعبة موجودة بالفعل في قاعدة البيانات. هذا التحديث يضيف إرسال إشعارات النظام عبر FCM إلى أجهزة Android والويب. لا يحتوي Flutter على أي مفتاح إداري؛ معرّف Firebase Installation ID (FID) للجهاز يُرسل إلى Backend بعد التحقق من ملكية ملف اللاعب. تبقى رموز التسجيل القديمة مدعومة مؤقتاً للأجهزة التي لم تحدّث التطبيق بعد.
+صندوق الإشعارات وجدولة الحملات وطابور تسليم الأجهزة كلها في Supabase. لا يحتاج التطبيق إلى خادم Node.js. تستخدم وظيفة `supabase/functions/alabqari-push-dispatch` مفتاح Service Role وحساب Firebase داخل بيئة Supabase Edge Function فقط؛ ولا يرسل Flutter أي مفتاح إداري.
 
 ## Firebase Console
 
-1. أنشئ أو اختر مشروع Firebase خاصًا بـ ALABQARI.
-2. أضف تطبيق Android بمعرّف الحزمة الموجود في `app/android/app/build.gradle.kts`.
-3. أضف تطبيق Web.
-4. فعّل Firebase Cloud Messaging.
-5. أنشئ Web Push certificate (VAPID key) من إعدادات Cloud Messaging.
-6. اسمح باستخدام Firebase Installation IDs. Android يفعّل ذلك من `app/android/app/src/main/AndroidManifest.xml` بواسطة `firebase_messaging_installation_id_enabled=true`.
-7. أنشئ Service Account مخصصًا لخدمة Backend، بصلاحية إرسال رسائل FCM فقط قدر الإمكان.
-8. لا تضف ملف Service Account أو `google-services.json` الخاص أو أي مفتاح سري إلى GitHub.
+1. أنشئ أو اختر مشروع Firebase خاصاً بـ ALABQARI.
+2. أضف تطبيق Android بمعرّف الحزمة الموجود في `app/android/app/build.gradle.kts` وأضف تطبيق Web.
+3. فعّل Firebase Cloud Messaging وأنشئ Web Push certificate (VAPID key).
+4. فعّل Firebase Cloud Messaging وتأكد أن تطبيق Android/Web يستطيع إصدار FCM Registration Token. يعتمد Flutter على `FirebaseMessaging.getToken()` و`onTokenRefresh`؛ يستخدم Firebase Installation ID داخلياً لكنه لا يرسل FID كوجهة FCM.
+5. أنشئ Service Account لخدمة إرسال FCM، بأقل صلاحيات ممكنة. لا ترفع ملفه إلى GitHub.
 
-## متغيرات Flutter/Codemagic العامة
+## متغيرات العميل في Codemagic
 
-أدخل القيم العامة التالية في Codemagic بوصفها متغيرات بيئة (ليست مفاتيح Admin):
+ضع القيم العامة فقط في مجموعة `ALABQARI_SUPABASE`:
 
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
 - `FIREBASE_API_KEY`
 - `FIREBASE_MESSAGING_SENDER_ID`
 - `FIREBASE_PROJECT_ID`
 - `FIREBASE_ANDROID_APP_ID`
 - `FIREBASE_WEB_APP_ID`
-- `FIREBASE_AUTH_DOMAIN` (اختياري)
-- `FIREBASE_STORAGE_BUCKET` (اختياري)
-- `FIREBASE_MEASUREMENT_ID` (اختياري)
 - `FIREBASE_WEB_VAPID_KEY` (مطلوب للويب)
+- `FIREBASE_AUTH_DOMAIN`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MEASUREMENT_ID` (اختيارية)
 
-عند عدم ضبط القيم، يعطّل التطبيق ربط Push مع استمرار صندوق الإشعارات الداخلي. يقوم `scripts/configure_firebase_web.mjs` بإنشاء Service Worker للويب أثناء Workflow فقط عندما تتوفر إعدادات Web العامة؛ الملف النهائي لا يحتوي على سر إداري.
+هذه قيم عميل Firebase العامة وليست حساباً إدارياً. لا تضف `API_BASE_URL` أو `SUPABASE_SERVICE_ROLE_KEY` أو JSON لحساب Firebase إلى Codemagic. Node.js في Workflow مجرد أداة لتشغيل سكربتات التحقق وتجهيز Service Worker، وليس خادماً للتطبيق.
 
-## متغيرات Backend السرية
+## تطبيق ترحيلات Supabase
 
-اضبط في بيئة نشر Backend:
+1. خذ نسخة احتياطية، وافحص `supabase migration list --linked`.
+2. طبّق الترحيلات الناقصة بالتسلسل بعد التأكد من مطابقة الإصدارات التاريخية `0041` و`0042` و`0043`.
+3. يجب أن تكون `0039_fcm_device_registration_and_push_delivery.sql` و`0040_firebase_installation_ids.sql` و`0046_admin_media_release_and_rich_notifications.sql` و`0047_authenticated_admin_rpcs.sql` و`0048_fcm_registration_tokens.sql` مطبقة.
+4. اختبر تسجيل جهاز Android/Web وتأكد من أن المستخدم لا يستطيع تسجيل جهاز على ملف لا يملكه.
 
-- `FIREBASE_PROJECT_ID`
-- `FIREBASE_SERVICE_ACCOUNT_JSON` (محتوى JSON كاملًا في secret manager، أو استخدم `GOOGLE_APPLICATION_CREDENTIALS` لمسار ملف محمي مركّب داخل الحاوية)
-- `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
+## إعداد Supabase Edge Function
 
-يجب ألا تُرسل `FIREBASE_SERVICE_ACCOUNT_JSON` إلى Flutter أو Admin أو Codemagic build arguments. لا تضعها في `.env` متعقب في Git.
+من Supabase Dashboard → Edge Functions → Secrets أضف الأسرار التالية:
 
-## تشغيل قاعدة البيانات
+- `ALABQARI_PUSH_DISPATCH_SECRET`: سلسلة عشوائية طويلة لا تقل عن 32 حرفاً.
+- `FIREBASE_PROJECT_ID`: معرف مشروع Firebase.
+- `FIREBASE_SERVICE_ACCOUNT_JSON`: JSON كامل لحساب الخدمة.
 
-Migration `0039_fcm_device_registration_and_push_delivery.sql` تعتمد على `0034` الذي ينشئ `player_notifications`. تضيف Migration `0040_firebase_installation_ids.sql` عمود FID وتغيّر RPC تسجيل الأجهزة وطابور الإرسال ليُرجع نوع المعرف. تحقّق من آخر Migration مطبقة على Supabase، وخذ نسخة احتياطية، ثم طبّق `0039` بعد `0038` و`0040` بعد `0039` على Staging أولاً.
+يوفّر Supabase `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` تلقائياً لوظيفة Edge. لا تضفهما يدوياً إلى Flutter ولا تضعهما في ملفات Git.
 
-## سلوك التشغيل
+انشر الوظيفة باستخدام Supabase CLI:
 
-- بعد موافقة اللاعب على الإشعارات، يشترك التطبيق في `FirebaseMessaging.instance.onRegistered` ثم يستدعي `register()`، ويرسل FID إلى `/api/v1/devices/register-fid`. يبقى `/api/v1/devices/register` لقبول رموز الأجهزة من إصدارات التطبيق الأقدم فقط.
-- يسجل Trigger مهمة Push لكل سجل جديد في صندوق إشعارات اللاعب.
-- يعالج Backend طابور الإرسال كل 30 ثانية عبر RPC محمي بدور Service Role.
-- معرفات FID غير الصالحة أو أجهزة التسجيل القديمة غير الصالحة تُعطّل ولا يعاد استخدامها. يستخدم Backend حقل `fid` لإرسال FIDs وحقل `token` لسجلات النسخ القديمة.
-- الإرسال الفاشل يعاد بمهلة تصاعدية حتى 12 محاولة، ثم يوضع في حالة `failed` أو `skipped` إذا لم يوجد جهاز مسجل.
-- عند تسجيل الخروج، يفصل التطبيق FID عن ملف اللاعب عبر `/api/v1/devices/unregister-fid`، لكنه لا يلغي تثبيت Firebase نفسه؛ يمكن ربط نفس الجهاز بحساب آخر عند تسجيل الدخول لاحقاً.
+```bash
+supabase functions deploy alabqari-push-dispatch --no-verify-jwt
+```
 
-## الاختبار قبل الإنتاج
+تم تعطيل تحقق JWT عند بوابة الوظيفة لأنها تتحقق من رأس `x-alabqari-push-secret` بنفسها. لا تشارك هذا السر ولا تضفه إلى تطبيق Flutter.
 
-1. سجّل لاعبًا على جهاز Android واسمح بالإشعارات من زر «تفعيل إشعارات الجهاز» داخل تبويب الإشعارات.
-2. اختبر الإشعار والتطبيق مفتوح، وفي الخلفية، وبعد إغلاقه.
-3. اختبر Web على HTTPS مع قبول إذن الإشعارات وVAPID.
-4. اختبر إلغاء الإذن وحذف رمز جهاز غير صالح.
-5. اختبر استهداف لاعب واحد ثم مجموعة ثم جميع اللاعبين.
-6. اختبر انقطاع FCM أو Backend ثم عودة الاتصال وتأكد من إعادة المحاولة دون ازدواج صندوق الإشعارات.
-7. تحقق من أن مستخدمًا لا يستطيع تسجيل جهاز على ملف لاعب لا يملكه أو قراءة جدول الرموز.
+## تفعيل Cron
 
-لا يعتبر Push مفعّلًا إنتاجيًا قبل إدخال هذه الإعدادات وتشغيل الاختبارات أعلاه على أجهزة فعلية.
+1. من Supabase Dashboard → Database → Extensions فعّل `pg_cron` و`pg_net` وVault.
+2. افتح `supabase/cron/ALABQARI_SCHEDULER_SETUP.sql` واستبدل `YOUR_PROJECT_REF` والسر المؤقت بالقيم الفعلية.
+3. شغّل الملف مرة واحدة في SQL Editor. يخزّن عنوان الوظيفة والسر في Supabase Vault، ثم ينشئ مهمة Cron تعمل كل دقيقة.
+4. تأكد من ظهور مهمة `alabqari-supabase-dispatch-every-minute` في `cron.job`. لا تحفظ أسرار حقيقية في مستودع GitHub؛ أدخلها في SQL Editor مباشرة بعد استبدال placeholders ولا تحفظ النسخة المعدلة في Git.
+
+تستدعي الوظيفة كل دقيقة ثلاث عمليات داخل قاعدة البيانات: توسيع حملات الإشعارات المستحقة إلى صندوق اللاعبين، تنفيذ إطلاقات العوالم/الأنماط/المراحل المجدولة، ثم حجز رسائل FCM وإرسالها. لذلك لا يحتاج جدولة الحملات أو إطلاق المحتوى إلى عامل Node مستقل.
+
+## سلوك التشغيل والاختبار
+
+- بعد موافقة اللاعب، يجلب Flutter FCM Registration Token عبر `FirebaseMessaging.getToken()` ويربطه باللاعب عبر RPC مصادق عليه يستخرج ملكية الحساب من `auth.uid()`. ويحدث الربط تلقائياً عند `onTokenRefresh`.
+- عند إنشاء إشعار مجدول، يحفظه Supabase في `admin_notification_jobs`. ينقله العامل إلى صندوق اللاعبين عند حلول موعده.
+- ينشئ Trigger سجل تسليم لكل جهاز نشط، ثم تسلّم وظيفة Edge الإشعار إلى FCM.
+- يعاد الإرسال الفاشل بمهلة تصاعدية حتى 12 محاولة، ثم يوضع في حالة `failed` أو `skipped`.
+- تعرض لوحة المشرف حالة الحملة وأعداد `pending` و`sending` و`sent` و`failed` و`skipped` عبر RPC إدارية محمية.
+- اختبر الإشعار والتطبيق مفتوحاً وفي الخلفية وبعد إغلاقه، واختبر Web على HTTPS مع VAPID.
+- اختبر إرسال حملة إلى لاعب واحد ثم مجموعة ثم جميع اللاعبين، مع تكرار استدعاء الوظيفة والتأكد من عدم تكرار صندوق الإشعار أو التسليم.
+- اختبر انقطاع FCM ثم عودة الاتصال، وتأكد من أن إعادة المحاولة لا تكرر الإشعار الناجح.
+
+لا يعتبر Push مفعلاً إنتاجياً قبل إكمال إعداد الأسرار وCron واجتياز الاختبارات على أجهزة فعلية. إذا لم تضبط Firebase، يستمر صندوق الإشعارات داخل اللعبة بشكل طبيعي، لكن إشعارات النظام لن تصل.

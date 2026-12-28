@@ -3,7 +3,7 @@
 ## 1. أول تشغيل عبر GitHub وCodemagic
 
 1. فك ضغط الحزمة.
-2. ارفع **كل محتويات المجلد** إلى جذر مستودع GitHub. يجب أن يكون `codemagic.yaml` في جذر المستودع، بجانب مجلدات `app` و`backend` و`admin` و`supabase`. مجلد `admin` يحتفظ بواجهة الويب القديمة بالمستودع، لكنه ليس مطلوباً لتشغيل لوحة المشرف الجديدة داخل تطبيق Flutter.
+2. ارفع **كل محتويات المجلد** إلى جذر مستودع GitHub. يجب أن يكون `codemagic.yaml` في جذر المستودع، بجانب مجلدات `app` و`supabase` و`scripts`. مجلد `backend/` القديم محفوظ كمرجع تقني/أداة تحقق فقط ولا يُنشر أو يُشغّل. مجلد `admin` يحتفظ بواجهة الويب القديمة بالمستودع، لكنه ليس مطلوباً لتشغيل لوحة المشرف الجديدة داخل تطبيق Flutter.
 3. أضف المستودع في Codemagic واختر ملف الإعداد `codemagic.yaml`.
 4. شغّل Workflow `alabqari-complete-build`.
 5. نزّل Artifacts الناتجة: APK للفحص ومخرجات Flutter Web. لا توجد حاجة لنشر موقع إدارة منفصل.
@@ -29,7 +29,7 @@
 | Gradle | 9.5.0 |
 | Kotlin Gradle Plugin | 2.4.20 |
 | Java | 17 |
-| Node.js | 22 |
+| Node.js | 22 (أدوات CI والتحقق فقط؛ ليس خادماً للتطبيق) |
 | Android minSdk | 24 |
 | Android targetSdk | Flutter SDK target (API 36 مع هذه السلسلة) |
 
@@ -38,7 +38,7 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. طبّق سلسلة `supabase/migrations/0001` إلى `0046` بالترتيب على قاعدة جديدة. لقاعدة موجودة، افحص آخر migration مطبقاً فعلياً عبر `supabase migration list --linked` ثم اتبع جدول الاستكمال في `DO_THIS_FIRST_AR.md`؛ لا تفترض أن رقم الملف وحده يكفي بسبب تعارض تاريخي سابق حول `0041`. تأكد أن `0041` المسجل هو `0041_authenticated_game_rpcs.sql` وأن `0042` هو `0042_engagement_snapshot_rpc.sql` قبل استكمال `0043` إلى `0046`. لا تستخدم reset ولا تعِد تطبيق ترحيل سبق نجاحه تحت محتوى مختلف.
+2. طبّق سلسلة `supabase/migrations/0001` إلى `0048` بالترتيب على قاعدة جديدة. لقاعدة موجودة، افحص آخر migration مطبقاً فعلياً عبر `supabase migration list --linked` ثم اتبع جدول الاستكمال في `DO_THIS_FIRST_AR.md`؛ لا تفترض أن رقم الملف وحده يكفي بسبب تعارض تاريخي سابق حول `0041`. تأكد أن `0041` المسجل هو `0041_authenticated_game_rpcs.sql` وأن `0042` هو `0042_engagement_snapshot_rpc.sql` قبل استكمال `0043` إلى `0048`. لا تستخدم reset ولا تعِد تطبيق ترحيل سبق نجاحه تحت محتوى مختلف. يتضمن `0047_authenticated_admin_rpcs.sql` أغلفة RPC إدارية آمنة لحساب المشرف المصادق عليه، ويضيف `0048_fcm_registration_tokens.sql` تسجيل رموز FCM الفعلية التي يقبلها FCM HTTP v1.
 3. تحقق من وجود 10 عوالم و1,000 مرحلة و15 إنجازاً، مع بيانات المحتوى والتلميحات، ثم اختبر RLS بجلسات مختلفة.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. في Authentication → Sign In / Providers → Email، أبقِ تأكيد البريد مفعّلاً.
@@ -52,18 +52,19 @@
 - `SUPABASE_URL`
 - `SUPABASE_PUBLISHABLE_KEY`
 
-متغيرات الخادم فقط:
+## 5. متغيرات التشغيل والأسرار
+
+في Codemagic، استخدم مجموعة `ALABQARI_SUPABASE` للقيم العامة التالية فقط:
 
 - `SUPABASE_URL`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `CORS_ORIGINS`
-- `PORT` (اختياري؛ الافتراضي في الخادم موثق في `backend/README.md`)
+- `SUPABASE_PUBLISHABLE_KEY`
+- قيم Firebase العامة الخاصة بتطبيق Android/Web عند تفعيل Push.
 
-## 5. Backend
+لا تضف `API_BASE_URL` ولا `SUPABASE_SERVICE_ROLE_KEY` ولا Firebase Service Account إلى Flutter أو مجموعة العميل. لا تنشر مجلد `backend/` على استضافة Node أو Docker؛ لم يعد جزءاً من تشغيل التطبيق.
 
-انشر مجلد `backend` باستخدام Node.js 22 أو Dockerfile المرفق على خدمة تدعم HTTPS. أضف متغيرات الخادم في لوحة الاستضافة، ولا ترفع ملف `.env`. عيّن `CORS_ORIGINS` إلى نطاق Flutter Web الفعلي (وعناوين التطبيقات التي تستخدم API عند الحاجة)، ثم اختبر `/api/v1/health`، تسجيل الدخول، إنشاء ملف لاعب، بدء مرحلة، إرسال إجابة صحيحة وخاطئة، وربط تقدم الضيف.
+تبقى إعدادات Supabase الإدارية داخل Supabase نفسه: `SUPABASE_SERVICE_ROLE_KEY` و`ALABQARI_PUSH_DISPATCH_SECRET` و`FIREBASE_PROJECT_ID` و`FIREBASE_SERVICE_ACCOUNT_JSON` تُستخدم بواسطة Edge Function فقط. يوفّر Supabase عنوان المشروع ومفتاح Service Role في بيئة الوظيفة تلقائياً.
 
-استخدم مجموعة Codemagic الحالية `ALABQARI_SUPABASE` (وأنشئها فقط إذا لم تكن موجودة)، وأضف إليها: `SUPABASE_URL` و`SUPABASE_PUBLISHABLE_KEY` و`API_BASE_URL`. لا تحتاج لوحة Flutter الداخلية إلى متغيرات `VITE_*`. علّم القيم السرية Secret، ثم أضف المجموعة إلى قسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
+استخدم مجموعة Codemagic الحالية `ALABQARI_SUPABASE` (وأنشئها فقط إذا لم تكن موجودة)، وعلّم القيم العامة المناسبة حسب سياسة Codemagic. ثم اربطها بقسم `environment` داخل Workflow `alabqari-complete-build` في `codemagic.yaml` بهذا الشكل:
 
 ```yaml
 environment:
@@ -76,7 +77,7 @@ environment:
     APP_BUILD_NAME: 1.0.0
 ```
 
-احتفظ بهذه المجموعة خارج YAML إذا كنت تريد أول بناء محلياً بوضع الضيف دون أسرار. Codemagic لا يمرر مجموعات المتغيرات إلى Workflow إلا عند ربطها به. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في هذه المجموعة أو في Codemagic الخاص بتطبيق العميل؛ يبقى في بيئة Backend فقط.
+احتفظ بهذه المجموعة خارج YAML إذا كنت تريد أول بناء محلياً بوضع الضيف دون أسرار. Codemagic لا يمرر مجموعات المتغيرات إلى Workflow إلا عند ربطها به. لا تضع أي مفتاح Service Role أو Firebase Service Account في Codemagic؛ تبقى هذه الأسرار في إعداد Supabase Edge Functions فقط.
 
 ## 6. لوحة المشرف داخل تطبيق الهاتف
 
@@ -87,7 +88,7 @@ environment:
 - إنشاء المراحل وتحرير محتواها والتحقق منه قبل النشر.
 - إنشاء حملات الإشعارات ومتابعة طابورها.
 - جدولة إطلاق عالم أو نمط أو مرحلة.
-- عرض ملفات اللاعبين وأرصدتهم، وتعطيل/إعادة تفعيل ملف أو تعديل الرصيد عبر Backend.
+- عرض ملفات اللاعبين وأرصدتهم، وتعطيل/إعادة تفعيل ملف أو تعديل الرصيد عبر Supabase RPC.
 - إضافة المنتجات وتعديل أسعارها وبياناتها وإيقافها أو تفعيلها.
 - إنشاء المهام اليومية والأسبوعية والتحديات اليومية.
 - رفع الصور والصوتيات من الهاتف إلى مكتبة الوسائط ونسخ روابطها العامة.
@@ -95,15 +96,17 @@ environment:
 
 ### إعداد العمليات الإدارية الحساسة
 
-أضف `API_BASE_URL` إلى مجموعة Codemagic `ALABQARI_SUPABASE` ليشير إلى عنوان Backend المنشور باستخدام HTTPS. يمر عبره تعديل الأرصدة وتعطيل ملفات اللاعبين وإنشاء حملات الإشعارات. لا تضع مفتاح `SUPABASE_SERVICE_ROLE_KEY` داخل التطبيق أو مجموعة العميل؛ يبقى في بيئة Backend فقط.
+لم تعد هناك حاجة إلى `API_BASE_URL`. العمليات الحساسة في لوحة Flutter تستدعي RPCs محمية في Supabase، وتستخرج هوية المشرف من `auth.uid()` وتعيد التحقق من دوره داخل قاعدة البيانات.
 
 ### متطلبات المحتوى والوسائط والإشعارات
 
 - يجب تطبيق ترحيل `0046_admin_media_release_and_rich_notifications.sql` بعد جميع الترحيلات السابقة حتى تتوفر مكتبة الوسائط وجدولة الإطلاقات والإشعارات المصورة.
 - رفع الوسائط يحتاج Bucket باسم `alabqari-public-media` وسياسات Storage وRLS التي يضيفها الترحيل 0046. الحد الأقصى للملف 10 ميجابايت.
-- نشر العالم أو النمط أو المرحلة فوراً يتم عبر صلاحيات Supabase المحمية. أما الإطلاق المجدول فيحتاج إلى تشغيل عامل الجدولة في خادم Node.js.
-- إنشاء حملة إشعار يحفظها في طابور موثوق. إرسال إشعارات الهاتف يتطلب إعداد Firebase Admin وتسجيل أجهزة اللاعبين، واستمرار عامل الإشعارات في Backend. حفظ الحملة لا يعني أن Push وصل إلى الجهاز.
+- نشر العالم أو النمط أو المرحلة فوراً يتم عبر صلاحيات Supabase المحمية. أما الإطلاق المجدول فيتم عبر `admin_process_due_releases` داخل وظيفة Supabase Edge التي يستدعيها Cron.
+- إنشاء حملة إشعار يحفظها في طابور موثوق. إرسال إشعارات الهاتف يتطلب إعداد Firebase Admin وتسجيل أجهزة اللاعبين، وتشغيل وظيفة `alabqari-push-dispatch` بواسطة Supabase Cron. تحفظ Migration `0048` رموز FCM Registration Token الفعلية؛ لا يُرسل FCM HTTP v1 مباشرة إلى Firebase Installation ID. حفظ الحملة لا يعني أن Push وصل إلى الجهاز.
 - إدارة المتجر متاحة للمالك والمدير حسب RLS. إدارة المحتوى والمهام متاحة أيضاً لمحرر المحتوى. إدارة فريق المشرفين للمالك فقط.
+
+لنشر الوظائف الخلفية على Supabase فقط: نفّذ `supabase functions deploy alabqari-push-dispatch --no-verify-jwt` لوظيفة الإرسال ذات السر الخاص، ونفّذ `supabase functions deploy alabqari-account-deletion` مع إبقاء تحقق JWT الافتراضي. أضف أسرار `ALABQARI_PUSH_DISPATCH_SECRET` و`FIREBASE_PROJECT_ID` و`FIREBASE_SERVICE_ACCOUNT_JSON` إلى Edge Function Secrets، ثم فعّل `pg_cron` و`pg_net` وVault وشغّل `supabase/cron/ALABQARI_SCHEDULER_SETUP.sql` بعد استبدال القيم التجريبية. لا تضع أي سر في Flutter أو Codemagic.
 
 لا تحتاج لوحة المشرف الداخلية إلى نشر `admin/dist` أو إضافة نطاق إدارة مستقل.
 
@@ -136,16 +139,16 @@ environment:
 
 ```bash
 node scripts/validate_release.mjs
-(cd backend && npm install --no-audit --no-fund && npm run check && npm test)
-(cd admin && npm install --no-audit --no-fund && npm run build)
 (cd app && ./tool/bootstrap_platforms.sh && flutter pub get && flutter analyze --fatal-infos && flutter test)
 ```
+
+يستخدم Node.js 22 في CI لتشغيل مدقق المحتوى وأدوات Web Service Worker؛ يقرأ المدقق محرك التقييم المحلي من `backend/src/evaluate.js` كمرجع اختباري فقط. لا يتم تثبيت حزم خادم Backend أو تشغيل API أو استضافة مجلد `backend/`.
 
 ## 10. قبل النشر العام
 
 - استكمال بيانات سياسة الخصوصية والشروط ومعلومات الدعم الحقيقية.
 - مراجعة Google Play Families وData safety والجمهور المستهدف.
-- نشر صفحة حذف الحساب العامة (`admin/account-deletion.html`) على رابط HTTPS مستقل عند الحاجة إلى رابط عام في Play Console؛ هذه الصفحة ليست لوحة إدارة. اضبط عنوان Backend العام داخل الصفحة عند نشرها، ثم اختبر `DELETE /api/v1/account` على Staging بعد رمز OTP حديث. يحمي Backend وقاعدة البيانات آخر مالك نشط حتى مع الطلبات المتزامنة، ويكتب سجل تدقيق. تحتفظ Migration 0032 بمعرّفات المعاملة وحالتها ومبلغها وعملتها بعد إزالة ربطها بالمستخدم وتفريغ الحمولة الخام؛ لا تعتمد وجود الملف وحده كدليل نشر.
+- نشر صفحة حذف الحساب العامة (`admin/account-deletion.html`) على رابط HTTPS مستقل عند الحاجة إلى رابط عام في Play Console؛ هذه الصفحة ليست لوحة إدارة. صفحة حذف الحساب العامة تستخدم الآن وظيفة `alabqari-account-deletion` في Supabase Edge. انشرها بالأمر `supabase functions deploy alabqari-account-deletion`، وأبقِ تحقق JWT الافتراضي مفعلاً. تتطلب الوظيفة جلسة Auth ببريد موثق وإعادة مصادقة خلال آخر 10 دقائق، كما تحمي Migration 0032 المالك النشط الأخير وتنظف سجل المشتريات قبل حذف مستخدم Auth. اختبرها على حساب Staging غير مالك قبل نشر رابطها في Play Console. تحتفظ Migration 0032 بمعرّفات المعاملة وحالتها ومبلغها وعملتها بعد إزالة ربطها بالمستخدم وتفريغ الحمولة الخام؛ لا تعتمد وجود الملف وحده كدليل نشر.
 - اختبار RLS والنسخ الاحتياطي والاستعادة ومراقبة API.
 - اختبار أجهزة Android فعلية ومتصفحات Web مختلفة.
 - اعتماد التوقيع الدائم ورفع AAB إلى مسار اختبار داخلي.
@@ -161,9 +164,9 @@ node scripts/validate_release.mjs
 بعد تطبيق `0027_single_account_email_otp.sql`، اتبع `docs/SUPABASE_EMAIL_OTP_AR.md` لتغيير قوالب Confirm signup وMagic Link إلى رمز `{{ .Token }}` وضبط SMTP.
 
 
-## إعداد Backend السحابي
+## المنافسة السحابية وتحديات الأصدقاء
 
-لإظهار المنافسة السحابية والبطولات وتحديات الأصدقاء، انشر مجلد `backend` على خدمة HTTPS، ثم أضف `API_BASE_URL` إلى مجموعة Codemagic `ALABQARI_SUPABASE` بقيمة عنوان الخدمة دون مسار `/api`. يجب أن تحتوي بيئة استضافة Backend على `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`CORS_ORIGINS`. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في التطبيق أو مجموعة متغيرات Flutter. عند غياب `API_BASE_URL` تظهر للمستخدم رسالة بسيطة بأن المنافسة عبر الإنترنت غير متاحة بدلاً من تفاصيل تقنية.
+المنافسة السحابية والبطولات وتحديات الأصدقاء تستخدم واجهات Supabase RPC المصادق عليها؛ لا تحتاج إلى نشر مجلد `backend/` أو تعيين `API_BASE_URL`. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في التطبيق أو Codemagic. مجلد Backend القديم محفوظ كمرجع لمحرك التحقق المحلي واختبارات التوافق، وليس خدمة تشغيلية.
 
 
 ## تحويل عالم الأشكال إلى عالم المتاهات
@@ -173,4 +176,4 @@ node scripts/validate_release.mjs
 
 ### Offline failed-answer reconciliation (Migration 0033)
 
-Apply `supabase/migrations/0033_idempotent_attempt_failure_events.sql` after `0032`. The API endpoint `POST /api/v1/attempts/failure` requires a verified user token, an owned active player profile, an existing repository level ID, and a unique `requestId`. The client should reuse the same request ID for retries. The migration restricts the event table and RPC to `service_role`; never grant direct client writes to the cooldown tables. Test repeated requests with the same ID and delayed offline replay on a staging database before public release.
+Apply `supabase/migrations/0033_idempotent_attempt_failure_events.sql` after `0032`. Flutter records offline mistakes with a stable `requestId`, then synchronizes them through the authenticated `alabqari_record_failed_attempt` RPC introduced in `0041`; the database checks player ownership and prevents duplicates. Do not grant direct client writes to cooldown tables. Test repeated requests with the same ID and delayed offline replay on a staging database before public release.

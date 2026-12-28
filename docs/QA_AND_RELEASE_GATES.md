@@ -1,43 +1,21 @@
 # بوابات الجودة والإصدار — AL ABQARI
 
-## فحص المحتوى
+## الفحوص المحلية المتاحة
 
-`node scripts/validate_release.mjs` يراجع:
-- 10 عوالم و1,000 UUID فريد، بمئة مرحلة لكل عالم.
-- دعم محركات المحتوى العشرة: memory, choice, word, sequence, ordering, matching, arithmetic, spatial, deduction, pattern.
-- إجابات المحركات وتركيبات المحتوى والتلميحات والبصمات، ومطابقة كل مستوى مع Migration المصدر.
-- 1,000 صف `game_levels` و1,000 صف `level_content` في السلسلة الكاملة؛ Migration 0023 تضيف 490 صفاً جديداً لكل جدول.
-- 25 ترحيلاً متسلسلاً، مع migrations 0023 و0024 للتوسعة والبطولات و0025 لإدارة ملفات اللاعبين.
-- حد مزامنة الضيف 1,000 سجل، ومفتاح idempotency ثابتاً لكل لاعب.
-- عدم ظهور `SUPABASE_SERVICE_ROLE_KEY` في Flutter أو Admin، وبقاء مفاتيح التجارة مغلقة افتراضياً.
-- تحقق إدارة ملفات اللاعبين: endpoint موثق، سبب إلزامي، RPC خادمي محدود للمالك/المدير، وسجل تدقيق.
-
-## Backend
+شغّل من جذر المستودع:
 
 ```bash
-cd backend
-npm install --no-audit --no-fund
-npm run check
-npm test
+node scripts/validate_release.mjs
+node scripts/validate_release_extended.mjs
+node --experimental-strip-types --check supabase/functions/alabqari-push-dispatch/index.ts
+node --experimental-strip-types --check supabase/functions/alabqari-account-deletion/index.ts
+node --check scripts/validate_release.mjs
+node --check scripts/validate_release_extended.mjs
 ```
 
-تختبر المجموعة الحالية جميع المراحل الألف عبر evaluator الخادمي، والمحركات، والتطبيع العربي، والأجوبة المرفوضة، وقواعد التسجيل والجولات وترتيب نتائج البطولات.
+يتحقق مدقق المحتوى من 10 عوالم و1,000 مرحلة ونتائج محركات المحتوى محلياً، وسلسلة migrations حتى `0048`، ومفاتيح ومراجع RPC وإعدادات الإصدار. يستخدم Node.js 22 كأداة CI لفحوص JavaScript وتهيئة Web Service Worker فقط؛ لا يشغّل Codemagic خادم API ولا يثبت حزم `backend/` ولا ينشره.
 
-## Admin
-
-```bash
-cd admin
-npm install --no-audit --no-fund
-npm run build
-```
-
-## Flutter
-
-تشمل اختبارات التطبيق `auth_validation_test.dart` و`app_settings_test.dart` واختبار تركيب واجهة التنقل في `widget_test.dart`، إضافة إلى اختبارات كتالوج المراحل.
-
-
-اختبارات التطبيق تشمل كتالوج المحتوى (1,000 مرحلة)، عقد المحركات، واختبارات التحقق من حقول المصادقة وواجهة التنقل الأساسية. أضف اختبارات Widget/Integration لكل مسار Auth/Recovery وإعدادات وإتمام مرحلة قبل اعتماد الإصدار.
-
+## Flutter / Android / Web
 
 ```bash
 cd app
@@ -50,30 +28,28 @@ flutter build appbundle --release
 flutter build web --release
 ```
 
-يلزم تشغيل هذه الخطوات على بيئة بها Flutter 3.50.4 وAndroid toolchain الصحيح. فحص JavaScript/Backend لا يثبت سلامة Dart أو نجاح APK/AAB/Web.
+تُنفذ هذه الأوامر في بيئة بها Flutter 3.50.4 وأدوات Android المتوافقة. نجاح مدقق المحتوى أو JavaScript لا يثبت نجاح Dart أو APK/AAB/Web. سجّل نتائج كل بوابة منفصلة ولا تعتبر بناءً غير منفذ ناجحاً.
 
-## قاعدة البيانات والتكامل
+## Supabase Staging
 
-طبّق migrations `0001`–`0025` على Staging بالترتيب. اختبر:
-- RLS لولي أمر ومالك ومدير وحساب قراءة فقط، والتأكد أن Service Role لا يصل إلى العميل.
-- اختبار Redirect URLs لتأكيد البريد واستعادة كلمة المرور على Android وWeb، بما في ذلك انتهاء الرابط وإعادة إرساله.
-- اختبار Google OAuth على Android وWeb بعد إعداد Web/Android Client IDs ومزود Google في Supabase.
-- اختبار إعدادات المظهر وحجم النص والتباين والصوت والاهتزاز بعد إعادة تشغيل التطبيق.
-- إنشاء ملف لاعب وربطه بولي الأمر، وتعطيل/تفعيل الميزات الاجتماعية للأطفال حسب إعداد ولي الأمر.
-- بدء محاولة ورفض الإجابة الخاطئة واحتساب المكافأة مرة واحدة.
-- مزامنة Offline/Online، وفصل الشبكة بعد قبول claim وقبل تنزيل التقدم، ثم إعادة المحاولة بنفس claim id.
-- عدم استيراد عملات أو XP محلية إلى المحفظة السحابية.
-- تسجيل البطولة، امتلاء الحد الأقصى، منع الانضمام بعد الإغلاق، فتح الجولات وغلقها، منع التداخل، ومنع لاعب غير مشارك من بدء الجولة.
-- تحقق رصيد المحفظة وسجل المعاملات والتلميحات والمكافآت وعدم التكرار.
+قبل الإنتاج، خذ نسخة احتياطية وتحقق من سجل migrations الفعلي. يجب أن تكون `0041` و`0042` و`0043` متوافقة مع أسماء ومحتوى الملفات التاريخية في المستودع، ثم طبّق المفقود بالتسلسل حتى `0048` دون إعادة تطبيق ترحيل سبق تسجيله بمحتوى مختلف. اختبر:
+
+- RLS وملكية ملف اللاعب: الحساب لا يقرأ أو يغير ملف لاعب آخر.
+- RPCs اللعب والمحفظة والتلميحات والمكافآت، ومنع تكرار الطلبات ذات `request_id`.
+- لوحة المشرف: تعطيل/تفعيل اللاعب، تعديل الرصيد، إنشاء حملة إشعار، وقراءة ملخص التسليم؛ يجب أن تُرفض العمليات من حساب ليس عضواً فعالاً في `admin_members`.
+- عدم تسريب `SUPABASE_SERVICE_ROLE_KEY` أو Firebase Service Account إلى Flutter أو المتصفح.
+- جهاز Android وWeb: تسجيل FCM Registration Token الفعلي، تحديث `onTokenRefresh`، ثم إرسال Push تجريبي عبر Edge Function وCron.
+- الحملات المجدولة وإطلاقات المحتوى المجدولة، وتكرار استدعاء العامل دون تكرار صندوق الإشعار.
+- حذف الحساب بعد OTP وحداثة المصادقة، مع حماية آخر مالك نشط وسجل تدقيق.
+- مزامنة Offline/Online واستعادة تقدم الحساب نفسه دون تغيير UUIDs أو الأرصدة غير الموثقة.
+
+## متطلبات التشغيل
+
+- التطبيق ولوحة المشرف داخل Flutter يعتمدان Flutter + Supabase فقط؛ لا توجد حاجة إلى نشر خادم Node.js أو Admin Vite منفصل.
+- جدولة الإشعارات وإطلاقات المحتوى وإرسال FCM تعتمد Supabase Edge Function مع Vault و`pg_cron` و`pg_net` بعد إعداد أسرار Firebase.
+- `API_BASE_URL` غير مطلوب. تبقى بيانات Firebase الإدارية ومفتاح Service Role داخل Supabase Edge Function Secrets فقط.
+- لا تفتح Ads/Payments/Subscriptions تجارياً قبل إكمال تحقق المكافآت من جهة موثوقة واختبارات Sandbox والامتثال.
 
 ## بوابة قبول النشر العام
 
-لا تعتمد الإصدار قبل نجاح كل ما يلي:
-- Backend checks/tests وAdmin Vite build.
-- Flutter analyze/tests وAndroid APK/AAB signed وFlutter Web release.
-- تطبيق migrations على Staging واختبار RLS/transactions فعلياً.
-- اختبارات أجهزة Android فعلية ومتصفحات Web، وأحجام شاشة واتجاه RTL.
-- اختبار Offline ثم Online، وانقطاع الشبكة، واستعادة التقدم، والتعارض، وإعادة المحاولة.
-- اختبار حذف الحساب والبيانات، والخصوصية، وسياسة الأطفال، والشروط والدعم.
-- Keystore دائم وPlay Internal testing قبل أي نشر عام.
-- تبقى Ads/Payments/Subscriptions مغلقة حتى تكوين حسابات المزود واختبارات Sandbox وSSV والتحقق الخادمي والامتثال.
+لا تعتمد الإصدار قبل نجاح Flutter analyze/tests وبناء Android/Web، وتطبيق migrations واختبار RLS/RPC فعلياً على Staging، وتجربة الإشعارات وحذف الحساب على أجهزة حقيقية، والتأكد من توقيع Android الدائم وسياسات الخصوصية والدعم ومتطلبات الفئات العمرية.

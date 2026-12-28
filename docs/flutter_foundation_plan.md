@@ -1,3 +1,5 @@
+ > **وثيقة تأسيسية تاريخية:** هذه الخطة سبقت نقل التقييم والمزامنة والعمليات الإدارية إلى Supabase. عند التنفيذ الحالي، مصدر الثقة هو PostgreSQL RPC/RLS وSupabase Edge Functions؛ لا تنشر خادم Node.js. راجع `docs/PRODUCT_ARCHITECTURE.md` و`docs/DEPLOYMENT.md`.
+
 # بنية تطبيق Flutter الحالية — AL ABQARI
 
 ## ما نُفذ في المصدر
