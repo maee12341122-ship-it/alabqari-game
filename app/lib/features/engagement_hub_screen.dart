@@ -48,7 +48,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   Timer? _realtimeReloadTimer;
   String? _realtimePlayerId;
   bool _offlineSnapshot = false;
-  bool _partialSnapshot = false;
+  bool _showMoreTasks = false;
+  DateTime _nowUtc = DateTime.now().toUtc();
+  Timer? _clockTimer;
 
   String get _cacheKey => '$_snapshotPrefix.${_playerId ?? 'guest'}';
   bool get _onlineActionsAvailable => !_offlineSnapshot && _token != null;
@@ -57,6 +59,14 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   void initState() {
     super.initState();
     _load();
+    _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final now = DateTime.now().toUtc();
+      final dayChanged = now.year != _nowUtc.year ||
+          now.month != _nowUtc.month || now.day != _nowUtc.day;
+      setState(() => _nowUtc = now);
+      if (dayChanged) unawaited(_load(silent: true));
+    });
   }
 
   Future<Map<String, dynamic>?> _readCachedSnapshot() async {
@@ -98,23 +108,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       'activeCosmetics': <String, dynamic>{},
       };
     }
-    final day = DateTime.now().difference(DateTime(2020, 1, 1)).inDays;
-    final level = allLevels[day % allLevels.length];
     return {
-      'challenge': {
-        'id': null,
-        'title_ar': 'تدريب العبقري',
-        'reward_coins': 0,
-        'completed': false,
-        'level': {
-          'id': level.id,
-          'number': level.number,
-          'title': level.title,
-          'difficulty': level.difficulty,
-          'contentVersion': level.contentVersion,
-          'content': level.content,
-        },
-      },
+      'challenge': null,
       'tasks': <dynamic>[],
       'leaderboard': <dynamic>[],
       'season': null,
@@ -174,7 +169,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         setState(() {
           _snapshot = localSnapshot;
           _offlineSnapshot = true;
-          _partialSnapshot = false;
           _loading = false;
         });
         return;
@@ -187,7 +181,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           setState(() {
             _snapshot = cached;
             _offlineSnapshot = false;
-            _partialSnapshot = true;
             _loading = false;
           });
         }
@@ -197,7 +190,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           setState(() {
             _snapshot = localSnapshot;
             _offlineSnapshot = true;
-            _partialSnapshot = false;
             _loading = false;
           });
         }
@@ -226,7 +218,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           });
       }
 
-      var partial = false;
       await Future.wait<void>([
         () async {
           try {
@@ -235,7 +226,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             );
             data['friendChallenges'] = friends['challenges'] ?? [];
           } catch (_) {
-            partial = true;
             data['friendChallenges'] = cached?['friendChallenges'] ?? [];
           }
         }(),
@@ -246,7 +236,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             );
             data['notifications'] = inbox['notifications'] ?? [];
           } catch (_) {
-            partial = true;
             data['notifications'] = cached?['notifications'] ?? [];
           }
         }(),
@@ -257,7 +246,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             );
             data['tournaments'] = tournaments['tournaments'] ?? [];
           } catch (_) {
-            partial = true;
             data['tournaments'] = cached?['tournaments'] ?? [];
           }
         }(),
@@ -268,7 +256,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       setState(() {
         _snapshot = data;
         _offlineSnapshot = false;
-        _partialSnapshot = partial;
         _loading = false;
       });
     } catch (error) {
@@ -282,7 +269,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       setState(() {
         _snapshot = fallback;
         _offlineSnapshot = true;
-        _partialSnapshot = false;
         _loading = false;
         _error = fallback['challenge'] == null
             ? 'تعذر تحميل بيانات مركز التحديات، ولا توجد بيانات محلية لعرضها.'
@@ -417,6 +403,39 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     }
   }
 
+  Future<void> _claimDailyChallenge(Map<String, dynamic> challenge) async {
+    if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
+    final challengeId = challenge['id']?.toString();
+    if (challengeId == null || challengeId.isEmpty || challengeId == 'null') return;
+    unawaited(AppFeedback.tap());
+    try {
+      final response = await _api.claimDailyChallenge(
+        playerId: _playerId!,
+        challengeId: challengeId,
+        accessToken: _token!,
+      );
+      final wallet = await _store.wallet();
+      await _store.setCloudWallet(
+        coins: (response['coins_balance'] as num?)?.toInt() ?? wallet['coins'] ?? 0,
+        xp: (response['xp_balance'] as num?)?.toInt() ?? wallet['xp'] ?? 0,
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(response['already_claimed'] == true
+              ? 'استلمت مكافأة تحدي اليوم من قبل.'
+              : 'تم استلام ${response['coins_awarded'] ?? 0} عملة من تحدي اليوم.'),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تعذر استلام المكافأة. حاول مرة أخرى.')),
+        );
+      }
+    }
+  }
+
   Future<void> _markNotificationRead(Map<String, dynamic> notification) async {
     if (!_onlineActionsAvailable || _playerId == null || _token == null) return;
     final id = notification['id']?.toString();
@@ -528,6 +547,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   @override
   void dispose() {
     _realtimeReloadTimer?.cancel();
+    _clockTimer?.cancel();
     final channel = _realtimeChannel;
     if (channel != null) unawaited(Supabase.instance.client.removeChannel(channel));
     _tabs.dispose();
@@ -570,27 +590,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           ))
         : Column(
             children: [
-              if (_offlineSnapshot || _partialSnapshot)
-                Container(
-                  width: double.infinity,
-                  margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF4D8),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFE8C979)),
-                  ),
-                  child: Row(children: [
-                    const Icon(Icons.cloud_off_rounded, color: Color(0xFF805A12), size: 19),
-                    const SizedBox(width: 8),
-                    Expanded(child: Text(
-                      _offlineSnapshot
-                          ? 'تعرض بيانات محفوظة. اللعب متاح، أما المطالبات والمنافسة فتحتاج اتصالاً.'
-                          : 'تعذر تحديث بعض أقسام المنافسة. نعرض آخر بيانات محفوظة لها.',
-                      style: const TextStyle(color: Color(0xFF684A12), fontSize: 12, fontWeight: FontWeight.w700, height: 1.4),
-                    )),
-                  ]),
-                ),
               Expanded(
                 child: TabBarView(
                   controller: _tabs,
@@ -610,105 +609,320 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           ),
   );
 
+  DateTime _nextUtcDay() => DateTime.utc(
+        _nowUtc.year, _nowUtc.month, _nowUtc.day + 1,
+      );
+
+  DateTime _taskPeriodStart(Map<String, dynamic> task) {
+    final raw = task['periodStart']?.toString() ?? '';
+    final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(raw);
+    if (match != null) {
+      return DateTime.utc(
+        int.parse(match.group(1)!),
+        int.parse(match.group(2)!),
+        int.parse(match.group(3)!),
+      );
+    }
+    final today = DateTime.utc(_nowUtc.year, _nowUtc.month, _nowUtc.day);
+    return task['period'] == 'weekly'
+        ? today.subtract(Duration(days: today.weekday - 1))
+        : today;
+  }
+
+  String _formatRemaining(Duration value) {
+    final seconds = value.inSeconds < 0 ? 0 : value.inSeconds;
+    final days = seconds ~/ 86400;
+    final hours = (seconds % 86400) ~/ 3600;
+    final minutes = (seconds % 3600) ~/ 60;
+    final secs = seconds % 60;
+    final clock = '${hours.toString().padLeft(2, '0')}:'
+        '${minutes.toString().padLeft(2, '0')}:'
+        '${secs.toString().padLeft(2, '0')}';
+    return days > 0 ? '$days يوم و$clock' : clock;
+  }
+
   Widget _dailyTab() {
     final challenge = _snapshot?['challenge'];
     final level = _dailyLevel();
     if (challenge is! Map || level == null) {
-      return const Center(child: Text('لا يوجد تحدٍ منشور لهذا اليوم.'));
+      return const Center(child: Text('لا يوجد تحدٍ اليوم.'));
     }
-    return ListView(padding: const EdgeInsets.all(18), children: [
-      Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [AbqariColors.navy, AbqariColors.purple]),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('تحدي العبقري اليومي', style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          Text(_offlineSnapshot ? 'تدرب على لغز من المحتوى المحفوظ على جهازك.' : 'نفس اللغز لجميع اللاعبين. أكمله لتحصل على المكافأة وتدخل نتيجتك في المنافسة.', style: const TextStyle(color: Colors.white70, height: 1.5)),
-        ]),
-      ),
-      const SizedBox(height: 16),
-      Card(child: Padding(
-        padding: const EdgeInsets.all(18),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(level.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
-          const SizedBox(height: 6),
-          Text(_offlineSnapshot ? 'تدريب محلي دون مكافأة منافسة' : 'مكافأة الإكمال: ${(challenge['reward_coins'] as num?)?.toInt() ?? 25} عملة', style: const TextStyle(color: AbqariColors.muted)),
-          const SizedBox(height: 14),
-          if (challenge['completed'] == true) ...[
-            const SizedBox(height: 8),
-            const Row(children: [
-              Icon(Icons.check_circle_rounded, color: AbqariColors.green),
-              SizedBox(width: 8),
-              Expanded(child: Text('أكملت تحدي اليوم واستلمت مكافأتك.', style: TextStyle(color: AbqariColors.green, fontWeight: FontWeight.w800))),
-            ]),
-            if (challenge['score'] != null)
-              Text('نتيجتك: ${challenge['score']} نقطة', style: const TextStyle(color: AbqariColors.muted)),
-          ] else
-            FilledButton.icon(
-              onPressed: () async {
-                await Navigator.of(context).push(MaterialPageRoute(
-                  builder: (_) => GameScreen(
-                    level: level,
-                    dailyChallengeId: _offlineSnapshot ? null : challenge['id']?.toString(),
+    final completed = challenge['completed'] == true;
+    final claimed = challenge['claimed'] == true;
+    final reward = (challenge['reward_coins'] as num?)?.toInt() ?? 0;
+    final remaining = _nextUtcDay().difference(_nowUtc);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.hourglass_bottom_rounded,
+                        color: AbqariColors.gold),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('ينتهي تحدي اليوم خلال',
+                          style: TextStyle(
+                            color: AbqariColors.navy,
+                            fontWeight: FontWeight.w800,
+                          )),
+                    ),
+                    Text(
+                      _formatRemaining(remaining),
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        color: AbqariColors.purple,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  level.displayTitle,
+                  style: const TextStyle(
+                    fontSize: 19,
+                    fontWeight: FontWeight.w900,
+                    color: AbqariColors.navy,
                   ),
-                ));
-                await _load();
-              },
-              icon: const Icon(Icons.bolt_rounded),
-              label: Text(_offlineSnapshot ? 'ابدأ تدريباً دون اتصال' : 'ابدأ تحدي اليوم'),
+                ),
+                if (!_offlineSnapshot && reward > 0) ...[
+                  const SizedBox(height: 7),
+                  Text('مكافأة الإكمال: $reward عملة',
+                      style: const TextStyle(color: AbqariColors.muted)),
+                ],
+                const SizedBox(height: 16),
+                if (completed) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.check_circle_rounded,
+                          color: claimed ? AbqariColors.green : AbqariColors.turquoise),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          claimed ? 'استلمت مكافأة تحدي اليوم.' : 'أحسنت! مكافأتك جاهزة للاستلام.',
+                          style: TextStyle(
+                            color: claimed ? AbqariColors.green : AbqariColors.navy,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (challenge['score'] != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 5),
+                      child: Text('نتيجتك: ${challenge['score']} نقطة',
+                          style: const TextStyle(color: AbqariColors.muted)),
+                    ),
+                  if (!claimed && !_offlineSnapshot) ...[
+                    const SizedBox(height: 12),
+                    FilledButton.icon(
+                      onPressed: _onlineActionsAvailable
+                          ? () => _claimDailyChallenge(Map<String, dynamic>.from(challenge))
+                          : null,
+                      icon: const Icon(Icons.redeem_rounded),
+                      label: Text('استلام مكافأة $reward عملة'),
+                    ),
+                  ],
+                ] else
+                  FilledButton.icon(
+                    onPressed: () async {
+                      await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => GameScreen(
+                          level: level,
+                          dailyChallengeId: _offlineSnapshot
+                              ? null
+                              : challenge['id']?.toString(),
+                        ),
+                      ));
+                      await _load();
+                    },
+                    icon: const Icon(Icons.bolt_rounded),
+                    label: const Text('ابدأ تحدي اليوم'),
+                  ),
+              ],
             ),
-        ]),
-      )),
-    ]);
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _taskRow(Map<String, dynamic> task) {
+    final progress = (task['progressCount'] as num?)?.toInt() ?? 0;
+    final target = ((task['target_count'] as num?)?.toInt() ?? 1).clamp(1, 100);
+    final remaining = (target - progress).clamp(0, target);
+    final completed = task['completed'] == true;
+    final claimed = task['claimed'] == true;
+    final ratio = (progress / target).clamp(0.0, 1.0).toDouble();
+    final coins = (task['reward_coins'] as num?)?.toInt() ?? 0;
+    final xp = (task['reward_xp'] as num?)?.toInt() ?? 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  task['title_ar']?.toString() ?? '',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: AbqariColors.navy,
+                  ),
+                ),
+              ),
+              Text(
+                completed
+                    ? (claimed ? 'تم الاستلام' : 'اكتملت')
+                    : 'باقي $remaining مرحلة',
+                style: TextStyle(
+                  color: completed ? AbqariColors.green : AbqariColors.muted,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(
+            value: ratio,
+            minHeight: 7,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$progress من $target  ·  +$coins عملة  ·  +$xp XP',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: AbqariColors.muted,
+                  ),
+                ),
+              ),
+              if (completed && !claimed)
+                FilledButton.tonal(
+                  onPressed: _onlineActionsAvailable
+                      ? () => _claimTask(task)
+                      : null,
+                  child: const Text('استلام المكافأة'),
+                ),
+              if (claimed)
+                const Icon(Icons.check_circle_rounded,
+                    color: AbqariColors.green, size: 20),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _taskGroup(
+    String title,
+    List<Map<String, dynamic>> tasks,
+    bool daily,
+  ) {
+    if (tasks.isEmpty) return const SizedBox.shrink();
+    final end = daily
+        ? _nextUtcDay()
+        : _taskPeriodStart(tasks.first).add(const Duration(days: 7));
+    final left = end.difference(_nowUtc);
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 13, 15, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(title,
+                      style: const TextStyle(
+                        color: AbqariColors.navy,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                      )),
+                ),
+                Text(
+                  'ينتهي بعد ${_formatRemaining(left.isNegative ? Duration.zero : left)}',
+                  style: const TextStyle(
+                    color: AbqariColors.purple,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+            const Divider(height: 16),
+            for (var index = 0; index < tasks.length; index++) ...[
+              if (index > 0) const Divider(height: 12),
+              _taskRow(tasks[index]),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _tasksTab() {
     final tasks = List<Map<String, dynamic>>.from(
-      (_snapshot?['tasks'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
+      (_snapshot?['tasks'] as List? ?? [])
+          .map((row) => Map<String, dynamic>.from(row as Map)),
     );
     if (tasks.isEmpty) {
-      return Center(child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Text(_offlineSnapshot
-          ? 'ستظهر مهامك ومكافآتها عند الاتصال بالخادم. يمكنك متابعة اللعب دون اتصال.'
-          : 'لا توجد مهام منشورة حالياً.',
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: AbqariColors.muted, height: 1.5, fontWeight: FontWeight.w700)),
-      ));
-    }
-    return ListView(padding: const EdgeInsets.all(16), children: tasks.map((task) {
-      final progress = (task['progressCount'] as num?)?.toInt() ?? 0;
-      final target = (task['target_count'] as num?)?.toInt() ?? 1;
-      final completed = task['completed'] == true;
-      final claimed = task['claimed'] == true;
-      final ratio = (progress / target).clamp(0.0, 1.0);
-      return Card(
-        margin: const EdgeInsets.only(bottom: 10),
+      return const Center(
         child: Padding(
-          padding: const EdgeInsets.all(15),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Expanded(child: Text(task['title_ar']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy))),
-              Text(task['period'] == 'daily' ? 'يومية' : 'أسبوعية', style: const TextStyle(color: AbqariColors.purple, fontSize: 12, fontWeight: FontWeight.w800)),
-            ]),
-            const SizedBox(height: 5),
-            Text(task['description_ar']?.toString() ?? '', style: const TextStyle(color: AbqariColors.muted)),
-            const SizedBox(height: 10),
-            LinearProgressIndicator(value: ratio, minHeight: 8, borderRadius: BorderRadius.circular(8)),
-            const SizedBox(height: 6),
-            Row(children: [
-              Expanded(child: Text('$progress / $target  ·  +${task['reward_coins']} عملة  ·  +${task['reward_xp']} XP', style: const TextStyle(fontSize: 11, color: AbqariColors.muted))),
-              if (completed && !claimed)
-                FilledButton.tonal(onPressed: _onlineActionsAvailable ? () => _claimTask(task) : null, child: const Text('استلام')),
-              if (claimed) const Icon(Icons.check_circle, color: AbqariColors.green),
-            ]),
-          ]),
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'لا توجد مهام حالياً.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: AbqariColors.muted,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ),
       );
-    }).toList());
+    }
+    final daily = tasks.where((task) => task['period'] == 'daily').toList()
+      ..sort((a, b) =>
+          ((a['target_count'] as num?)?.toInt() ?? 999).compareTo(
+              (b['target_count'] as num?)?.toInt() ?? 999));
+    final weekly = tasks.where((task) => task['period'] == 'weekly').toList()
+      ..sort((a, b) =>
+          ((a['target_count'] as num?)?.toInt() ?? 999).compareTo(
+              (b['target_count'] as num?)?.toInt() ?? 999));
+    final hiddenCount = _showMoreTasks
+        ? 0
+        : (daily.length - 1).clamp(0, daily.length) +
+            (weekly.length - 1).clamp(0, weekly.length);
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 22),
+      children: [
+        _taskGroup('مهام اليوم', _showMoreTasks ? daily : daily.take(1).toList(), true),
+        _taskGroup('مهام الأسبوع', _showMoreTasks ? weekly : weekly.take(1).toList(), false),
+        if (hiddenCount > 0 || _showMoreTasks)
+          Center(
+            child: TextButton.icon(
+              onPressed: () => setState(() => _showMoreTasks = !_showMoreTasks),
+              icon: Icon(_showMoreTasks ? Icons.expand_less_rounded : Icons.expand_more_rounded),
+              label: Text(_showMoreTasks
+                  ? 'إخفاء المهام الإضافية'
+                  : 'عرض $hiddenCount مهام إضافية'),
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _leaderboardTab() {
@@ -1259,7 +1473,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         const Padding(
           padding: EdgeInsets.only(bottom: 12),
           child: Text(
-            'تصل إشعارات اللعبة إلى هذا الصندوق مباشرة عبر Supabase عند اتصالك بالإنترنت.',
+            'تظهر إشعارات اللعبة هنا.',
             style: TextStyle(color: AbqariColors.muted),
           ),
         ),

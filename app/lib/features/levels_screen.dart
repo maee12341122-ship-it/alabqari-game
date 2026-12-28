@@ -234,6 +234,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   Future<void> _loadLocalCooldown() async {
+    if (widget.level.content['kind'] == 'code_breaker') return;
     final playerId = await _store.activePlayerId() ?? 'guest';
     final remaining = await AttemptCooldownService.instance.remainingSeconds(
       playerId: playerId,
@@ -331,7 +332,7 @@ class _GameScreenState extends State<GameScreen> {
             occurredAt: occurredAt,
           );
           await guard.markEventSynced(requestId);
-          if (levelId == widget.level.id) {
+          if (levelId == widget.level.id && widget.level.content['kind'] != 'code_breaker') {
             final seconds = (response['cooldown_seconds'] as num?)?.toInt() ?? 0;
             if (seconds > _cooldownRemaining) _showCooldown(seconds);
           }
@@ -536,13 +537,15 @@ class _GameScreenState extends State<GameScreen> {
             ListView(
           padding: const EdgeInsets.fromLTRB(18, 4, 18, 28),
           children: [
-            MascotCompanionPanel(
-              compact: true,
-              levelKind: kind,
-              initialMessage: 'أنا معك في هذه المرحلة. اضغط عليّ لأعطيك فكرة تساعدك على التفكير.',
-            ),
-            const SizedBox(height: 12),
-            if (!AppSettingsController.instance.reduceMotion)
+            if (kind != 'code_breaker') ...[
+              MascotCompanionPanel(
+                compact: true,
+                levelKind: kind,
+                initialMessage: 'أنا معك في هذه المرحلة. اضغط عليّ لأعطيك فكرة تساعدك على التفكير.',
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (kind != 'code_breaker' && !AppSettingsController.instance.reduceMotion)
               SizedBox(
                 height: 94,
                 child: ClipRRect(
@@ -576,14 +579,18 @@ class _GameScreenState extends State<GameScreen> {
               ),
               const SizedBox(height: 14),
             ],
-            Text(kind == 'code_breaker' ? 'اسحب قطع الصورة إلى أماكنها حتى تكتمل صورة رفيقك.' : (content['instruction_ar'] as String? ?? 'أكمل التحدي.'), textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 10),
-            HintAssistant(
-              levelId: widget.level.id,
-              content: content,
-              onHintApplied: _applyHintStage,
-            ),
-            const SizedBox(height: 14),
+            if (kind != 'code_breaker') ...[
+              Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              HintAssistant(
+                levelId: widget.level.id,
+                content: content,
+                onHintApplied: _applyHintStage,
+              ),
+              const SizedBox(height: 14),
+            ],
             const SizedBox(height: 20),
             if (kind == 'memory')
               MemoryGamePanel(
@@ -717,10 +724,9 @@ class _GameScreenState extends State<GameScreen> {
                 hintStage: _hintStage,
                 onComplete: (completionToken, mistakes, moves) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
-                  final stars = mistakes == 0 && seconds <= 90 ? 3 : (mistakes <= 3 ? 2 : 1);
                   return _finish(
-                    score: max(100, 1200 - seconds * 5 - moves * 20),
-                    stars: stars,
+                    score: max(100, 1200 - seconds * 5),
+                    stars: _starsByDuration(seconds),
                     answers: {'code': completionToken, 'mistakes': mistakes},
                   );
                 },

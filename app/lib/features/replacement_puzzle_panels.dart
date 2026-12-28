@@ -168,8 +168,7 @@ class _SpotDifferenceGamePanelState extends State<SpotDifferenceGamePanel> {
 }
 
 /// A child-friendly picture puzzle used for all former treasure-code stages.
-/// The stored `code_breaker` payload is intentionally retained as a legacy
-/// server-evaluation contract; the player never sees numbers, clues or codes.
+/// The stored `code_breaker` payload is retained only as a server compatibility token.
 class JigsawGamePanel extends StatefulWidget {
   const JigsawGamePanel({
     super.key,
@@ -217,7 +216,6 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
   late final String _sceneAsset = _selectSceneAsset();
   late List<int> _tiles;
   int _moves = 0;
-  int _mistakes = 0;
   int _appliedHintStage = 0;
   bool _finishing = false;
 
@@ -238,7 +236,6 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
       _tiles[0] = _tiles[1];
       _tiles[1] = first;
     }
-    _appliedHintStage = 0;
   }
 
   @override
@@ -271,10 +268,8 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
     setState(() {
       while (_appliedHintStage < requestedStage.clamp(0, 2)) {
         _appliedHintStage++;
-        // The first hint displays the completed picture. The second places
-        // one correctly located piece to make the next move easier.
+        // The second hint places one correctly located piece.
         if (_appliedHintStage >= 2) {
-          // Find the first slot that does not yet contain its own piece.
           var slot = -1;
           for (var index = 0; index < _tiles.length; index++) {
             if (_tiles[index] != index) {
@@ -293,7 +288,6 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
         }
       }
     });
-    if (_isSolved) unawaited(_complete());
   }
 
   void _movePiece(int sourceSlot, int targetSlot) {
@@ -309,21 +303,18 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
       _tiles[targetSlot] = value;
       _moves++;
     });
-    if (_isSolved) unawaited(_complete());
   }
 
   Future<void> _complete() async {
-    if (_finishing) return;
-    _finishing = true;
+    if (_finishing || !_isSolved) return;
+    setState(() => _finishing = true);
     unawaited(AppFeedback.success());
-    await Future<void>.delayed(const Duration(milliseconds: 260));
+    await Future<void>.delayed(const Duration(milliseconds: 180));
     if (!mounted) return;
-    // `answer` remains a private compatibility token for the existing
-    // authenticated Supabase evaluator. It is never rendered in the UI.
+    // Keep the existing content contract without showing this value to the player.
     final token = widget.content['answer']?.toString() ?? '';
-    final idealMoves = _pieceCount;
-    _mistakes = max(0, _moves - idealMoves).toInt();
-    await widget.onComplete(token, _mistakes, _moves);
+    // Jigsaw has no failed attempts or mistake penalties.
+    await widget.onComplete(token, 0, _moves);
   }
 
   Widget _pieceArt(int pieceIndex, double pieceSide) {
@@ -415,45 +406,14 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFFE8F8F5), Color(0xFFFFF6E4)],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AbqariColors.border),
+        Text(
+          'القطع الصحيحة: $_placedCount من $_pieceCount',
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: AbqariColors.navy,
+            fontWeight: FontWeight.w900,
           ),
-          child: const Column(children: [
-            Icon(Icons.extension_rounded, color: AbqariColors.turquoise, size: 34),
-            SizedBox(height: 7),
-            Text('ركّب الصورة', style: TextStyle(color: AbqariColors.navy, fontSize: 20, fontWeight: FontWeight.w900)),
-            SizedBox(height: 4),
-            Text('اسحب كل قطعة إلى مكانها لتكتمل صورة صديقك.', textAlign: TextAlign.center,
-              style: TextStyle(color: AbqariColors.muted, height: 1.5)),
-          ]),
         ),
-        if (widget.hintStage > 0) ...[
-          const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: const Color(0xFFFFF8E8), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFFF0D89E))),
-            child: Row(children: [
-              ClipRRect(borderRadius: BorderRadius.circular(9), child: Image.asset(_sceneAsset, width: 70, height: 70, fit: BoxFit.contain)),
-              const SizedBox(width: 10),
-              const Expanded(child: Text('هذه هي الصورة التي نريد تركيبها. ابحث عن القطع التي تكمل الوجه والألوان.', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w700, height: 1.4))),
-            ]),
-          ),
-        ],
-        const SizedBox(height: 13),
-        Row(children: [
-          const Icon(Icons.touch_app_rounded, color: AbqariColors.turquoise),
-          const SizedBox(width: 7),
-          Expanded(child: Text('القطع الصحيحة: $_placedCount من $_pieceCount', style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900))),
-          Text('الحركات: $_moves', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
-        ]),
         const SizedBox(height: 10),
         LayoutBuilder(builder: (context, constraints) {
           final boardSide = min(constraints.maxWidth, 430.0).toDouble();
@@ -479,11 +439,19 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
           );
         }),
         const SizedBox(height: 11),
-        if (_isSolved)
-          const Text('رائع! اكتملت الصورة بنجاح.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w900)),
-        if (!_finishing)
-          Text('تلميح: اضغط مطولاً على القطعة ثم اسحبها إلى مكانها.', textAlign: TextAlign.center,
-            style: const TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.4)),
+        if (_isSolved) ...[
+          const Text('اكتملت الصورة! أحسنت.', textAlign: TextAlign.center,
+              style: TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _finishing ? null : _complete,
+            icon: const Icon(Icons.check_circle_rounded),
+            label: const Text('تأكيد الصورة'),
+          ),
+        ] else
+          const Text('رتّب القطع ثم أكّد الصورة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.4)),
       ],
     );
   }
