@@ -633,6 +633,9 @@ class _LevelsAdminTabState extends State<_LevelsAdminTab> with _AdminFeedback<_L
     if (tokens.isEmpty || tokens.length > 63 || tokens.join() != compact) return null;
     var index = 0;
     String? peek() => index < tokens.length ? tokens[index] : null;
+    // Declare the recursive parser before primary() uses it. Dart local
+    // functions cannot be referenced before their declaration.
+    late double Function() parseExpression;
     double primary() {
       if (peek() == '(') {
         index++;
@@ -663,7 +666,7 @@ class _LevelsAdminTabState extends State<_LevelsAdminTab> with _AdminFeedback<_L
       }
       return value;
     }
-    double parseExpression() {
+    parseExpression = () {
       var value = term();
       while (peek() == '+' || peek() == '-') {
         final operator = tokens[index++];
@@ -671,7 +674,7 @@ class _LevelsAdminTabState extends State<_LevelsAdminTab> with _AdminFeedback<_L
         value = operator == '+' ? value + right : value - right;
       }
       return value;
-    }
+    };
     try {
       final value = parseExpression();
       return index == tokens.length && value.isFinite && value.abs() <= 1000000000 ? value : null;
