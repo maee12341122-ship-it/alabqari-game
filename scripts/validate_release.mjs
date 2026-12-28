@@ -688,7 +688,7 @@ assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').inclu
 assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('answer: z.string().max(100).optional()'), 'Backend submit schema must accept typed arithmetic answers');
 assert(appSource.includes('ArithmeticGamePanel') && appSource.includes("kind == 'arithmetic'"), 'Flutter must render the arithmetic engine');
 assert(appSource.includes('SpotDifferenceGamePanel') && appSource.includes("kind == 'spot_difference'"), 'Flutter must render the new spot-difference engine');
-assert(appSource.includes('CodeBreakerGamePanel') && appSource.includes("kind == 'code_breaker'"), 'Flutter must render the new treasure-code engine');
+assert(appSource.includes('JigsawGamePanel') && appSource.includes("kind == 'code_breaker'"), 'Flutter must replace treasure-code play with the jigsaw picture engine while preserving legacy content compatibility');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveSpotDifferenceCells'), 'Backend must validate exact difference positions');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveCodeBreakerAnswer'), 'Backend must validate unique code-breaker solutions');
 assert(fs.readFileSync(path.join(root, 'app/lib/features/hint_assistant.dart'), 'utf8').includes("case 'spot_difference'") && fs.readFileSync(path.join(root, 'app/lib/features/hint_assistant.dart'), 'utf8').includes("case 'code_breaker'"), 'Flutter must provide hints for both replacement engines');
