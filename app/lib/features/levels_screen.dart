@@ -529,7 +529,7 @@ class _GameScreenState extends State<GameScreen> {
     final content = widget.level.content;
     final kind = content['kind'] as String? ?? 'choice';
     return Scaffold(
-      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.level.title), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text('مرحلة ${widget.level.number}', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800))))]),
+      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.level.displayTitle), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text('مرحلة ${widget.level.number}', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800))))]),
       body: SafeArea(
         child: Stack(
           children: [
@@ -576,7 +576,7 @@ class _GameScreenState extends State<GameScreen> {
               ),
               const SizedBox(height: 14),
             ],
-            Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+            Text(kind == 'code_breaker' ? 'اسحب قطع الصورة إلى أماكنها حتى تكتمل صورة رفيقك.' : (content['instruction_ar'] as String? ?? 'أكمل التحدي.'), textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             HintAssistant(
               levelId: widget.level.id,
@@ -709,17 +709,19 @@ class _GameScreenState extends State<GameScreen> {
                 },
               )
             else if (kind == 'code_breaker')
-              CodeBreakerGamePanel(
+              JigsawGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
-                onMistake: _registerWrongAnswer,
-                onComplete: (code, mistakes) {
+                levelNumber: widget.level.number,
+                difficulty: widget.level.difficulty,
+                hintStage: _hintStage,
+                onComplete: (completionToken, mistakes, moves) {
                   final seconds = DateTime.now().difference(_startedAt).inSeconds;
-                  final stars = mistakes == 0 && seconds <= 60 ? 3 : (mistakes <= 2 ? 2 : 1);
+                  final stars = mistakes == 0 && seconds <= 90 ? 3 : (mistakes <= 3 ? 2 : 1);
                   return _finish(
-                    score: max(100, 1200 - seconds * 5 - mistakes * 45),
+                    score: max(100, 1200 - seconds * 5 - moves * 20),
                     stars: stars,
-                    answers: {'code': code, 'mistakes': mistakes},
+                    answers: {'code': completionToken, 'mistakes': mistakes},
                   );
                 },
               )

@@ -618,7 +618,7 @@ class _LevelsAdminTabState extends State<_LevelsAdminTab> with _AdminFeedback<_L
     } else if (kind == 'spot_difference') {
       if (!_isValidSpotDifference(content)) throw const FormatException('اختلاف الصور يحتاج شبكتين متساويتين و2–4 اختلافات دقيقة.');
     } else if (kind == 'code_breaker') {
-      if (!_isValidCodeBreaker(content)) throw const FormatException('شفرة الكنز تحتاج شفرة وحيدة من أربعة أرقام وأدلة صحيحة.');
+      if (!_isValidCodeBreaker(content)) throw const FormatException('محتوى المرحلة القديمة المرتبط بمحرك تركيب الصور غير صالح.');
     } else if (kind == 'pattern') {
       if (!_isValidPattern(content)) throw const FormatException('شبكة الأنماط أو الخانة الناقصة أو الإجابة غير متوافقة.');
     } else if (kind == 'deduction') {

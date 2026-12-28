@@ -1333,7 +1333,7 @@ class _ResumeLevelCard extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('العودة إلى مرحلتك الأخيرة', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 4),
-                Text(level.title, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                Text(level.displayTitle, style: const TextStyle(color: Colors.white70, fontSize: 12)),
               ])),
               const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white70, size: 16),
             ]),
@@ -1376,7 +1376,7 @@ class _DailyChallengeCard extends StatelessWidget {
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('مرحلة مقترحة', style: TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w900, fontSize: 16)),
                 const SizedBox(height: 4),
-                Text(level.title, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+                Text(level.displayTitle, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
               ])),
               const Icon(Icons.arrow_back_ios_new_rounded, color: AbqariColors.purple, size: 18),
             ]),

@@ -829,7 +829,7 @@ class _AccountScreenState extends State<AccountScreen> {
                   child: ListTile(
                     leading: const CircleAvatar(backgroundColor: AbqariColors.sky, child: Icon(Icons.play_arrow_rounded, color: AbqariColors.navy)),
                     title: const Text('تابع مرحلتك الأخيرة', style: TextStyle(fontWeight: FontWeight.w900)),
-                    subtitle: Text(_catalog!.worlds.expand((world) => world.levels).firstWhere((level) => level.id == _resumeLevelId).title),
+                    subtitle: Text(_catalog!.worlds.expand((world) => world.levels).firstWhere((level) => level.id == _resumeLevelId).displayTitle),
                     trailing: const Icon(Icons.chevron_left_rounded),
                     onTap: _openResumeLevel,
                   ),

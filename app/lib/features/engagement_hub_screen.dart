@@ -111,7 +111,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         'level': {
           'id': level.id,
           'number': level.number,
-          'title': level.title,
+          'title': level.displayTitle,
           'difficulty': level.difficulty,
           'contentVersion': level.contentVersion,
           'content': level.content,
@@ -635,7 +635,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       Card(child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(level.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+          Text(level.displayTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
           const SizedBox(height: 6),
           Text(_offlineSnapshot ? 'تدريب محلي دون مكافأة منافسة' : 'مكافأة الإكمال: ${(challenge['reward_coins'] as num?)?.toInt() ?? 25} عملة', style: const TextStyle(color: AbqariColors.muted)),
           const SizedBox(height: 14),
@@ -785,7 +785,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     decoration: const InputDecoration(labelText: 'اختر المرحلة'),
                     items: _catalogWorlds.expand((world) => world.levels.map((level) => DropdownMenuItem(
                       value: level.id,
-                      child: Text('${world.title} · ${level.number} · ${level.title}', overflow: TextOverflow.ellipsis),
+                      child: Text('${world.title} · ${level.number} · ${level.displayTitle}', overflow: TextOverflow.ellipsis),
                     ))).toList(),
                     onChanged: (value) { if (value != null) setDialogState(() => selectedLevel = value); },
                   )
@@ -832,7 +832,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       if (!mounted) return;
       final targetLabel = selection['scope'] == 'world'
           ? _catalogWorlds.firstWhere((world) => world.id == selection['worldId']).title
-          : _catalogLevels.firstWhere((level) => level.id == selection['levelId']).title;
+          : _catalogLevels.firstWhere((level) => level.id == selection['levelId']).displayTitle;
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
