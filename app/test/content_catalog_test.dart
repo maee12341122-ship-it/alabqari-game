@@ -37,6 +37,26 @@ void main() {
     }
   });
 
+  test('world constructor sorts remotely loaded levels from 1 upward', () {
+    GameLevel level(int number) => GameLevel(
+      id: 'level-$number',
+      number: number,
+      title: '$number',
+      difficulty: 'easy',
+      content: const {'kind': 'choice'},
+    );
+    final world = GameWorld(
+      id: 'remote-world',
+      slug: 'remote-world',
+      title: 'عالم تجريبي',
+      description: '',
+      modeKey: 'choice',
+      levels: [level(100), level(3), level(1), level(2)],
+    );
+
+    expect(world.levels.map((item) => item.number), [1, 2, 3, 100]);
+  });
+
   test('catalog parser sorts unsorted levels without changing their IDs', () {
     final unsorted = GameCatalog.fromJson({
       'worlds': [
