@@ -636,7 +636,9 @@ assert(adminSource.includes("content.kind === 'ordering'"), 'Admin must validate
 assert(appSource.includes('OrderingGamePanel') && appSource.includes("kind == 'ordering'"), 'Flutter must render the ordering engine');
 assert(appSource.includes('HintHeartService.instance') && appSource.includes('approveSecondHint'), 'Flutter must use the account-owned heart hint service');
 assert(fs.readFileSync(path.join(root, 'app/lib/features/account_screen.dart'), 'utf8').includes('signInWithOtp') && fs.readFileSync(path.join(root, 'app/lib/features/account_screen.dart'), 'utf8').includes('verifyOTP'), 'Account screen must authenticate with email OTP');
-assert(fs.readFileSync(path.join(root, 'app/lib/features/welcome_screen.dart'), 'utf8').includes('ابدأ اللعب'), 'Welcome screen must expose the game-first entry CTA');
+const welcomeSource = fs.readFileSync(path.join(root, 'app/lib/features/welcome_screen.dart'), 'utf8');
+assert(welcomeSource.includes('signInWithOtp') && welcomeSource.includes('verifyOTP'), 'Welcome screen must authenticate with Supabase email OTP');
+assert(welcomeSource.includes('MainShell(initialIndex: 0)') && welcomeSource.includes('العب كضيف دون إنشاء حساب'), 'Welcome screen must route signed-in and guest players to Home');
 const accountScreenSource = fs.readFileSync(path.join(root, 'app/lib/features/account_screen.dart'), 'utf8');
 assert(accountScreenSource.includes('signInWithOtp') && accountScreenSource.includes('OtpType.email'), 'Account screen must request and verify email OTP');
 const feedbackSource = fs.readFileSync(path.join(root, 'app/lib/core/app_settings.dart'), 'utf8');
@@ -697,7 +699,8 @@ assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').inclu
 assert(fs.readFileSync(path.join(root, 'backend/src/app.js'), 'utf8').includes('answer: z.string().max(100).optional()'), 'Backend submit schema must accept typed arithmetic answers');
 assert(appSource.includes('ArithmeticGamePanel') && appSource.includes("kind == 'arithmetic'"), 'Flutter must render the arithmetic engine');
 assert(appSource.includes('SpotDifferenceGamePanel') && appSource.includes("kind == 'spot_difference'"), 'Flutter must render the new spot-difference engine');
-assert(appSource.includes('CodeBreakerGamePanel') && appSource.includes("kind == 'code_breaker'"), 'Flutter must render the new treasure-code engine');
+assert(appSource.includes('JigsawGamePanel') && appSource.includes("kind == 'code_breaker'"), 'Flutter must replace treasure-code play with the jigsaw picture engine while preserving legacy content compatibility');
+assert(fs.readFileSync(path.join(root, 'app/lib/features/replacement_puzzle_panels.dart'), 'utf8').includes('assets/images/mascots/') && fs.readFileSync(path.join(root, 'app/lib/features/replacement_puzzle_panels.dart'), 'utf8').includes('DragTarget<int>'), 'Jigsaw engine must assemble bundled mascot artwork through drag and drop');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveSpotDifferenceCells'), 'Backend must validate exact difference positions');
 assert(fs.readFileSync(path.join(root, 'backend/src/evaluate.js'), 'utf8').includes('export function resolveCodeBreakerAnswer'), 'Backend must validate unique code-breaker solutions');
 assert(fs.readFileSync(path.join(root, 'app/lib/features/hint_assistant.dart'), 'utf8').includes("case 'spot_difference'") && fs.readFileSync(path.join(root, 'app/lib/features/hint_assistant.dart'), 'utf8').includes("case 'code_breaker'"), 'Flutter must provide hints for both replacement engines');
