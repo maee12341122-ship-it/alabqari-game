@@ -1,0 +1,9 @@
+احذف هذا الملف من مستودع GitHub بعد رفع الحزمة:
+
+supabase/migrations/0047_offline_first_sync_and_friendships.sql
+
+لا تحذف الملف التالي؛ فهو ترحيل المشرف الصحيح رقم 0047:
+supabase/migrations/0047_authenticated_admin_rpcs.sql
+
+أضف بدلاً منه:
+supabase/migrations/0052_offline_first_sync_and_friendships.sql
