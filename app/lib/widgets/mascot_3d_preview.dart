@@ -156,6 +156,11 @@ class _MascotCompanionPanelState extends State<MascotCompanionPanel> {
           'ركز على الخانات التي تغير فيها الرمز فقط.',
         ];
       case 'code_breaker':
+        return const [
+          'ابحث عن القطع التي تتصل ألوانها ورسومها ببعضها.',
+          'ابدأ بقطع الزوايا ثم أكمل الحواف والوسط.',
+          'جرّب تبديل القطعتين حتى تكتمل صورة صديقك.',
+        ];
       case 'deduction':
         return const [
           'استخدم كل دليل لاستبعاد الاحتمالات غير الصحيحة.',
