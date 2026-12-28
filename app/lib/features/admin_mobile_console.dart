@@ -4,7 +4,6 @@ import 'dart:math' as math;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -904,7 +903,11 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
   }
   Future<void> _showDeliveryDetails(Map<String, dynamic> row) async {
     try {
-      final summary = await _adminApiGet('/api/v1/admin/notifications/${row['id']}/summary');
+      final rawSummary = await Supabase.instance.client.rpc(
+        'alabqari_admin_notification_summary',
+        params: {'p_job_id': row['id']},
+      );
+      final summary = Map<String, dynamic>.from(rawSummary as Map);
       final push = summary['push'] is Map
           ? Map<String, dynamic>.from(summary['push'] as Map)
           : <String, dynamic>{};
@@ -958,14 +961,20 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
     final scheduledAt = DateTime(scheduled.year,scheduled.month,scheduled.day,time.hour,time.minute).toUtc();
     if (scheduledAt.isBefore(DateTime.now().toUtc().subtract(const Duration(minutes: 1)))) { _message('موعد الإرسال في الماضي.', error: true); return; }
     try {
-      final payload = {
-        'title': title, 'body': body, 'imageUrl': image.isEmpty ? null : image,
-        'audience': audience, 'selectedPlayerIds': audience == 'selected' ? playerIds : <String>[],
-        'scheduledAt': scheduledAt.toIso8601String(), 'requestId': _newUuid(),
-      };
-      await _adminApiPost('/api/v1/admin/notifications', payload);
+      await Supabase.instance.client.rpc(
+        'alabqari_admin_schedule_notification_job',
+        params: {
+          'p_title_ar': title,
+          'p_body_ar': body,
+          'p_audience': audience,
+          'p_selected_player_ids': audience == 'selected' ? playerIds : <String>[],
+          'p_scheduled_at': scheduledAt.toIso8601String(),
+          'p_request_id': _newUuid(),
+          'p_image_url': image.isEmpty ? null : image,
+        },
+      );
       await _load();
-      _message('تم حفظ الإشعار في طابور الإرسال. يلزم أن يكون خادم الإشعارات يعمل لتنفيذه.');
+      _message('تم حفظ الحملة في Supabase. يتولى مجدول Supabase توزيعها وإرسال Push عند تفعيل الإعدادات.');
     } catch (error) { _message(_friendly(error), error: true); }
   }
   @override
@@ -975,7 +984,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
       const _SectionHeading(title:'مركز الإشعارات', subtitle:'إنشاء رسائل داخل اللعبة وجدولتها للاعبين أو مجموعة محددة.'),
       if (widget.canManage) FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add_alert), label: const Text('إنشاء حملة إشعار')),
       const SizedBox(height: 8),
-      const _InfoPanel(message:'الإرسال إلى الأجهزة يعتمد على خادم Node.js وإعداد Firebase. حفظ الحملة لا يعني أن إشعار الهاتف أُرسل بالفعل.'),
+      const _InfoPanel(message:'يُنشأ صندوق الإشعارات في Supabase. يتطلب Push إعداد Firebase Secrets ووظيفة Edge ومجدول Supabase؛ حفظ الحملة وحده لا يعني وصول إشعار الهاتف.'),
       if (_loading) const LinearProgressIndicator(),
       if (_error != null) _InfoPanel(message:_error!, warning:true),
       ..._rows.map((row) => Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1087,7 +1096,7 @@ class _ReleasesAdminTabState extends State<_ReleasesAdminTab> with _AdminFeedbac
       const SizedBox(height:10),
       FilledButton.icon(onPressed:_schedule,icon:const Icon(Icons.schedule),label:const Text('اختيار الموعد وحفظ الجدولة')),
     ],
-    const SizedBox(height:14),const _InfoPanel(message:'تنفيذ الإطلاقات المجدولة يحتاج خادم Node.js يعمل ومطبقاً عليه Migration 0046. لا تُحذف المراحل عند إخفائها.'),
+    const SizedBox(height:14),const _InfoPanel(message:'تنفيذ الإطلاقات المجدولة يتم عبر وظيفة Supabase Edge مع Cron بعد تطبيق Migration 0047 وإعداد المجدول. الإخفاء لا يحذف المراحل أو معرّفاتها.'),
     if(_loading)const LinearProgressIndicator(),if(_error!=null)_InfoPanel(message:_error!,warning:true),
     ..._releases.map((r)=>Card(child:ListTile(title:Text('${r['title_ar']}',style:const TextStyle(fontWeight:FontWeight.w800)),subtitle:Text('${r['target_type']} · ${r['target_status']} · ${_dateText(r['scheduled_at'])}\n${r['error_code']??''}'),isThreeLine:true,trailing:Column(mainAxisAlignment:MainAxisAlignment.center,children:[_StatusChip(status:'${r['status']}'),if(widget.canManage&&r['status']=='scheduled')TextButton(onPressed:()=>_cancel(r),child:const Text('إلغاء'))])))),
   ]));
@@ -1107,7 +1116,7 @@ class _PlayersAdminTabState extends State<_PlayersAdminTab> with _AdminFeedback<
     try {
       final client=Supabase.instance.client;
       final players=await client.from('player_profiles')
-          .select('id,display_name,player_kind,is_active,age_band,created_at')
+          .select('id,display_name,is_active,created_at')
           .order('created_at',ascending:false).limit(300);
       final ids=players.map((e)=>e['id'] as String).toList();
       final wallets=ids.isEmpty ? <dynamic>[] : await client.from('player_wallets')
@@ -1123,9 +1132,67 @@ class _PlayersAdminTabState extends State<_PlayersAdminTab> with _AdminFeedback<
     }
   }
 
-  Future<void> _setActive(Map<String,dynamic> p)async{final active=p['is_active']!=true;final reason=await _showFields(context,title:active?'إعادة تفعيل اللاعب':'تعطيل اللاعب',fields:const [_FieldSpec('reason','سبب التغيير (3–250 حرفاً)',required:true,multiline:true)]);if(reason==null)return;final value=reason['reason']!.trim();if (value.length < 3 || value.length > 250) { _message('اكتب سبباً بين 3 و250 حرفاً.', error: true); return; }try{await _adminApiPost('/api/v1/admin/players/status',{'playerId':p['id'],'isActive':active,'reason':value});await _load();_message(active?'تم تفعيل الملف.':'تم تعطيل الملف مع الاحتفاظ بتقدمه.');}catch(error){_message(_friendly(error),error:true);}}
-  Future<void> _adjust(Map<String,dynamic> p)async{final fields=await _showFields(context,title:'تعديل رصيد ${p['display_name']}',fields:const [_FieldSpec('currency','نوع الرصيد: coins / gems / xp',initial:'coins',required:true),_FieldSpec('amount','القيمة: موجب للمنح وسالب للخصم',initial:'100',required:true),_FieldSpec('reason','سبب التعديل (3–250 حرفاً)',required:true,multiline:true)]);if(fields==null)return;final currency=fields['currency']!.trim();final amount=int.tryParse(fields['amount']!.trim());final reason=fields['reason']!.trim();if (!const {'coins', 'gems', 'xp'}.contains(currency) || amount == null || amount == 0 || amount.abs() > 1000000 || reason.length < 3 || reason.length > 250) { _message('راجع نوع الرصيد والقيمة والسبب.', error: true); return; }try{await _adminApiPost('/api/v1/admin/wallet/adjust',{'playerId':p['id'],'currency':currency,'amount':amount,'reason':reason,'requestId':_newUuid()});await _load();_message('تم تعديل الرصيد وتسجيل العملية.');}catch(error){_message(_friendly(error),error:true);}}
-  @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const _SectionHeading(title:'ملفات اللاعبين',subtitle:'عرض الملفات والأرصدة. إجراءات التعديل تمر عبر الخادم وتُسجّل في سجل التدقيق.'),TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),labelText:'بحث باسم اللاعب'),onChanged:(v)=>setState(() {_search=v.trim().toLowerCase();})),if(_loading)const LinearProgressIndicator(),if(_error!=null)_InfoPanel(message:_error!,warning:true),..._players.where((p)=>'${p['display_name']}'.toLowerCase().contains(_search)).map((p){final w=_wallets[p['id']]??{};return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('${p['display_name']}',style:const TextStyle(fontWeight:FontWeight.w900))),_StatusChip(status:p['is_active']==true?'نشط':'معطل')]),Text('${p['player_kind']=='child'?'ملف طفل':'ملف بالغ'} · العمر: ${p['age_band']??'غير محدد'} · ${('${p['id']}').substring(0,8)}',style:const TextStyle(color:AbqariColors.muted,fontSize:11)),Wrap(spacing:12,children:[Text('🪙 ${w['coins_balance']??0}'),Text('💎 ${w['gems_balance']??0}'),Text('XP ${w['xp_balance']??0}')]),if(widget.canManage)Wrap(children:[TextButton(onPressed:()=>_setActive(p),child:Text(p['is_active']==true?'تعطيل':'إعادة تفعيل')),TextButton(onPressed:()=>_adjust(p),child:const Text('تعديل الرصيد'))])])));} ),const _InfoPanel(message:'تعطيل ملف اللاعب لا يحذف تقدمه أو محفظته. تعديل الرصيد يحتاج API_BASE_URL وخادم Node.js متاحاً.') ]));
+  Future<void> _setActive(Map<String,dynamic> p) async {
+    final active = p['is_active'] != true;
+    final reason = await _showFields(
+      context,
+      title: active ? 'إعادة تفعيل اللاعب' : 'تعطيل اللاعب',
+      fields: const [_FieldSpec('reason', 'سبب التغيير (3–250 حرفاً)', required: true, multiline: true)],
+    );
+    if (reason == null) return;
+    final value = reason['reason']!.trim();
+    if (value.length < 3 || value.length > 250) {
+      _message('اكتب سبباً بين 3 و250 حرفاً.', error: true);
+      return;
+    }
+    try {
+      await Supabase.instance.client.rpc(
+        'alabqari_admin_set_player_active',
+        params: {'p_player_id': p['id'], 'p_is_active': active, 'p_reason': value},
+      );
+      await _load();
+      _message(active ? 'تم تفعيل الملف.' : 'تم تعطيل الملف مع الاحتفاظ بتقدمه.');
+    } catch (error) {
+      _message(_friendly(error), error: true);
+    }
+  }
+
+  Future<void> _adjust(Map<String,dynamic> p) async {
+    final fields = await _showFields(
+      context,
+      title: 'تعديل رصيد ${p['display_name']}',
+      fields: const [
+        _FieldSpec('currency', 'نوع الرصيد: coins / gems / xp', initial: 'coins', required: true),
+        _FieldSpec('amount', 'القيمة: موجب للمنح وسالب للخصم', initial: '100', required: true),
+        _FieldSpec('reason', 'سبب التعديل (3–250 حرفاً)', required: true, multiline: true),
+      ],
+    );
+    if (fields == null) return;
+    final currency = fields['currency']!.trim();
+    final amount = int.tryParse(fields['amount']!.trim());
+    final reason = fields['reason']!.trim();
+    if (!const {'coins', 'gems', 'xp'}.contains(currency) || amount == null || amount == 0 || amount.abs() > 1000000 || reason.length < 3 || reason.length > 250) {
+      _message('راجع نوع الرصيد والقيمة والسبب.', error: true);
+      return;
+    }
+    try {
+      await Supabase.instance.client.rpc(
+        'alabqari_admin_adjust_player_wallet',
+        params: {
+          'p_player_id': p['id'],
+          'p_currency': currency,
+          'p_amount': amount,
+          'p_reason': reason,
+          'p_request_id': _newUuid(),
+        },
+      );
+      await _load();
+      _message('تم تعديل الرصيد وتسجيل العملية في سجل التدقيق.');
+    } catch (error) {
+      _message(_friendly(error), error: true);
+    }
+  }
+  @override Widget build(BuildContext context)=>RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[const _SectionHeading(title:'ملفات اللاعبين',subtitle:'عرض ملفات اللاعبين والأرصدة. تُنفذ تغييرات الإدارة عبر Supabase RPC محمية وتُسجل في سجل التدقيق.'),TextField(decoration:const InputDecoration(prefixIcon:Icon(Icons.search),labelText:'بحث باسم اللاعب'),onChanged:(v)=>setState(() {_search=v.trim().toLowerCase();})),if(_loading)const LinearProgressIndicator(),if(_error!=null)_InfoPanel(message:_error!,warning:true),..._players.where((p)=>'${p['display_name']}'.toLowerCase().contains(_search)).map((p){final w=_wallets[p['id']]??{};return Card(child:Padding(padding:const EdgeInsets.all(12),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Row(children:[Expanded(child:Text('${p['display_name']}',style:const TextStyle(fontWeight:FontWeight.w900))),_StatusChip(status:p['is_active']==true?'نشط':'معطل')]),Text('لاعب · ${('${p['id']}').substring(0,8)}',style:const TextStyle(color:AbqariColors.muted,fontSize:11)),Wrap(spacing:12,children:[Text('🪙 ${w['coins_balance']??0}'),Text('💎 ${w['gems_balance']??0}'),Text('XP ${w['xp_balance']??0}')]),if(widget.canManage)Wrap(children:[TextButton(onPressed:()=>_setActive(p),child:Text(p['is_active']==true?'تعطيل':'إعادة تفعيل')),TextButton(onPressed:()=>_adjust(p),child:const Text('تعديل الرصيد'))])])));} ),const _InfoPanel(message:'تعطيل الملف لا يحذف تقدمه أو محفظته. عمليات الإدارة تستخدم Supabase RPC وتتحقق من دور المشرف داخل قاعدة البيانات.') ]));
 }
 
 class _StoreAdminTab extends StatefulWidget{const _StoreAdminTab({required this.canEdit});final bool canEdit;@override State<_StoreAdminTab> createState()=>_StoreAdminTabState();}
@@ -1782,50 +1849,6 @@ Future<Map<String,String>?> _showFields(BuildContext context,{required String ti
 }
 
 Future<bool> _confirm(BuildContext context,String title,String message)async=>await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(title:Text(title),content:Text(message),actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('تأكيد'))]))??false;
-
-Future<Map<String, dynamic>> _adminApiGet(String path) async {
-  // The app sends only the active user's short-lived Supabase access token.
-  // Privileged API authorization and database access remain server-side.
-  final base = AppConfig.apiBaseUrl.trim();
-  final baseUri = Uri.tryParse(base);
-  if (baseUri == null || baseUri.scheme != 'https' || baseUri.host.isEmpty) {
-    throw StateError('أضف رابط خادم Node.js الصحيح عبر HTTPS في API_BASE_URL داخل Codemagic.');
-  }
-  final token = Supabase.instance.client.auth.currentSession?.accessToken;
-  if (token == null) throw StateError('انتهت جلسة المشرف. سجّل الدخول مجدداً.');
-  final uri = Uri.parse('${base.replaceFirst(RegExp(r'/+$'), '')}$path');
-  final response = await http.get(
-    uri,
-    headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
-  ).timeout(const Duration(seconds: 20));
-  Map<String, dynamic> body;
-  try {
-    body = Map<String, dynamic>.from(jsonDecode(response.body) as Map);
-  } catch (_) {
-    body = {};
-  }
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    throw StateError(body['error']?.toString() ?? 'فشل الخادم برمز ${response.statusCode}.');
-  }
-  return body;
-}
-
-Future<Map<String,dynamic>> _adminApiPost(String path,Map<String,dynamic> payload)async{
-  // API_BASE_URL is intentionally retained for sensitive admin actions only;
-  // the app never sends a service-role key from the client.
-  // ignore: deprecated_member_use
-  final base=AppConfig.apiBaseUrl.trim();
-  final baseUri=Uri.tryParse(base);
-  if(baseUri==null||baseUri.scheme!='https'||baseUri.host.isEmpty)throw StateError('أضف رابط خادم Node.js الصحيح عبر HTTPS في API_BASE_URL داخل Codemagic.');
-  final token=Supabase.instance.client.auth.currentSession?.accessToken;
-  if(token==null)throw StateError('انتهت جلسة المشرف. سجّل الدخول مجدداً.');
-  final uri=Uri.parse('${base.replaceFirst(RegExp(r'/+$'),'')}$path');
-  final response=await http.post(uri,headers:{'Authorization':'Bearer $token','Content-Type':'application/json'},body:jsonEncode(payload)).timeout(const Duration(seconds:20));
-  Map<String,dynamic> body;
-  try{body=Map<String,dynamic>.from(jsonDecode(response.body) as Map);}catch(_){body={};}
-  if(response.statusCode<200||response.statusCode>=300)throw StateError(body['error']?.toString()??'فشل الخادم برمز ${response.statusCode}.');
-  return body;
-}
 
 String _newUuid(){final r=math.Random.secure();final b=List<int>.generate(16,(_)=>r.nextInt(256));b[6]=(b[6]&0x0f)|0x40;b[8]=(b[8]&0x3f)|0x80;final h=b.map((v)=>v.toRadixString(16).padLeft(2,'0')).join();return '${h.substring(0,8)}-${h.substring(8,12)}-${h.substring(12,16)}-${h.substring(16,20)}-${h.substring(20)}';}
 T? _firstOrNull<T>(Iterable<T> values) { for (final value in values) { return value; } return null; }
