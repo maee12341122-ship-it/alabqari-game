@@ -7,11 +7,9 @@ import 'ads_service.dart';
 import 'app_config.dart';
 import 'app_settings.dart';
 import 'auth_recovery.dart';
-import 'firebase_config.dart';
-import 'push_notification_service.dart';
 
 /// Starts remote/optional services after the first local screen is visible.
-/// The bundled game and durable local database never wait for Supabase/Firebase.
+/// The bundled game and durable local database never wait for Supabase.
 class AppBootstrap {
   AppBootstrap._();
 
@@ -23,7 +21,6 @@ class AppBootstrap {
     if (_started) return;
     _started = true;
     unawaited(_loadSettings());
-    unawaited(_initializeFirebase());
     if (AppConfig.supabaseConfigured) {
       unawaited(_initializeSupabase());
     } else {
@@ -39,18 +36,6 @@ class AppBootstrap {
       );
     } catch (_) {
       // Device preferences never block gameplay.
-    }
-    revision.value++;
-  }
-
-  static Future<void> _initializeFirebase() async {
-    if (!AbqariFirebaseConfig.isConfigured) return;
-    try {
-      await PushNotificationService.instance
-          .initialize()
-          .timeout(const Duration(seconds: 6), onTimeout: () => false);
-    } catch (error) {
-      debugPrint('Firebase messaging is unavailable during startup: $error');
     }
     revision.value++;
   }
