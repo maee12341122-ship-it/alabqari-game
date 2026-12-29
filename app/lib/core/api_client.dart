@@ -39,19 +39,17 @@ class ApiClient {
     };
     final cooldownMatch = RegExp(r'level_cooldown_active:(\d+)')
         .firstMatch(error.message);
-    final userMessage = error.message.contains('social_features_disabled_by_parent')
-        ? 'تحتاج هذه الميزة إلى موافقة ولي الأمر من إعدادات الأسرة والحماية.'
-        : error.message.contains('level_cooldown_active')
-            ? 'انتظر انتهاء وقت الاستراحة القصير ثم حاول مجدداً.'
-            : error.message.contains('insufficient_coins')
-                ? 'رصيد العملات غير كافٍ.'
-                : switch (code) {
-                    '28000' => 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.',
-                    '42501' => 'لا تملك صلاحية تنفيذ هذه العملية حالياً.',
-                    'P0002' => 'المحتوى المطلوب غير متاح حالياً.',
-                    'P0001' => 'طلبات كثيرة خلال وقت قصير. حاول بعد قليل.',
-                    _ => 'تعذر تنفيذ العملية حالياً. تحقق من الاتصال وحاول مجدداً.',
-                  };
+    final userMessage = error.message.contains('level_cooldown_active')
+        ? 'انتظر انتهاء وقت الاستراحة القصير ثم حاول مجدداً.'
+        : error.message.contains('insufficient_coins')
+            ? 'رصيد العملات غير كافٍ.'
+            : switch (code) {
+                '28000' => 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.',
+                '42501' => 'لا تملك صلاحية تنفيذ هذه العملية حالياً.',
+                'P0002' => 'المحتوى المطلوب غير متاح حالياً.',
+                'P0001' => 'طلبات كثيرة خلال وقت قصير. حاول بعد قليل.',
+                _ => 'تعذر تنفيذ العملية حالياً. تحقق من الاتصال وحاول مجدداً.',
+              };
     return ApiException(
       statusCode: statusCode,
       payload: {

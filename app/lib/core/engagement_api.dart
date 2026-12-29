@@ -29,9 +29,6 @@ class EngagementApi {
         const Duration(seconds: 15),
       );
     } on PostgrestException catch (error) {
-      if (error.message.contains('social_features_disabled_by_parent')) {
-        throw StateError('مشاركة الأطفال تحتاج موافقة ولي الأمر من إعدادات الحماية.');
-      }
       final message = error.message.contains('insufficient_coins')
           ? 'رصيد العملات غير كافٍ.'
           : error.message.contains('invalid_invite_code') ||
