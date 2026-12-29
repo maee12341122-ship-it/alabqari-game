@@ -104,6 +104,12 @@ void main() {
 
     await store.markOfflineAttemptSynced('request-1');
     expect(await store.pendingOfflineAttempts(userId: 'user-a'), isEmpty);
+    expect(await localDb.getBool('alabqari.local_task_claim.v1.account-player.daily_3_levels.2026-12-30'), isNull);
+    expect(await localDb.getString('alabqari.hints.v1.account-player.wallet'), isNull);
+    expect(await localDb.getString('alabqari.attempt_guard.v1.account-player.account-level'), isNull);
+    expect(await localDb.getString('alabqari.active_mascot.v1.account-player'), isNull);
+    expect(await localDb.getString('alabqari.attempt_guard_outbox.v1'),
+        '[{"request_id":"guest-failure","player_id":"guest"}]');
   });
 
   test('completed stage updates local progress and wallet without any cloud client', () async {
@@ -139,6 +145,13 @@ void main() {
     await store.setDisplayName('صاحب الحساب');
     await store.recordResult(level: accountLevel, score: 900, stars: 3);
     await store.saveGameSession(levelId: accountLevel.id, contentVersion: 1, startedAt: DateTime.now());
+    final localDb = LocalGameKeyValueStore.instance;
+    await localDb.setBool('alabqari.local_task_claim.v1.account-player.daily_3_levels.2026-12-30', true);
+    await localDb.setString('alabqari.hints.v1.account-player.wallet', '{"hearts":2}');
+    await localDb.setString('alabqari.attempt_guard.v1.account-player.account-level', '{"mistakes":1}');
+    await localDb.setString('alabqari.active_mascot.v1.account-player', 'ocean_owl');
+    await localDb.setString('alabqari.attempt_guard_outbox.v1',
+      '[{"request_id":"account-failure","player_id":"account-player"},{"request_id":"guest-failure","player_id":"guest"}]');
     await store.enqueueOfflineAttempt({
       'request_id': 'account-request',
       'owner_user_id': 'user-a',
