@@ -447,7 +447,9 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _client;
     final playerId = _playerId;
     final isGuest = client?.auth.currentUser == null || playerId == null;
-    final controller = TextEditingController(text: _playerName ?? await _store.displayName());
+    final displayName = _playerName ?? await _store.displayName();
+    if (!mounted) return;
+    final controller = TextEditingController(text: displayName);
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
