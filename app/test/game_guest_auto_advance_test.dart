@@ -104,6 +104,8 @@ void main() {
     expect(find.text('مرحلة 2'), findsOneWidget);
     expect(find.text('اختبار المرحلة الثانية'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 250));
 
     // GameScreen persists the result before it schedules this route transition.
     // LocalProgressStore has a separate offline persistence regression test.
@@ -156,6 +158,8 @@ void main() {
     expect(find.byType(GameModeTutorialDialog), findsOneWidget);
     expect(find.text('رفيقك يشرح لك'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 250));
   }, timeout: const Timeout(Duration(seconds: 45)));
 
 }
