@@ -1,6 +1,6 @@
 workflows:
   alabqari-complete-build:
-    name: AL ABQARI — Full Android + Web Build
+    name: العبقري الصغير — Android AAB + APK + Web
     max_build_duration: 120
     instance_type: mac_mini_m2
     working_directory: .
@@ -76,17 +76,20 @@ workflows:
           flutter build apk --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
           test -s build/app/outputs/flutter-apk/app-debug.apk
           test -s build/app/outputs/flutter-apk/app-release.apk
+          # Always produce an AAB artifact. With the permanent upload keystore
+          # configured, it is release-signed for Play Console. Otherwise Gradle
+          # uses its debug key and the AAB is QA-only, not Play-uploadable.
           if [[ -n "${CM_KEYSTORE_PATH:-}" && -n "${CM_KEYSTORE_PASSWORD:-}" && -n "${CM_KEY_ALIAS:-}" && -n "${CM_KEY_PASSWORD:-}" ]]; then
-            flutter build appbundle --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
-            test -s build/app/outputs/bundle/release/app-release.aab
+            echo "AAB signing: permanent Codemagic keystore."
           else
-            echo "Google Play AAB skipped: permanent release keystore is not configured. APKs are built for installation and QA."
+            echo "::warning::No permanent Android keystore configured. AAB will be generated with the debug key for QA only; do not upload it to Google Play."
           fi
+          flutter build appbundle --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
+          test -s build/app/outputs/bundle/release/app-release.aab
+          ls -lh build/app/outputs/bundle/release/app-release.aab
       - name: Build Flutter Web
         script: |
           set -euo pipefail
-          cd app
-          cd ..
           cd app
           flutter build web --release --web-content-hash --base-href=/ \
             --dart-define=SUPABASE_URL="${SUPABASE_URL:-}" \
