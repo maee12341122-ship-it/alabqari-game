@@ -2604,7 +2604,9 @@ class _MazeGamePanelState extends State<MazeGamePanel> {
     _path.add(_start);
     for (final cell in widget.initialPath.skip(1)) {
       if (cell < 0 || cell >= _size * _size || !_adjacent(_path.last, cell) ||
-          _hasWall(_path.last, cell) || _path.contains(cell)) break;
+          _hasWall(_path.last, cell) || _path.contains(cell)) {
+        break;
+      }
       _path.add(cell);
       if (cell == _goal) break;
     }
