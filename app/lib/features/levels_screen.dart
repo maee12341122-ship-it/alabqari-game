@@ -865,6 +865,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 key: ValueKey(widget.level.id),
                 content: content,
                 hintStage: _hintStage,
+                initialHintApplied: _sessionEngineState['hint_applied'] == true,
                 initialTiles: (_sessionEngineState['tiles'] as List? ?? const [])
                     .whereType<num>().map((value) => value.toInt()).toList(),
                 initialMoves: (_sessionEngineState['moves'] as num?)?.toInt() ?? 0,
