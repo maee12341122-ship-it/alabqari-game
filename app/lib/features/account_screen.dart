@@ -19,6 +19,7 @@ import '../widgets/mascot_3d_preview.dart';
 import 'achievements_screen.dart';
 import 'levels_screen.dart';
 import 'settings_screen.dart';
+import 'privacy_policy_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -853,6 +854,17 @@ class _AccountScreenState extends State<AccountScreen> {
               const SizedBox(height: 12),
               _AccountMessage(_message!, isError: _error),
             ],
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined, color: AbqariColors.turquoise),
+                title: const Text('سياسة الخصوصية', style: TextStyle(fontWeight: FontWeight.w900)),
+                subtitle: const Text('كيف نعالج بيانات حسابك وتقدمك.'),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                ),
+              ),
+            ),
             if (user != null) ...[
               Card(
                 child: ListTile(
