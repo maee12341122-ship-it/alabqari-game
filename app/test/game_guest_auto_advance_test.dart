@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
+import 'package:alabqari/core/app_settings.dart';
+
 import 'package:alabqari/core/local_game_database.dart';
 import 'package:alabqari/core/local_progress_store.dart';
 import 'package:alabqari/core/models.dart';
@@ -19,6 +21,9 @@ void main() {
     await LocalGameDatabase.installInMemoryForTest();
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
+    // Widget tests run without native audio and haptic platform channels.
+    await AppSettingsController.instance.setSoundEnabled(false);
+    await AppSettingsController.instance.setHapticsEnabled(false);
     store = LocalProgressStore();
     await store.setActivePlayerId(null);
     await LocalGameKeyValueStore.instance.setBool(
@@ -32,10 +37,6 @@ void main() {
 
   testWidgets('guest completion saves progress and auto-advances without Auth',
       (tester) async {
-    addTearDown(() async {
-      await tester.pumpWidget(const SizedBox.shrink());
-      await tester.pump(const Duration(milliseconds: 250));
-    });
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -105,8 +106,16 @@ void main() {
     expect(find.text('اختبار المرحلة الثانية'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
 
-    final saved = await store.progressFor(first.id);
+    // The store uses async Sembast work; let it complete outside the widget
+    // test fake-async clock before reading the saved completion snapshot.
+    // ignore: avoid_print
+    print('[guest-auto-advance] reading saved progress');
+    final saved = await tester.runAsync(() => store.progressFor(first.id));
+    // ignore: avoid_print
+    print('[guest-auto-advance] saved progress read complete');
     expect(saved?.completed, isTrue);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 250));
   }, timeout: const Timeout(Duration(minutes: 2)));
   testWidgets('game tutorial remains visible with the floating companion layer',
       (tester) async {
@@ -160,6 +169,8 @@ void main() {
     expect(find.byType(GameModeTutorialDialog), findsOneWidget);
     expect(find.text('رفيقك يشرح لك'), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 250));
   }, timeout: const Timeout(Duration(minutes: 2)));
 
 }
