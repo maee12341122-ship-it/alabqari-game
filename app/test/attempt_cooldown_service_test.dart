@@ -1,6 +1,4 @@
-@Timeout(Duration(minutes: 2))
 import 'package:flutter_test/flutter_test.dart';
-import 'package:test/test.dart' show Timeout;
 import 'package:alabqari/core/attempt_cooldown_service.dart';
 import 'package:alabqari/core/local_game_database.dart';
 
@@ -13,7 +11,8 @@ void main() {
     print('[attempt-cooldown] in-memory database ready');
   });
 
-  test('two failed actions start a 30-second level cooldown', () async {
+  group('Attempt cooldown service', () {
+    test('two failed actions start a 30-second level cooldown', () async {
     final service = AttemptCooldownService.instance;
 
     // ignore: avoid_print
@@ -41,7 +40,7 @@ void main() {
     expect(remaining, inInclusiveRange(1, 30));
   });
 
-  test('cooldown state is isolated by player and level', () async {
+    test('cooldown state is isolated by player and level', () async {
     final service = AttemptCooldownService.instance;
     await service.registerMistake(playerId: 'player-a', levelId: 'level-1');
     await service.registerMistake(playerId: 'player-a', levelId: 'level-1');
@@ -56,7 +55,7 @@ void main() {
     );
   });
 
-  test('successful local completion resets the mistake counter for that level', () async {
+    test('successful local completion resets the mistake counter for that level', () async {
     final service = AttemptCooldownService.instance;
     await service.registerMistake(playerId: 'player-a', levelId: 'level-reset');
     await service.reset(playerId: 'player-a', levelId: 'level-reset');
@@ -67,7 +66,7 @@ void main() {
     );
   });
 
-  test('offline failed answers are queued once with stable request IDs until acknowledged', () async {
+    test('offline failed answers are queued once with stable request IDs until acknowledged', () async {
     final service = AttemptCooldownService.instance;
   
     final first = await service.registerMistakeWithReceipt(
@@ -127,5 +126,6 @@ void main() {
     await service.retryFailedEvent(second.requestId!);
     final resetRetry = await service.eventsFor('player-a');
     expect(resetRetry.firstWhere((row) => row['request_id'] == second.requestId)['status'], 'pending');
-  });
+    }, timeout: const Timeout(Duration(minutes: 2)));
+  }, timeout: const Timeout(Duration(minutes: 2)));
 }
