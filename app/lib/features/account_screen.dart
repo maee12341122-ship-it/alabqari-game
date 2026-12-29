@@ -801,7 +801,7 @@ class _AccountScreenState extends State<AccountScreen> {
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
           children: [
             if (user == null) ...[
-              _sectionHeading('ربط تقدمك بالبريد', subtitle: 'احفظ تقدمك على حسابك واستعده عند تغيير الجهاز.'),
+              _sectionHeading('تسجيل الدخول أو إنشاء حساب', subtitle: 'أدخل بريدك لإرسال رمز التحقق وربط تقدمك واستعادته على جهاز آخر.'),
               if (!AppConfig.supabaseConfigured)
                 const _AccountMessage('خدمة الحساب غير متاحة حالياً. يمكنك اللعب وحفظ تقدمك على هذا الجهاز.'),
               TextField(
