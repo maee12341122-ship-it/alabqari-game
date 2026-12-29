@@ -198,8 +198,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     final wallet = await _store.wallet();
     final progress = await _store.allProgress();
     final streak = await _store.streakDays();
-    final displayName = await _store.displayName();
-    final isGuestPlayer = !AppConfig.supabaseConfigured || Supabase.instance.client.auth.currentUser == null;
+    var displayName = await _store.displayName();
+    var isGuestPlayer = true;
+    try {
+      final user = AppConfig.supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
+      isGuestPlayer = user == null;
+      final playerId = await _store.activePlayerId();
+      if (user != null && playerId != null) {
+        final profile = await Supabase.instance.client.from('player_profiles').select('display_name').eq('id', playerId).maybeSingle().timeout(const Duration(seconds: 5));
+        final remoteName = profile?['display_name']?.toString().trim();
+        if (remoteName != null && remoteName.isNotEmpty) {
+          displayName = remoteName;
+          await _store.setDisplayName(remoteName);
+        }
+      }
+    } catch (_) {
+      // The last locally cached player name remains visible offline.
+    }
     final catalog = _publishedCatalogOverride ?? await _catalogFuture;
     final currentLevels = catalog.worlds.expand((world) => world.levels);
     final completed = currentLevels.where((level) => _isCompleted(level, progress)).length;
