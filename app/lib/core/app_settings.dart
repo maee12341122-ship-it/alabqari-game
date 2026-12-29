@@ -176,6 +176,10 @@ class AppFeedback {
 }
 
 
+/// Lets screens refresh after a sequence of automatically replaced game routes.
+final RouteObserver<PageRoute<dynamic>> appRouteObserver =
+    RouteObserver<PageRoute<dynamic>>();
+
 /// Plays one quiet exit cue whenever the app navigator pops a route.
 /// This also covers Android system-back gestures and modal dismissals.
 class AppFeedbackNavigatorObserver extends NavigatorObserver {
