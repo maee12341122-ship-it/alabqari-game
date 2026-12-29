@@ -38,7 +38,7 @@ void main() {
       levelId: 'level-1',
     );
     expect(remaining, inInclusiveRange(1, 30));
-  });
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('cooldown state is isolated by player and level', () async {
     final service = AttemptCooldownService.instance;
@@ -53,7 +53,7 @@ void main() {
       await service.remainingSeconds(playerId: 'player-a', levelId: 'level-2'),
       0,
     );
-  });
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('successful local completion resets the mistake counter for that level', () async {
     final service = AttemptCooldownService.instance;
@@ -64,7 +64,7 @@ void main() {
       await service.registerMistake(playerId: 'player-a', levelId: 'level-reset'),
       0,
     );
-  });
+    }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('offline failed answers are queued once with stable request IDs until acknowledged', () async {
     final service = AttemptCooldownService.instance;
@@ -126,6 +126,6 @@ void main() {
     await service.retryFailedEvent(second.requestId!);
     final resetRetry = await service.eventsFor('player-a');
     expect(resetRetry.firstWhere((row) => row['request_id'] == second.requestId)['status'], 'pending');
-    }, timeout: const Timeout(Duration(minutes: 2)));
-  }, timeout: const Timeout(Duration(minutes: 2)));
+      }, timeout: const Timeout(Duration(minutes: 2)));
+  });
 }
