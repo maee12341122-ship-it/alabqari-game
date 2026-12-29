@@ -1,7 +1,6 @@
+@Timeout(Duration(minutes: 2))
 import 'package:flutter_test/flutter_test.dart';
 import 'package:test/test.dart' show Timeout;
-
-@Timeout(Duration(minutes: 2))
 import 'package:alabqari/core/attempt_cooldown_service.dart';
 import 'package:alabqari/core/local_game_database.dart';
 
