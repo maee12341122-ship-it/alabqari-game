@@ -301,7 +301,7 @@ class _FloatingMascotCompanionState extends State<FloatingMascotCompanion>
                                   : Image.asset(
                                       image,
                                       fit: BoxFit.contain,
-                                      errorBuilder: (_, __, ___) =>
+                                      errorBuilder: (_, _, _) =>
                                           const Center(
                                         child: Text(
                                           '🦉',
