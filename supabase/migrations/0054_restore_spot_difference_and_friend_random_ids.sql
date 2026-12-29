@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION public.alabqari_submit_attempt(p_attempt_id uuid, p_a
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare
   v_user uuid := auth.uid();
   v_session public.attempt_sessions%rowtype;
@@ -173,7 +173,7 @@ CREATE OR REPLACE FUNCTION public.alabqari_create_friend_challenge_v2(p_player_i
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare
   v_user uuid;
   v_kind text;
@@ -241,7 +241,7 @@ CREATE OR REPLACE FUNCTION public.alabqari_create_friend_challenge(p_player_id u
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare v_user uuid; v_kind text; v_social boolean := false; v_level public.game_levels%rowtype; v_code text; v_row public.friend_challenges%rowtype;
 begin
   v_user:=public.alabqari_assert_owned_player(p_player_id);
@@ -266,7 +266,7 @@ CREATE OR REPLACE FUNCTION public.alabqari_my_friend_code(p_player_id uuid)
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO ''
-AS $function$;
+AS $function$
 declare v_code text;
 begin
   perform public.alabqari_assert_owned_player(p_player_id);
