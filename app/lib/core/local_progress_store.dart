@@ -71,7 +71,8 @@ class LocalProgressStore {
       {'task_key':'weekly_10_levels','title_ar':'أسبوع الإنجاز','description_ar':'أكمل 10 مراحل مختلفة هذا الأسبوع.','period':'weekly','target_count':10,'reward_coins':90,'reward_xp':160},
       {'task_key':'weekly_20_levels','title_ar':'تحدي الأسبوع','description_ar':'أكمل 20 مرحلة مختلفة هذا الأسبوع.','period':'weekly','target_count':20,'reward_coins':180,'reward_xp':300},
     ];
-    return definitions.map((task) {
+    final result = <Map<String, dynamic>>[];
+    for (final task in definitions) {
       final daily = task['period'] == 'daily';
       final start = daily ? today : weekStart;
       final ids = rows.where((row) {
@@ -82,9 +83,12 @@ class LocalProgressStore {
       }).map((row) => row['level_id']?.toString() ?? '').where((id) => id.isNotEmpty).toSet();
       final periodStart = key(start);
       final claimKey = 'alabqari.local_task_claim.v1.$scope.${task['task_key']}.$periodStart';
-      return {...task, 'progressId': null, 'periodStart': periodStart, 'progressCount': ids.length,
-        'completed': ids.length >= (task['target_count'] as int), 'claimed': _prefs.getBool(claimKey) == true, 'local': true};
-    }).toList(growable: false);
+      final claimed = await _prefs.getBool(claimKey) == true;
+      result.add({...task, 'progressId': null, 'periodStart': periodStart, 'progressCount': ids.length,
+        'completed': ids.length >= (task['target_count'] as int), 'claimed': claimed,
+        'local': true, 'localClaimAllowed': scope == 'guest'});
+    }
+    return result;
   }
 
   Future<bool> claimLocalTask(Map<String, dynamic> task) async {
