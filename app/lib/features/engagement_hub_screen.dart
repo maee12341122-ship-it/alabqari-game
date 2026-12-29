@@ -148,7 +148,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<List<Map<String, dynamic>>> _attachFriendCompanions(dynamic rawRows) async {
-    if (rawRows is! List) return <Map<String, dynamic>>[];
+    if (rawRows is! List) {
+      return <Map<String, dynamic>>[];
+    }
     return rawRows.whereType<Map>().map((raw) {
       final row = Map<String, dynamic>.from(raw);
       // The authenticated friend-list RPC resolves the selected public avatar.
@@ -1025,21 +1027,29 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('حدد نوع التحدي الذي ستلعبانه:'),
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'level',
+                RadioGroup<String>(
                   groupValue: scope,
-                  title: const Text('مرحلة واحدة'),
-                  subtitle: const Text('يقارن أفضل نتيجة في لغز واحد.'),
-                  onChanged: (value) => setDialogState(() => scope = value!),
-                ),
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'world',
-                  groupValue: scope,
-                  title: const Text('عالم كامل'),
-                  subtitle: const Text('أكملوا مراحل العالم واجمعوا النقاط.'),
-                  onChanged: (value) => setDialogState(() => scope = value!),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => scope = value);
+                    }
+                  },
+                  child: Column(
+                    children: [
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'level',
+                        title: const Text('مرحلة واحدة'),
+                        subtitle: const Text('يقارن أفضل نتيجة في لغز واحد.'),
+                      ),
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'world',
+                        title: const Text('عالم كامل'),
+                        subtitle: const Text('أكملوا مراحل العالم واجمعوا النقاط.'),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 if (scope == 'level')
