@@ -35,6 +35,26 @@ void main() {
     expect(restored?['friend_challenge_id'], 'challenge-1');
   });
 
+  test('guest display name is stored locally', () async {
+    await store.setDisplayName('العبقري الصغير');
+    expect(await store.displayName(), 'العبقري الصغير');
+  });
+
+  test('offline task rewards are local, period-scoped, and claimed once', () async {
+    for (var index = 0; index < 3; index++) {
+      final level = GameLevel(id: 'task-level-$index', number: index + 1, title: 'مرحلة $index', difficulty: 'easy', content: const {'kind': 'choice'});
+      await store.recordResult(level: level, score: 500, stars: 1);
+    }
+    final tasks = await store.localTaskSnapshot();
+    final task = tasks.firstWhere((row) => row['task_key'] == 'daily_3_levels');
+    expect(task['progressCount'], 3);
+    expect(task['completed'], isTrue);
+    expect(await store.claimLocalTask(task), isTrue);
+    expect(await store.claimLocalTask(task), isFalse);
+    final updated = await store.localTaskSnapshot();
+    expect(updated.firstWhere((row) => row['task_key'] == 'daily_3_levels')['claimed'], isTrue);
+  });
+
   test('offline attempt outbox is idempotent and isolated by authenticated owner', () async {
     final row = <String, dynamic>{
       'request_id': 'request-1',
