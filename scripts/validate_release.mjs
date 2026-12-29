@@ -460,7 +460,7 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 56, `expected 56 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 57, `expected 57 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, audit, and retained legacy notification-history migrations must remain ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -479,9 +479,10 @@ assert(migrations[52].startsWith('0053_remove_guardian_requirements.sql'), 'stan
 assert(migrations[53].startsWith('0054_restore_spot_difference_and_friend_random_ids.sql'), 'spot-difference and crypto RPC repair must be 0054');
 assert(migrations[54].startsWith('0055_friend_list_safe_companion_avatar.sql'), 'friend companion avatar RPC must be 0055');
 assert(migrations[55].startsWith('0056_reconcile_logic_stage_85_uuid.sql'), 'logic stage 85 UUID reconciliation must be 0056');
+assert(migrations[56].startsWith('0057_tighten_internal_auth_function_grants.sql'), 'internal auth and trigger grants must be tightened in 0057');
 const migrationVersions = migrations.map((name) => name.slice(0, 4));
-assert(new Set(migrationVersions).size === 56, 'migration version prefixes must be unique across all 56 migrations');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0056');
+assert(new Set(migrationVersions).size === 57, 'migration version prefixes must be unique across all 57 migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0057');
 const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
 assert(offlineMigrationSql.includes('alabqari_my_friend_code') && offlineMigrationSql.includes('alabqari_send_friend_request') && offlineMigrationSql.includes('alabqari_friend_list'), 'friend code, request, and friend list RPCs must be present');
@@ -498,6 +499,12 @@ const friendAvatarSql = fs.readFileSync(path.join(migrationsDir, migrations[54])
 assert(friendAvatarSql.includes("ps.active_cosmetics->>'avatar'") && friendAvatarSql.includes('left join public.player_settings ps'), 'migration 0055 must return the selected avatar only through the relationship-scoped friend RPC');
 const stage85UuidSql = fs.readFileSync(path.join(migrationsDir, migrations[55]), 'utf8');
 assert(stage85UuidSql.includes('f41737d3-fa9c-5dac-a4a8-44a5704b01e1') && stage85UuidSql.includes('f41737d3-9ca9-5dac-a4a8-44a5704b01e1') && stage85UuidSql.includes('level_content') && stage85UuidSql.includes('level_hints'), 'migration 0056 must reconcile the live stage ID while preserving content and hints');
+const authHardeningSql = fs.readFileSync(path.join(migrationsDir, migrations[56]), 'utf8');
+for (const triggerFunction of ['apply_friend_challenge_result', 'apply_level_engagement', 'bootstrap_player_profile', 'handle_new_auth_user', 'seed_level_hints_for_new_content']) {
+  assert(authHardeningSql.includes(`revoke all on function public.${triggerFunction}()`), `migration 0057 must revoke direct RPC execution of ${triggerFunction}`);
+}
+assert(authHardeningSql.includes('revoke all on function public.has_admin_role(public.admin_role[])') && authHardeningSql.includes('grant execute on function public.has_admin_role(public.admin_role[])') && authHardeningSql.includes('revoke all on function public.owns_player(uuid)') && authHardeningSql.includes('grant execute on function public.owns_player(uuid)'), 'migration 0057 must retain authenticated RLS helper access while removing anonymous access');
+assert(authHardeningSql.includes('(select auth.uid())'), 'migration 0057 must use statement-scoped auth.uid() in RLS policies');
 const bundledCatalog = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/levels.json'), 'utf8'));
 const logicLevel85 = bundledCatalog.worlds.find((world) => world.slug === 'logic')?.levels.find((level) => level.level_number === 85);
 assert(logicLevel85?.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1', 'logic stage 85 must use the Supabase level UUID');
