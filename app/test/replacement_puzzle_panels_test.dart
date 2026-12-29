@@ -49,7 +49,11 @@ void main() {
     await tester.tap(slots.at(1));
     await tester.tap(slots.at(2));
     await tester.tap(slots.at(3));
-    await tester.pumpAndSettle();
+    // Completion intentionally shows an indeterminate spinner while the
+    // parent handles the result, so pumpAndSettle would never become idle.
+    // Advance beyond Jigsaw's 160 ms completion delay instead.
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
 
     expect(submittedAnswer, '4821');
     expect(submittedMoves, 2);
