@@ -148,77 +148,14 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<List<Map<String, dynamic>>> _attachFriendCompanions(dynamic rawRows) async {
-    final rows = rawRows is List
-        ? rawRows
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
-            .toList()
-        : <Map<String, dynamic>>[];
-    final playerIds = <String>{};
-    for (final row in rows) {
-      final rawId = row['playerId'] ??
-          row['friendPlayerId'] ??
-          row['requesterPlayerId'] ??
-          row['senderPlayerId'] ??
-          row['recipientPlayerId'];
-      final id = rawId?.toString().trim();
-      if (id != null && id.isNotEmpty) playerIds.add(id);
-    }
-    if (playerIds.isEmpty || !AppConfig.supabaseConfigured) return rows;
-
-    final avatarByPlayer = <String, String>{};
-    final profilesByPlayer = <String, String>{};
-    final settingsByPlayer = <String, Map<String, dynamic>>{};
-    try {
-      final profiles = await Supabase.instance.client
-          .from('player_profiles')
-          .select('id,avatar_key')
-          .inFilter('id', playerIds.toList());
-      for (final profile in profiles) {
-        final id = profile['id']?.toString();
-        final key = profile['avatar_key']?.toString();
-        if (id != null && key != null && key.trim().isNotEmpty) {
-          profilesByPlayer[id] = key;
-        }
-      }
-    } catch (_) {
-      // Profile pictures are optional and follow the existing friend RLS policy.
-    }
-    try {
-      final settings = await Supabase.instance.client
-          .from('player_settings')
-          .select('player_id,active_cosmetic_key,active_cosmetics')
-          .inFilter('player_id', playerIds.toList());
-      for (final setting in settings) {
-        final id = setting['player_id']?.toString();
-        if (id != null) settingsByPlayer[id] = Map<String, dynamic>.from(setting);
-      }
-    } catch (_) {
-      // A profile avatar remains a safe fallback if cosmetic settings are hidden.
-    }
-
-    for (final row in rows) {
-      final rawId = row['playerId'] ??
-          row['friendPlayerId'] ??
-          row['requesterPlayerId'] ??
-          row['senderPlayerId'] ??
-          row['recipientPlayerId'];
-      final id = rawId?.toString();
-      if (id == null || id.isEmpty) continue;
-      final setting = settingsByPlayer[id];
-      final activeCosmetics = setting?['active_cosmetics'];
-      final slotAvatar = activeCosmetics is Map
-          ? activeCosmetics['avatar']?.toString()
-          : null;
-      final selected = setting?['active_cosmetic_key']?.toString() ??
-          slotAvatar ??
-          profilesByPlayer[id];
-      if (selected != null && selected.isNotEmpty) {
-        avatarByPlayer[id] = selected;
-      }
-      row['avatarKey'] ??= avatarByPlayer[id];
-    }
-    return rows;
+    if (rawRows is! List) return <Map<String, dynamic>>[];
+    return rawRows.whereType<Map>().map((raw) {
+      final row = Map<String, dynamic>.from(raw);
+      // The authenticated friend-list RPC resolves the selected public avatar.
+      // Do not query another player's private RLS-protected settings here.
+      row['avatarKey'] ??= row['avatar_key'] ?? row['activeCosmeticKey'];
+      return row;
+    }).toList(growable: false);
   }
 
   Widget _friendMascotAvatar(
