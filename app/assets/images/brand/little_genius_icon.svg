@@ -9,7 +9,7 @@
  <radialGradient id="glow"><stop stop-color="#FFFAC2"/><stop offset=".42" stop-color="#FFD53F"/><stop offset="1" stop-color="#FF9C00" stop-opacity="0"/></radialGradient>
  <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="18"/><feOffset dy="18"/><feComponentTransfer><feFuncA type="linear" slope=".4"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 </defs>
-<rect width="1024" height="1024" rx="220" fill="url(#bg)"/>
+<rect width="1024" height="1024" fill="url(#bg)"/>
 <path d="M0 700 Q230 580 420 730 T1024 670 V1024 H0Z" fill="#00B8C4" opacity=".24"/>
 <path d="M0 850 Q260 740 500 870 T1024 810 V1024 H0Z" fill="#071D55" opacity=".42"/>
 <circle cx="830" cy="230" r="170" fill="url(#glow)"/>
