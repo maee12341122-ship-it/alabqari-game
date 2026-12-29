@@ -59,7 +59,7 @@ fi
 
 web_index='web/index.html'
 if [[ -f "$web_index" ]]; then
-  sed -i.bak 's/<title>alabqari<\/title>/<title>العبقري | AL ABQARI<\/title>/' "$web_index"
+  sed -i.bak 's/<title>alabqari<\/title>/<title>العبقري الصغير | AL ABQARI<\/title>/' "$web_index"
   rm -f "${web_index}.bak"
 fi
 
