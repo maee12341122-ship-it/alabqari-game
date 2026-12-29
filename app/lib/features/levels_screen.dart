@@ -231,7 +231,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _applyHintStage(int stage) {
     if (!mounted || stage <= _hintStage) return;
-    setState(() => _hintStage = stage.clamp(0, 2).toInt());
+    setState(() => _hintStage = stage.clamp(0, 1).toInt());
     unawaited(_persistGameSession());
   }
 
