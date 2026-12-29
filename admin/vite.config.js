@@ -12,6 +12,7 @@ export default defineConfig({
       input: {
         admin: fileURLToPath(new URL('./index.html', import.meta.url)),
         accountDeletion: fileURLToPath(new URL('./account-deletion.html', import.meta.url)),
+        privacyPolicy: fileURLToPath(new URL('./privacy-policy.html', import.meta.url)),
       },
     },
   },

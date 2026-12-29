@@ -134,8 +134,7 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> with RouteAware {
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final level = widget.world.levels[index];
                         final previous = index == 0 ? null : progress[widget.world.levels[index - 1].id];
-                        final previousLevel = index == 0 ? null : widget.world.levels[index - 1];
-                        final unlocked = widget.friendChallengeId != null || index == 0 || (previous?.completed == true && previous?.contentVersion == previousLevel?.contentVersion);
+                        final unlocked = widget.friendChallengeId != null || index == 0 || previous?.completed == true;
                         final result = progress[level.id];
                         final currentVersionResult = result?.contentVersion == level.contentVersion;
                         return _LevelTile(
@@ -232,7 +231,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
   void _applyHintStage(int stage) {
     if (!mounted || stage <= _hintStage) return;
-    setState(() => _hintStage = stage.clamp(0, 2).toInt());
+    setState(() => _hintStage = stage.clamp(0, 1).toInt());
     unawaited(_persistGameSession());
   }
 
@@ -259,7 +258,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         if (started != null && !started.isAfter(DateTime.now())) {
           _startedAt = started;
         }
-        _hintStage = ((saved['hint_stage'] as num?)?.toInt() ?? 0).clamp(0, 2);
+        _hintStage = ((saved['hint_stage'] as num?)?.toInt() ?? 0).clamp(0, 1);
         if (saved['engine_state'] is Map) {
           _sessionEngineState = Map<String, dynamic>.from(saved['engine_state'] as Map);
         }
@@ -714,16 +713,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 ),
               ),
             const SizedBox(height: 16),
-            if (kind != 'code_breaker') ...[
-              Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 10),
-              HintAssistant(
-                levelId: widget.level.id,
-                content: content,
-                onHintApplied: _applyHintStage,
-              ),
-              const SizedBox(height: 14),
-            ],
+            Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            HintAssistant(
+              levelId: widget.level.id,
+              content: content,
+              onHintApplied: _applyHintStage,
+            ),
+            const SizedBox(height: 14),
             const SizedBox(height: 20),
             if (kind == 'memory')
               MemoryGamePanel(
@@ -867,6 +864,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
               JigsawGamePanel(
                 key: ValueKey(widget.level.id),
                 content: content,
+                hintStage: _hintStage,
+                initialHintApplied: _sessionEngineState['hint_applied'] == true,
                 initialTiles: (_sessionEngineState['tiles'] as List? ?? const [])
                     .whereType<num>().map((value) => value.toInt()).toList(),
                 initialMoves: (_sessionEngineState['moves'] as num?)?.toInt() ?? 0,

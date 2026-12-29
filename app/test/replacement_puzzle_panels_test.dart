@@ -12,7 +12,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  testWidgets('default jigsaw board starts visibly mixed and auto-completes', (tester) async {
+  testWidgets('default jigsaw board starts visibly mixed and requires confirmation', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -36,11 +36,15 @@ void main() {
     await swap(1, 3);
     await swap(2, 3);
     await tester.pump(const Duration(milliseconds: 200));
+    expect(completed, isFalse);
+    expect(find.text('تأكيد الصورة والمتابعة'), findsOneWidget);
+    await tester.tap(find.text('تأكيد الصورة والمتابعة'));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(completed, isTrue);
   });
 
-  testWidgets('jigsaw submits automatically when the final piece is placed', (tester) async {
+  testWidgets('jigsaw submits only after the player confirms the completed image', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -77,14 +81,62 @@ void main() {
     await tester.tap(slots.at(1));
     await tester.tap(slots.at(2));
     await tester.tap(slots.at(3));
+    await tester.pump();
+    expect(submittedAnswer, isNull);
+    expect(submittedMoves, isNull);
+    expect(find.text('تأكيد الصورة والمتابعة'), findsOneWidget);
+
+    await tester.tap(find.text('تأكيد الصورة والمتابعة'));
     // Completion intentionally shows an indeterminate spinner while the
     // parent handles the result, so pumpAndSettle would never become idle.
-    // Advance beyond Jigsaw's 160 ms completion delay instead.
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
 
     expect(submittedAnswer, '4821');
     expect(submittedMoves, 2);
-    expect(find.text('تأكيد الصورة'), findsNothing);
+  });
+  testWidgets('the single jigsaw hint places one piece and is not repeated after resume', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic> savedBoard = <String, dynamic>{};
+    Widget panel({required int hintStage, required List<int> tiles, required bool hintApplied}) =>
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 380,
+              child: JigsawGamePanel(
+                content: const {'answer': 'local'},
+                initialTiles: tiles,
+                hintStage: hintStage,
+                initialHintApplied: hintApplied,
+                onBoardChanged: (state) => savedBoard = state,
+                onComplete: (_, _) async {},
+              ),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(panel(hintStage: 0, tiles: const [], hintApplied: false));
+    expect(find.text('القطع الصحيحة: 0 من 4'), findsOneWidget);
+
+    await tester.pumpWidget(panel(
+      hintStage: 1,
+      tiles: const [2, 0, 3, 1],
+      hintApplied: false,
+    ));
+    await tester.pump();
+    expect(find.text('القطع الصحيحة: 1 من 4'), findsOneWidget);
+    expect(savedBoard['hint_applied'], isTrue);
+
+    await tester.pumpWidget(panel(
+      hintStage: 1,
+      tiles: List<int>.from(savedBoard['tiles'] as List),
+      hintApplied: savedBoard['hint_applied'] == true,
+    ));
+    await tester.pump();
+    expect(find.text('القطع الصحيحة: 1 من 4'), findsOneWidget);
   });
 }

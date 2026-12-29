@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -18,6 +19,7 @@ import '../widgets/mascot_3d_preview.dart';
 import 'achievements_screen.dart';
 import 'levels_screen.dart';
 import 'settings_screen.dart';
+import 'privacy_policy_screen.dart';
 
 class AccountScreen extends StatefulWidget {
   const AccountScreen({super.key});
@@ -443,6 +445,94 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   }
 
+  Future<void> _requestAccountDeletion() async {
+    final client = _client;
+    final user = client?.auth.currentUser;
+    final email = user?.email?.trim().toLowerCase();
+    if (client == null || user == null || email == null || email.isEmpty) {
+      _show('يجب تسجيل الدخول إلى الحساب قبل طلب حذفه.', isError: true);
+      return;
+    }
+    final approved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تأكيد حذف الحساب'),
+        content: const Text('سيُحذف حساب الدخول وملف اللاعب والتقدم والإنجازات والبيانات المرتبطة به من الخادم. هذا الإجراء نهائي. سنرسل رمز تحقق جديداً إلى بريد الحساب قبل الحذف.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('متابعة إلى التحقق')),
+        ],
+      ),
+    );
+    if (!mounted || approved != true) return;
+    final codeController = TextEditingController();
+    try {
+      setState(() { _busy = true; _message = null; });
+      await client.auth.signInWithOtp(email: email, shouldCreateUser: false);
+      if (!mounted) return;
+      final code = await showDialog<String>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('تحقق من ملكية الحساب'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('أرسلنا رمزاً إلى $email.'),
+            const SizedBox(height: 12),
+            TextField(controller: codeController, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLength: 6, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'رمز التحقق المكوّن من 6 أرقام', counterText: '')),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, codeController.text.trim()), child: const Text('تحقق واحذف الحساب')),
+          ],
+        ),
+      );
+      if (code == null) return;
+      if (!RegExp(r'^\d{6}$').hasMatch(code)) {
+        _show('رمز التحقق يجب أن يتكون من 6 أرقام.', isError: true);
+        return;
+      }
+      final verified = await client.auth.verifyOTP(email: email, token: code, type: OtpType.email);
+      if (verified.user?.id != user.id) throw StateError('verified_account_mismatch');
+      final accessToken = verified.session?.accessToken ?? client.auth.currentSession?.accessToken;
+      if (accessToken == null || accessToken.isEmpty) throw StateError('recent_authentication_required');
+      final response = await http.delete(
+        Uri.parse('${AppConfig.supabaseUrl.replaceFirst(RegExp(r'/+$'), '')}/functions/v1/alabqari-account-deletion'),
+        headers: {'apikey': AppConfig.supabasePublishableKey, 'Authorization': 'Bearer $accessToken'},
+      ).timeout(const Duration(seconds: 25));
+      Map<String, dynamic> payload = <String, dynamic>{};
+      if (response.body.isNotEmpty) {
+        try { final decoded = jsonDecode(response.body); if (decoded is Map) payload = Map<String, dynamic>.from(decoded); } catch (_) {}
+      }
+      if (response.statusCode != 204) {
+        final reason = payload['error']?.toString() ?? '';
+        if (response.statusCode == 409 || reason == 'transfer_owner_role_before_deleting_account') throw StateError('transfer_owner_role_before_deleting_account');
+        if (response.statusCode == 401 || reason == 'recent_authentication_required') throw StateError('recent_authentication_required');
+        throw StateError('account_deletion_failed');
+      }
+      final playerId = _playerId ?? await _store.playerForUser(user.id);
+      final levelIds = _catalog?.worlds.expand((world) => world.levels).map((level) => level.id) ?? const <String>[];
+      if (playerId != null && playerId.isNotEmpty) {
+        await HintHeartService.instance.clearPlayerData(playerId: playerId, levelIds: levelIds);
+        await _store.clearAccountLocalData(userId: user.id, playerId: playerId, levelIds: levelIds);
+      }
+      await client.auth.signOut().catchError((_) {});
+      if (!mounted) return;
+      setState(() { _accountEmail = null; _playerId = null; _playerName = null; _avatarKey = null; _activeCosmeticAvatarKey = null; _activeCosmetics = const {}; _codeSent = false; _cloudSnapshotLoaded = false; });
+      _show('تم حذف الحساب والبيانات المرتبطة به من الخادم. بقي تقدم الضيف مستقلاً على هذا الجهاز.');
+      await _loadDashboard();
+    } on AuthException catch (error) {
+      _show(_friendlyAuthError(error.message), isError: true);
+    } on StateError catch (error) {
+      final reason = error.message;
+      _show(reason == 'transfer_owner_role_before_deleting_account' ? 'لا يمكن حذف حساب المالك الوحيد للمنصة. انقل صلاحية المالك أولاً.' : reason == 'recent_authentication_required' ? 'انتهت صلاحية التحقق. أعد طلب رمز جديد وحاول مرة أخرى.' : reason == 'verified_account_mismatch' ? 'رمز التحقق لا يخص الحساب المفتوح حالياً.' : 'تعذر إكمال حذف الحساب. حاول مرة أخرى أو تواصل مع الدعم.', isError: true);
+    } catch (_) {
+      _show('تعذر حذف الحساب بسبب مشكلة اتصال أو إعداد في خدمة الحذف. لم نعلن نجاح العملية.', isError: true);
+    } finally {
+      codeController.dispose();
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _editDisplayName() async {
     final client = _client;
     final playerId = _playerId;
@@ -710,6 +800,82 @@ class _AccountScreenState extends State<AccountScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
           children: [
+            if (user == null) ...[
+              _sectionHeading('تسجيل الدخول أو إنشاء حساب', subtitle: 'أدخل بريدك لإرسال رمز التحقق وربط تقدمك واستعادته على جهاز آخر.'),
+              if (!AppConfig.supabaseConfigured)
+                const _AccountMessage('خدمة الحساب غير متاحة حالياً. يمكنك اللعب وحفظ تقدمك على هذا الجهاز.'),
+              TextField(
+                controller: _email,
+                enabled: !_busy && !_codeSent,
+                keyboardType: TextInputType.emailAddress,
+                textDirection: TextDirection.ltr,
+                autofillHints: const [AutofillHints.email],
+                decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined)),
+              ),
+              if (_codeSent) ...[
+                const SizedBox(height: 12),
+                TextField(
+                  controller: _code,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => unawaited(_verifyCode()),
+                  textAlign: TextAlign.center,
+                  textDirection: TextDirection.ltr,
+                  maxLength: 6,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.pin_outlined)),
+                ),
+              ],
+              const SizedBox(height: 12),
+              SizedBox(
+                height: 54,
+                child: FilledButton.icon(
+                  onPressed: _busy ? null : (_codeSent ? _verifyCode : _sendCode),
+                  icon: _busy
+                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : Icon(_codeSent ? Icons.verified_rounded : Icons.mark_email_read_rounded),
+                  label: Text(_busy ? 'جارٍ التنفيذ...' : (_codeSent ? 'تحقق من الرمز' : 'إرسال رمز التحقق')),
+                ),
+              ),
+              if (_codeSent) ...[
+                TextButton(onPressed: _busy ? null : _resendCode, child: const Text('إعادة إرسال الرمز')),
+                TextButton(onPressed: _busy ? null : () => setState(() { _codeSent = false; _code.clear(); }), child: const Text('تغيير البريد الإلكتروني')),
+              ],
+            ] else ...[
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _signOut,
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('تسجيل الخروج'),
+              ),
+            ],
+            if (_message != null) ...[
+              const SizedBox(height: 12),
+              _AccountMessage(_message!, isError: _error),
+            ],
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.privacy_tip_outlined, color: AbqariColors.turquoise),
+                title: const Text('سياسة الخصوصية', style: TextStyle(fontWeight: FontWeight.w900)),
+                subtitle: const Text('كيف نعالج بيانات حسابك وتقدمك.'),
+                trailing: const Icon(Icons.chevron_left_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+                ),
+              ),
+            ),
+            if (user != null) ...[
+              Card(
+                child: ListTile(
+                  leading: const Icon(Icons.delete_forever_rounded, color: AbqariColors.coral),
+                  title: const Text('حذف الحساب والبيانات', style: TextStyle(fontWeight: FontWeight.w900)),
+                  subtitle: const Text('أرسل رمز تحقق إلى بريدك ثم أكد الحذف النهائي.'),
+                  trailing: const Icon(Icons.chevron_left_rounded),
+                  onTap: _busy ? null : _requestAccountDeletion,
+                ),
+              ),
+            ],
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -922,60 +1088,7 @@ class _AccountScreenState extends State<AccountScreen> {
                 ),
               ),
             ),
-            if (user == null) ...[
-              _sectionHeading('ربط تقدمك بالبريد', subtitle: 'احفظ تقدمك على حسابك واستعده عند تغيير الجهاز.'),
-              if (!AppConfig.supabaseConfigured)
-                const _AccountMessage('خدمة الحساب غير متاحة حالياً. يمكنك اللعب وحفظ تقدمك على هذا الجهاز.'),
-              TextField(
-                controller: _email,
-                enabled: !_busy && !_codeSent,
-                keyboardType: TextInputType.emailAddress,
-                textDirection: TextDirection.ltr,
-                autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined)),
-              ),
-              if (_codeSent) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _code,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => unawaited(_verifyCode()),
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.ltr,
-                  maxLength: 6,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.pin_outlined)),
-                ),
-              ],
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 54,
-                child: FilledButton.icon(
-                  onPressed: _busy ? null : (_codeSent ? _verifyCode : _sendCode),
-                  icon: _busy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Icon(_codeSent ? Icons.verified_rounded : Icons.mark_email_read_rounded),
-                  label: Text(_busy ? 'جارٍ التنفيذ...' : (_codeSent ? 'تحقق من الرمز' : 'إرسال رمز التحقق')),
-                ),
-              ),
-              if (_codeSent) ...[
-                TextButton(onPressed: _busy ? null : _resendCode, child: const Text('إعادة إرسال الرمز')),
-                TextButton(onPressed: _busy ? null : () => setState(() { _codeSent = false; _code.clear(); }), child: const Text('تغيير البريد الإلكتروني')),
-              ],
-            ] else ...[
-              OutlinedButton.icon(
-                onPressed: _busy ? null : _signOut,
-                icon: const Icon(Icons.logout_rounded),
-                label: const Text('تسجيل الخروج'),
-              ),
-            ],
-            if (_message != null) ...[
-              const SizedBox(height: 12),
-              _AccountMessage(_message!, isError: _error),
-            ],
+
           ],
         ),
       ),

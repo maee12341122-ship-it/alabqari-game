@@ -517,6 +517,103 @@ class LocalProgressStore {
     await _writeProgress(key, current);
   }
 
+  /// Purges only this authenticated player's on-device cache after the server
+  /// confirms account deletion. Guest progress and installation-wide settings
+  /// are intentionally preserved.
+  Future<void> clearAccountLocalData({
+    required String userId,
+    required String playerId,
+    Iterable<String> levelIds = const <String>[],
+  }) async {
+    final scope = playerId.trim();
+    final user = userId.trim();
+    if (scope.isEmpty || user.isEmpty) return;
+    for (final key in <String>[
+      _progressKey(scope),
+      _walletKey(scope),
+      _streakKey(scope),
+      '$_displayNamePrefix$scope',
+      _taskEventsKey(scope),
+      _pendingSyncKey(scope),
+      '$_activeLevelPrefix$scope',
+      '$_userPlayerPrefix$user',
+    ]) {
+      await _prefs.remove(key);
+    }
+    for (final levelId in levelIds) {
+      final id = levelId.trim();
+      if (id.isNotEmpty) {
+        await _prefs.remove(_gameSessionKey(scope, id));
+      }
+    }
+    // Remove all account-scoped keys, including old task claims, local hint
+    // records, attempt cooldowns, jigsaw drafts and the equipped mascot cache.
+    final scopedPrefixes = <String>[
+      'alabqari.local_task_claim.v1.$scope.',
+      '$_gameSessionPrefix$scope.',
+      'alabqari.hints.v1.$scope.',
+      'alabqari.attempt_guard.v1.${Uri.encodeComponent(scope)}.',
+      'alabqari.active_mascot.v1.$scope',
+    ];
+    final allKeys = await _prefs.getKeys();
+    for (final key in allKeys) {
+      if (scopedPrefixes.any(key.startsWith)) {
+        await _prefs.remove(key);
+      }
+    }
+    const attemptGuardOutboxKey = 'alabqari.attempt_guard_outbox.v1';
+    final rawGuardOutbox = await _prefs.getString(attemptGuardOutboxKey);
+    if (rawGuardOutbox != null && rawGuardOutbox.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawGuardOutbox);
+        if (decoded is List) {
+          final remaining = decoded
+              .whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .where((row) => row['player_id']?.toString() != scope)
+              .toList(growable: false);
+          if (remaining.isEmpty) {
+            await _prefs.remove(attemptGuardOutboxKey);
+          } else {
+            await _prefs.setString(attemptGuardOutboxKey, jsonEncode(remaining));
+          }
+        }
+      } catch (_) {
+        // Keep an unreadable outbox intact rather than deleting other players' events.
+      }
+    }
+
+    if (await _prefs.getString(_pendingSyncTargetPlayerKey) == scope) {
+      await _prefs.remove(_pendingSyncOperationKey);
+      await _prefs.remove(_pendingSyncTargetPlayerKey);
+      await _prefs.remove(_pendingSyncRevisionKey);
+    }
+    final rawOutbox = await _prefs.getString(_offlineAttemptOutboxKey);
+    if (rawOutbox != null && rawOutbox.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawOutbox);
+        if (decoded is List) {
+          final remaining = decoded
+              .whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .where((row) => row['owner_user_id']?.toString() != user)
+              .toList(growable: false);
+          if (remaining.isEmpty) {
+            await _prefs.remove(_offlineAttemptOutboxKey);
+          } else {
+            await _prefs.setString(_offlineAttemptOutboxKey, jsonEncode(remaining));
+          }
+        }
+      } catch (_) {
+        // Do not delete an unreadable outbox; preserve it for safe recovery.
+      }
+    }
+    if (await _prefs.getString(_activePlayerKey) == scope) {
+      await _prefs.remove(_activePlayerKey);
+      activePlayerRevision.value++;
+    }
+  }
+
   Future<void> setActivePlayerId(String? playerId) async {
     final previous = await _prefs.getString(_activePlayerKey);
     if (playerId == null) {
