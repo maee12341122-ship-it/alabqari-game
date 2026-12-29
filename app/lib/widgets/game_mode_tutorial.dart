@@ -155,9 +155,7 @@ class _GameModeTutorialDialogState extends State<GameModeTutorialDialog> {
     final isLastPage = _page == 1;
     final mascot = AbqariMascotCatalog.assetForAvatar('owl_avatar');
 
-    return PopScope(
-      canPop: false,
-      child: AlertDialog(
+    return AlertDialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
         titlePadding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
         contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
@@ -287,7 +285,6 @@ class _GameModeTutorialDialogState extends State<GameModeTutorialDialog> {
             label: Text(isLastPage ? 'ابدأ اللعب' : 'التالي'),
           ),
         ],
-      ),
     );
   }
 
