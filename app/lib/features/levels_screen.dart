@@ -192,7 +192,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final _api = ApiClient();
   DateTime _startedAt = DateTime.now();
   bool _finished = false;
-  bool _remoteSaved = false;
   bool _backgroundSubmissionStarted = false;
   bool _apiClosed = false;
   int _hintStage = 0;
@@ -511,38 +510,31 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     await AppFeedback.success();
     if (!mounted) return;
-    final goToNextLevel = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('أحسنت! 🎉', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(List<String>.filled(displayedStars, '⭐').join() + List<String>.filled(3 - displayedStars, '☆').join(), style: const TextStyle(fontSize: 29, color: Color(0xFFE3A52D))),
-          const SizedBox(height: 8),
-          Text('حصلت على $displayedScore نقطة', style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text('+$displayedXpEarned XP    +$displayedCoinsEarned عملة', style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 10),
-          Text(
-            _remoteSaved
-                ? 'تم حفظ النتيجة في الحساب.'
-                : isCloudPlayer
-                    ? 'حُفظ التقدم محلياً؛ لم يتم تأكيد مكافأة الحساب بعد. تُحدّث المحفظة بعد تحقق الخادم.'
-                    : hasLinkedProfile
-                        ? 'حُفظ التقدم على الجهاز لهذا الملف. لم يكتمل التحقق السحابي؛ الرصيد المحلي لا ينتقل إلى المحفظة السحابية.'
-                        : 'حُفظ تقدمك على هذا الجهاز.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
-          ),
-        ]),
-        actions: [Center(child: FilledButton(
-          onPressed: () => Navigator.of(context).pop(nextLevel != null),
-          child: Text(nextLevel != null ? 'المرحلة التالية' : 'متابعة'),
-        ))],
+
+    final starsText = List<String>.filled(displayedStars, '⭐').join() +
+        List<String>.filled(3 - displayedStars, '☆').join();
+    final destinationText = nextLevel != null
+        ? 'جارٍ الانتقال إلى المرحلة ${nextLevel.number}...'
+        : 'أكملت مراحل هذا العالم. العودة إلى قائمة المراحل...';
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        duration: const Duration(milliseconds: 1000),
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          'أحسنت! $starsText  ·  $displayedScore نقطة  ·  +$displayedXpEarned XP  ·  +$displayedCoinsEarned عملة\n$destinationText',
+          textAlign: TextAlign.center,
+        ),
       ),
     );
+
+    // Results and rewards have already been saved locally. A guest never needs
+    // an email or a cloud response to continue to the next stage.
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
     if (!mounted) return;
-    if (goToNextLevel == true && nextLevel != null) {
+    messenger?.hideCurrentSnackBar();
+    if (nextLevel != null) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => GameScreen(
           level: nextLevel,
@@ -607,7 +599,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           xp: (result['xp_balance'] as num?)?.toInt() ?? 0,
         );
       }
-      if (mounted) setState(() => _remoteSaved = true);
     } catch (_) {
       // Local completion remains available. The same idempotent request stays
       // in the outbox and is retried from HomeScreen when connectivity returns.
