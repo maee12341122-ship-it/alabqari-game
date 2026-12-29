@@ -95,4 +95,48 @@ void main() {
     expect(submittedAnswer, '4821');
     expect(submittedMoves, 2);
   });
+  testWidgets('the single jigsaw hint places one piece and is not repeated after resume', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    Map<String, dynamic> savedBoard = <String, dynamic>{};
+    Widget panel({required int hintStage, required List<int> tiles, required bool hintApplied}) =>
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 380,
+              child: JigsawGamePanel(
+                content: const {'answer': 'local'},
+                initialTiles: tiles,
+                hintStage: hintStage,
+                initialHintApplied: hintApplied,
+                onBoardChanged: (state) => savedBoard = state,
+                onComplete: (_, _) async {},
+              ),
+            ),
+          ),
+        );
+
+    await tester.pumpWidget(panel(hintStage: 0, tiles: const [], hintApplied: false));
+    expect(find.text('القطع الصحيحة: 0 من 4'), findsOneWidget);
+
+    await tester.pumpWidget(panel(
+      hintStage: 1,
+      tiles: const [2, 0, 3, 1],
+      hintApplied: false,
+    ));
+    await tester.pump();
+    expect(find.text('القطع الصحيحة: 1 من 4'), findsOneWidget);
+    expect(savedBoard['hint_applied'], isTrue);
+
+    await tester.pumpWidget(panel(
+      hintStage: 1,
+      tiles: List<int>.from(savedBoard['tiles'] as List),
+      hintApplied: savedBoard['hint_applied'] == true,
+    ));
+    await tester.pump();
+    expect(find.text('القطع الصحيحة: 1 من 4'), findsOneWidget);
+  });
 }
