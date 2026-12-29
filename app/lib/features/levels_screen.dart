@@ -39,14 +39,40 @@ class WorldLevelsScreen extends StatefulWidget {
   State<WorldLevelsScreen> createState() => _WorldLevelsScreenState();
 }
 
-class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
+class _WorldLevelsScreenState extends State<WorldLevelsScreen> with RouteAware {
   final _store = LocalProgressStore();
   Future<Map<String, LevelProgress>>? _progressFuture;
+
+  PageRoute<dynamic>? _subscribedRoute;
 
   @override
   void initState() {
     super.initState();
     _progressFuture = _store.allProgress();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) {
+        appRouteObserver.unsubscribe(this);
+      }
+      _subscribedRoute = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    appRouteObserver.unsubscribe(this);
+    super.dispose();
   }
 
   Future<void> _refresh() async {
