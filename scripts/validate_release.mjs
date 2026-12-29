@@ -460,7 +460,7 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 53, `expected 53 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 56, `expected 56 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, audit, and retained legacy notification-history migrations must remain ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -476,9 +476,12 @@ assert(migrations[49].startsWith('0050_jigsaw_attempt_evaluation.sql'), 'Jigsaw 
 assert(migrations[50].startsWith('0051_daily_challenge_claim.sql'), 'daily challenge claim migration must remain 0051');
 assert(migrations[51].startsWith('0052_offline_first_sync_and_friendships.sql'), 'offline-first sync and friendships migration must be 0052');
 assert(migrations[52].startsWith('0053_remove_guardian_requirements.sql'), 'standalone player migration must be 0053');
+assert(migrations[53].startsWith('0054_restore_spot_difference_and_friend_random_ids.sql'), 'spot-difference and crypto RPC repair must be 0054');
+assert(migrations[54].startsWith('0055_friend_list_safe_companion_avatar.sql'), 'friend companion avatar RPC must be 0055');
+assert(migrations[55].startsWith('0056_reconcile_logic_stage_85_uuid.sql'), 'logic stage 85 UUID reconciliation must be 0056');
 const migrationVersions = migrations.map((name) => name.slice(0, 4));
-assert(new Set(migrationVersions).size === 53, 'migration version prefixes must be unique across all 53 migrations');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0053');
+assert(new Set(migrationVersions).size === 56, 'migration version prefixes must be unique across all 56 migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0056');
 const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
 assert(offlineMigrationSql.includes('alabqari_my_friend_code') && offlineMigrationSql.includes('alabqari_send_friend_request') && offlineMigrationSql.includes('alabqari_friend_list'), 'friend code, request, and friend list RPCs must be present');
@@ -488,6 +491,16 @@ assert(standalonePlayerSql.includes('create or replace function public.ensure_si
 assert(standalonePlayerSql.includes('create or replace function public.alabqari_assert_social_allowed'), 'migration 0053 must retain the social authorization guard');
 assert(standalonePlayerSql.includes('create or replace function public.approve_second_hint_secure') && standalonePlayerSql.includes('player_not_owned'), 'migration 0053 must keep second-hint approval authenticated and ownership-bound');
 assert(standalonePlayerSql.includes('grant execute on function public.ensure_single_player_profile_secure(uuid)') && standalonePlayerSql.includes('to authenticated'), 'migration 0053 profile RPC must only be executable by authenticated users');
+const rpcRegressionSql = fs.readFileSync(path.join(migrationsDir, migrations[53]), 'utf8');
+assert(rpcRegressionSql.includes("elsif v_kind='spot_difference' then") && rpcRegressionSql.includes("p_answers->'differences'") && rpcRegressionSql.includes('1100-least(700,v_duration*5)-v_mistakes*35'), 'migration 0054 must restore server validation and scoring for spot-difference puzzles');
+assert((rpcRegressionSql.match(/extensions\.gen_random_bytes\(/g) ?? []).length === 3, 'migration 0054 must qualify pgcrypto in all three friend-code/challenge functions');
+const friendAvatarSql = fs.readFileSync(path.join(migrationsDir, migrations[54]), 'utf8');
+assert(friendAvatarSql.includes("ps.active_cosmetics->>'avatar'") && friendAvatarSql.includes('left join public.player_settings ps'), 'migration 0055 must return the selected avatar only through the relationship-scoped friend RPC');
+const stage85UuidSql = fs.readFileSync(path.join(migrationsDir, migrations[55]), 'utf8');
+assert(stage85UuidSql.includes('f41737d3-fa9c-5dac-a4a8-44a5704b01e1') && stage85UuidSql.includes('f41737d3-9ca9-5dac-a4a8-44a5704b01e1') && stage85UuidSql.includes('level_content') && stage85UuidSql.includes('level_hints'), 'migration 0056 must reconcile the live stage ID while preserving content and hints');
+const bundledCatalog = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/levels.json'), 'utf8'));
+const logicLevel85 = bundledCatalog.worlds.find((world) => world.slug === 'logic')?.levels.find((level) => level.level_number === 85);
+assert(logicLevel85?.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1', 'logic stage 85 must use the Supabase level UUID');
 const localStoreSource = fs.readFileSync(path.join(root, 'app/lib/core/local_progress_store.dart'), 'utf8');
 const localDatabaseSource = fs.readFileSync(path.join(root, 'app/lib/core/local_game_database.dart'), 'utf8');
 const nativeDatabaseFactorySource = fs.readFileSync(path.join(root, 'app/lib/core/platform/local_database_factory_io.dart'), 'utf8');
@@ -498,6 +511,11 @@ assert(localStoreSource.includes('enqueueOfflineAttempt') && localStoreSource.in
 assert(nativeDatabaseFactorySource.includes('sembast_io.dart') && webDatabaseFactorySource.includes('sembast_web.dart') && localDatabaseSource.includes('migrateLegacyGameplayData'), 'offline gameplay database must support native, web, and legacy-data migration');
 assert(gameplaySource.includes('submitOfflineAttempt') && gameplaySource.includes('_persistGameSession') && gameplaySource.includes('onBoardChanged'), 'gameplay must checkpoint puzzle state and use the idempotent offline result RPC');
 assert(friendshipUiSource.includes('friendList') && friendshipUiSource.includes('createFriendChallengeForFriend') && friendshipUiSource.includes('_refreshSocialSnapshot'), 'friend UI must refresh the friend list and support direct friend challenges');
+const friendCompanionStart = friendshipUiSource.indexOf('Future<List<Map<String, dynamic>>> _attachFriendCompanions');
+const friendCompanionEnd = friendshipUiSource.indexOf('Widget _friendMascotAvatar(', friendCompanionStart);
+assert(friendCompanionStart >= 0 && friendCompanionEnd > friendCompanionStart, 'friend companion resolver must remain present');
+const friendCompanionResolver = friendshipUiSource.slice(friendCompanionStart, friendCompanionEnd);
+assert(!friendCompanionResolver.includes(".from('player_profiles')") && !friendCompanionResolver.includes(".from('player_settings')"), 'friend companion resolver must not issue cross-player RLS-protected table reads');
 const realtimeHomeSource = fs.readFileSync(path.join(root, 'app/lib/features/home_screen.dart'), 'utf8');
 const realtimeHubSource = fs.readFileSync(path.join(root, 'app/lib/features/engagement_hub_screen.dart'), 'utf8');
 for (const table of ['player_wallets', 'player_progress', 'player_task_progress', 'player_achievements', 'player_notifications', 'season_player_scores', 'challenge_results', 'friend_challenge_entries']) {
