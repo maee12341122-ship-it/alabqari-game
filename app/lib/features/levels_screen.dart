@@ -546,7 +546,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       ));
     }
     if (!mounted) return;
-    await AppFeedback.success();
+    // Haptic/audio feedback must never hold up the guest's local progression.
+    unawaited(AppFeedback.success());
     if (!mounted) return;
 
     final starsText = List<String>.filled(displayedStars, '⭐').join() +
