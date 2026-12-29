@@ -8,6 +8,7 @@ import 'models.dart';
 
 class LocalProgressStore {
   static final ValueNotifier<int> activePlayerRevision = ValueNotifier<int>(0);
+  static final ValueNotifier<int> mascotProgressRevision = ValueNotifier<int>(0);
   static const _progressPrefix = 'alabqari.progress.v1.';
   static const _walletPrefix = 'alabqari.wallet.v1.';
   static const _streakPrefix = 'alabqari.streak.v1.';
@@ -254,6 +255,7 @@ class LocalProgressStore {
     walletData['coins'] = max(0, coins);
     walletData['xp'] = max(0, xp);
     await _prefs.setString(_walletKey(scope), jsonEncode(walletData));
+    mascotProgressRevision.value++;
   }
 
   Future<Map<String, dynamic>> recordResult({
@@ -294,6 +296,7 @@ class LocalProgressStore {
     walletData['xp'] = walletData['xp']! + xpEarned;
     walletData['coins'] = walletData['coins']! + coinsEarned;
     await _prefs.setString(walletKey, jsonEncode(walletData));
+    mascotProgressRevision.value++;
     await _prefs.setBool(_pendingSyncKey(scope), true);
     final revision = await _prefs.getInt(_pendingSyncRevisionKey) ?? 0;
     await _prefs.setInt(_pendingSyncRevisionKey, revision + 1);
