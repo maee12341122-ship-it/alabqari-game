@@ -53,7 +53,7 @@ fi
 
 manifest='android/app/src/main/AndroidManifest.xml'
 if [[ -f "$manifest" ]]; then
-  sed -i.bak 's/android:label="alabqari"/android:label="العبقري"/' "$manifest"
+  sed -i.bak 's/android:label="alabqari"/android:label="العبقري الصغير"/' "$manifest"
   rm -f "${manifest}.bak"
 fi
 
@@ -65,8 +65,8 @@ fi
 
 web_manifest='web/manifest.json'
 if [[ -f "$web_manifest" ]]; then
-  sed -i.bak 's/"name": "alabqari"/"name": "العبقري | AL ABQARI"/' "$web_manifest"
-  sed -i.bak 's/"short_name": "alabqari"/"short_name": "العبقري"/' "$web_manifest"
+  sed -i.bak 's/"name": "alabqari"/"name": "العبقري الصغير | AL ABQARI"/' "$web_manifest"
+  sed -i.bak 's/"short_name": "alabqari"/"short_name": "العبقري الصغير"/' "$web_manifest"
   rm -f "${web_manifest}.bak"
 fi
 python3 - <<'PY_MODEL_VIEWER'
