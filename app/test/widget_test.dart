@@ -36,6 +36,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
+    expect(tester.takeException(), isNull,
+        reason: 'The floating companion must have an Overlay for its Tooltip.');
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'العبقري | AL ABQARI');
@@ -61,5 +63,6 @@ void main() {
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('المنافسة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
