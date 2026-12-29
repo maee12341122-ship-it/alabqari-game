@@ -42,16 +42,8 @@ class _HintAssistantState extends State<HintAssistant> {
         widget.levelId,
         playerId: playerId,
       );
-      final secondUnlocked = await _heartHints.hasSecondHint(
-        widget.levelId,
-        playerId: playerId,
-      );
       if (!mounted) return;
-      if (secondUnlocked) {
-        widget.onHintApplied?.call(2);
-      } else if (firstUnlocked) {
-        widget.onHintApplied?.call(1);
-      }
+      if (firstUnlocked) widget.onHintApplied?.call(1);
       setState(() => _loadingHintState = false);
     } catch (_) {
       if (!mounted) return;
@@ -120,20 +112,12 @@ class _HintAssistantState extends State<HintAssistant> {
       widget.levelId,
       playerId: playerId,
     );
-    var secondUnlocked = await _heartHints.hasSecondHint(
-      widget.levelId,
-      playerId: playerId,
-    );
     var hearts = wallet.hearts;
     var nextHeartAt = wallet.nextHeartAt;
     var busy = false;
     String? message;
 
-    if (secondUnlocked) {
-      widget.onHintApplied?.call(2);
-    } else if (firstUnlocked) {
-      widget.onHintApplied?.call(1);
-    }
+    if (firstUnlocked) widget.onHintApplied?.call(1);
     if (!mounted) return;
 
     await showModalBottomSheet<void>(
@@ -212,7 +196,7 @@ class _HintAssistantState extends State<HintAssistant> {
                 ]),
               ),
               const SizedBox(height: 12),
-              if (firstUnlocked || secondUnlocked)
+              if (firstUnlocked)
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
@@ -227,7 +211,7 @@ class _HintAssistantState extends State<HintAssistant> {
                       const SizedBox(width: 9),
                       Expanded(
                         child: Text(
-                          _hintActionDescription(secondUnlocked ? 2 : 1),
+                          _hintActionDescription(1),
                           style: const TextStyle(
                             color: AbqariColors.navy,
                             fontWeight: FontWeight.w800,
@@ -308,48 +292,13 @@ class _HintAssistantState extends State<HintAssistant> {
               ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
-                onPressed: busy || secondUnlocked || _loadingHintState || !firstUnlocked
-                    ? null
-                    : () async {
-                        unawaited(AppFeedback.tap());
-                        setSheetState(() { busy = true; message = null; });
-                        try {
-                          final hint = await _heartHints.approveSecondHint(
-                            levelId: widget.levelId,
-                            playerId: playerId,
-                          );
-                          if (!sheetContext.mounted) return;
-                          setSheetState(() {
-                            busy = false;
-                            if (hint != null) {
-                              unawaited(AppFeedback.success());
-                              secondUnlocked = true;
-                              message = 'تم تطبيق التلميح الثاني داخل اللغز.';
-                            } else {
-                              message = 'تعذر فتح التلميح الآن. حاول مرة أخرى.';
-                            }
-                          });
-                          if (hint != null) {
-                            widget.onHintApplied?.call(2);
-                          }
-                        } catch (_) {
-                          if (!sheetContext.mounted) return;
-                          setSheetState(() {
-                            busy = false;
-                            message = 'تعذر فتح التلميح الآن.';
-                          });
-                        }
-                      },
-                icon: const Icon(Icons.lightbulb_circle_rounded),
-                label: Text(
-                  secondUnlocked
-                      ? 'تم فتح التلميح الثاني'
-                      : (firstUnlocked ? 'فتح التلميح الثاني' : 'افتح التلميح الأول أولاً'),
-                ),
+                onPressed: null,
+                icon: const Icon(Icons.ondemand_video_rounded),
+                label: const Text('التلميح الثاني عبر إعلان — غير متاح حالياً'),
               ),
               const SizedBox(height: 5),
               const Text(
-                'القلب لا يُخصم مرة ثانية عند إعادة المرحلة.',
+                'التلميح الأول مرة واحدة فقط لكل مرحلة. التلميح الثاني معطل حتى تفعيل الإعلانات.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AbqariColors.muted, fontSize: 11),
               ),
