@@ -514,7 +514,7 @@ class _AccountScreenState extends State<AccountScreen> {
         await HintHeartService.instance.clearPlayerData(playerId: playerId, levelIds: levelIds);
         await _store.clearAccountLocalData(userId: user.id, playerId: playerId, levelIds: levelIds);
       }
-      await client.auth.signOut();
+      await client.auth.signOut().catchError((_) {});
       if (!mounted) return;
       setState(() { _accountEmail = null; _playerId = null; _playerName = null; _avatarKey = null; _activeCosmeticAvatarKey = null; _activeCosmetics = const {}; _codeSent = false; _cloudSnapshotLoaded = false; });
       _show('تم حذف الحساب والبيانات المرتبطة به من الخادم. بقي تقدم الضيف مستقلاً على هذا الجهاز.');
