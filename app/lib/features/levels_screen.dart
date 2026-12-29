@@ -476,8 +476,8 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       // Local completion must not depend on the Supabase client being ready.
       isCloudPlayer = false;
     }
-    var displayedScore = score;
-    var displayedStars = stars;
+    final displayedScore = score;
+    final displayedStars = stars;
     final currentLevelIndex = widget.worldLevels.indexWhere((item) => item.id == widget.level.id);
     final GameLevel? nextLevel = currentLevelIndex >= 0 && currentLevelIndex + 1 < widget.worldLevels.length
         ? widget.worldLevels[currentLevelIndex + 1]
@@ -531,10 +531,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     } catch (_) {
       // Result was already committed locally; cleanup can be retried next launch.
     }
-    var displayedXpEarned = (localReward['xp_earned'] as num?)?.toInt() ?? 0;
-    var displayedCoinsEarned = (localReward['coins_earned'] as num?)?.toInt() ?? 0;
+    final displayedXpEarned = (localReward['xp_earned'] as num?)?.toInt() ?? 0;
+    final displayedCoinsEarned = (localReward['coins_earned'] as num?)?.toInt() ?? 0;
 
-    // The local result is durable before the result card appears. Cloud
+    // The local result is durable before completion feedback appears. Cloud
     // verification and authoritative wallet refresh continue independently.
     if (isCloudPlayer) {
       _backgroundSubmissionStarted = true;
