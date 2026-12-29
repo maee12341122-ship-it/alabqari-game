@@ -42,6 +42,7 @@ class LocalGameDatabase {
 
   static Future<LocalGameDatabase>? _opening;
   static LocalGameDatabase? _instance;
+  static int _testDatabaseSequence = 0;
 
   final Database _database;
   final SharedPreferencesAsync? _legacy;
@@ -91,9 +92,8 @@ class LocalGameDatabase {
     // deadlock the next widget test. These databases are memory-only and are
     // reclaimed with the test isolate.
     _opening = null;
-    final database = await newDatabaseFactoryMemory().openDatabase(
-      'alabqari-service-test',
-    );
+    final databaseName = 'alabqari-service-test-${_testDatabaseSequence++}';
+    final database = await newDatabaseFactoryMemory().openDatabase(databaseName);
     final replacement = LocalGameDatabase._(database);
     _instance = replacement;
     return replacement;
