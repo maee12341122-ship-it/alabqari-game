@@ -61,13 +61,10 @@ class AbqariApp extends StatelessWidget {
                 // The companion is a sibling of the app Navigator. Give it its
                 // own Overlay so Tooltip and other overlay-backed UI can resolve
                 // an Overlay ancestor both in the app and in widget tests.
-                Overlay(
-                  initialEntries: [
-                    OverlayEntry(
-                      builder: (_) => const FloatingMascotCompanion(),
-                    ),
-                  ],
-                ),
+                // Keep the companion as a transparent app-level layer.
+                // Its hint is exposed through Semantics rather than Tooltip so
+                // modal routes (tutorials/results) remain visible above it.
+                const FloatingMascotCompanion(),
               ],
             ),
           );
