@@ -553,7 +553,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         List<String>.filled(3 - displayedStars, '☆').join();
     final destinationText = nextLevel != null
         ? 'جارٍ الانتقال إلى المرحلة ${nextLevel.number}...'
-        : 'أكملت مراحل هذا العالم. العودة إلى قائمة المراحل...';
+        : 'تم حفظ النتيجة. العودة إلى الصفحة السابقة...';
     final messenger = ScaffoldMessenger.maybeOf(context);
     messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(
