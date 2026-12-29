@@ -29,7 +29,7 @@ class EngagementHubScreen extends StatefulWidget {
 }
 
 class _EngagementHubScreenState extends State<EngagementHubScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver, RouteAware {
   final _store = LocalProgressStore();
   final _api = EngagementApi();
   final _preferences = LocalGameKeyValueStore.instance;
@@ -58,6 +58,23 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
 
   String get _cacheKey => '$_snapshotPrefix.${_playerId ?? 'guest'}';
   bool get _onlineActionsAvailable => !_offlineSnapshot && _playerId != null && _token != null;
+  PageRoute<dynamic>? _subscribedRoute;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) appRouteObserver.unsubscribe(this);
+      _subscribedRoute = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    if (mounted) unawaited(_load(silent: true));
+  }
 
   void _attachAuthListener() {
     if (_authSubscription != null || !AppConfig.supabaseConfigured) return;
@@ -733,6 +750,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    appRouteObserver.unsubscribe(this);
     AppBootstrap.revision.removeListener(_onBootstrapChanged);
     LocalProgressStore.activePlayerRevision.removeListener(_onActivePlayerChanged);
     _offlineRetryTimer?.cancel();
