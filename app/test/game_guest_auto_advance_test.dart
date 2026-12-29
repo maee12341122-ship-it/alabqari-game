@@ -7,6 +7,7 @@ import 'package:alabqari/core/local_game_database.dart';
 import 'package:alabqari/core/local_progress_store.dart';
 import 'package:alabqari/core/models.dart';
 import 'package:alabqari/features/levels_screen.dart';
+import 'package:alabqari/widgets/floating_mascot_companion.dart';
 import 'package:alabqari/widgets/game_mode_tutorial.dart';
 
 void main() {
@@ -99,4 +100,50 @@ void main() {
     final saved = await store.progressFor(first.id);
     expect(saved?.completed, isTrue);
   });
+  testWidgets('game tutorial remains visible with the floating companion layer',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await LocalGameKeyValueStore.instance.remove(
+      GameModeTutorial.storageKey(
+        playerScope: 'guest',
+        kind: 'code_breaker',
+      ),
+    );
+
+    const level = GameLevel(
+      id: 'guest-tutorial-stage',
+      number: 1,
+      title: 'اختبار الشرح',
+      difficulty: 'easy',
+      content: {'kind': 'code_breaker', 'answer': '4821'},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => Stack(
+          fit: StackFit.expand,
+          children: [
+            child ?? const SizedBox.shrink(),
+            const FloatingMascotCompanion(),
+          ],
+        ),
+        home: const GameScreen(level: level, worldLevels: [level]),
+      ),
+    );
+
+    for (var frame = 0;
+        frame < 20 && find.byType(GameModeTutorialDialog).evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.byType(GameModeTutorialDialog), findsOneWidget);
+    expect(find.text('رفيقك يشرح لك'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
 }
