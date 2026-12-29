@@ -354,12 +354,14 @@ class JigsawGamePanel extends StatefulWidget {
     required this.onComplete,
     this.initialTiles = const <int>[],
     this.initialMoves = 0,
+    this.hintStage = 0,
     this.onBoardChanged,
   });
 
   final Map<String, dynamic> content;
   final List<int> initialTiles;
   final int initialMoves;
+  final int hintStage;
   final ValueChanged<Map<String, dynamic>>? onBoardChanged;
   final Future<void> Function(String compatibilityToken, int moves) onComplete;
 
@@ -374,6 +376,7 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
   int _moves = 0;
   int _selectedSlot = -1;
   bool _finishing = false;
+  bool _hintApplied = false;
 
   bool get _isSolved =>
       _tiles.length == _pieceCount &&
@@ -398,18 +401,42 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
       _tiles = <int>[2, 0, 3, 1];
     }
     _moves = widget.initialMoves.clamp(0, 5000);
+    _hintApplied = widget.hintStage > 0;
     _publishBoard();
-    // A solved board restored from local storage must complete exactly like a
-    // board solved during the current session.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _isSolved) unawaited(_complete());
-    });
+  }
+
+  @override
+  void didUpdateWidget(covariant JigsawGamePanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.hintStage > oldWidget.hintStage && widget.hintStage > 0 && !_hintApplied) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _applySingleHintPiece();
+      });
+    }
   }
 
   void _publishBoard() => widget.onBoardChanged?.call({
     'tiles': List<int>.from(_tiles),
     'moves': _moves,
   });
+
+  void _applySingleHintPiece() {
+    if (_hintApplied || _isSolved || _finishing) return;
+    final targetSlot = List<int>.generate(_pieceCount, (index) => index)
+        .firstWhere((index) => _tiles[index] != index, orElse: () => -1);
+    if (targetSlot < 0) return;
+    final sourceSlot = _tiles.indexOf(targetSlot);
+    if (sourceSlot < 0 || sourceSlot == targetSlot) return;
+    setState(() {
+      final value = _tiles[targetSlot];
+      _tiles[targetSlot] = _tiles[sourceSlot];
+      _tiles[sourceSlot] = value;
+      _moves++;
+      _hintApplied = true;
+      _selectedSlot = -1;
+    });
+    _publishBoard();
+  }
 
   void _movePiece(int sourceSlot, int targetSlot) {
     if (_finishing || sourceSlot == targetSlot ||
@@ -426,7 +453,6 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
       _selectedSlot = -1;
     });
     _publishBoard();
-    if (_isSolved) unawaited(_complete());
   }
 
   Future<void> _complete() async {
@@ -559,17 +585,22 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
           const SizedBox(height: 12),
           if (_isSolved) ...[
             Text(
-              _finishing ? 'اكتملت الصورة! جارٍ حفظ نتيجتك...' : 'اكتملت الصورة! أحسنت.',
+              _finishing ? 'اكتملت الصورة! جارٍ حفظ نتيجتك...' : 'اكتملت الصورة! راجعها ثم أكد للمتابعة.',
               textAlign: TextAlign.center,
               style: const TextStyle(color: AbqariColors.success, fontWeight: FontWeight.w900),
             ),
-            if (_finishing) ...[
-              const SizedBox(height: 10),
-              const Center(child: CircularProgressIndicator()),
-            ],
+            const SizedBox(height: 10),
+            if (_finishing)
+              const Center(child: CircularProgressIndicator())
+            else
+              FilledButton.icon(
+                onPressed: _complete,
+                icon: const Icon(Icons.check_circle_rounded),
+                label: const Text('تأكيد الصورة والمتابعة'),
+              ),
           ] else
             const Text(
-              'اسحب القطع إلى أماكنها أو اضغط قطعتين للتبديل. عند اكتمال الصورة تُحفظ نتيجتك تلقائياً.',
+              'اسحب القطع إلى أماكنها أو اضغط قطعتين للتبديل. بعد ترتيب القطع الأربع اضغط زر التأكيد للمتابعة.',
               textAlign: TextAlign.center,
               style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
             ),
