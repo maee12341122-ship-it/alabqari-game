@@ -13,9 +13,97 @@ class LocalProgressStore {
   static const _streakPrefix = 'alabqari.streak.v1.';
   static const _installKey = 'alabqari.installation_id.v1';
   static const _activePlayerKey = 'alabqari.active_player.v1';
+  static const _displayNamePrefix = 'alabqari.display_name.v1.';
+  static const _taskEventsPrefix = 'alabqari.local_task_events.v1.';
   final LocalGameKeyValueStore _prefs = LocalGameKeyValueStore.instance;
 
   Future<String> _scope() async => (await _prefs.getString(_activePlayerKey)) ?? 'guest';
+
+  Future<String> displayName() async {
+    final scope = await _scope();
+    final stored = (await _prefs.getString('$_displayNamePrefix$scope'))?.trim();
+    return stored == null || stored.isEmpty ? 'لاعب العبقري' : stored;
+  }
+
+  Future<void> setDisplayName(String value) async {
+    final name = value.trim();
+    if (name.isEmpty || name.length > 40) throw ArgumentError('يجب أن يكون الاسم بين حرف واحد و40 حرفاً.');
+    await _prefs.setString('$_displayNamePrefix${await _scope()}', name);
+  }
+
+  String _taskEventsKey(String scope) => '$_taskEventsPrefix$scope';
+  DateTime _localWeekStart(DateTime date) {
+    final day = DateTime(date.year, date.month, date.day);
+    return day.subtract(Duration(days: day.weekday - DateTime.monday));
+  }
+
+  Future<void> _recordTaskCompletion(String scope, String levelId) async {
+    final key = _taskEventsKey(scope);
+    final raw = await _prefs.getString(key);
+    final rows = <Map<String, dynamic>>[];
+    if (raw != null && raw.isNotEmpty) {
+      try { final decoded = jsonDecode(raw); if (decoded is List) for (final row in decoded) { if (row is Map) rows.add(Map<String, dynamic>.from(row)); } } catch (_) {}
+    }
+    final now = DateTime.now();
+    final dateKey = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    if (!rows.any((row) => row['level_id'] == levelId && row['date'] == dateKey)) {
+      rows.add({'level_id': levelId, 'date': dateKey, 'completed_at': now.toIso8601String()});
+      final cutoff = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 7));
+      rows.removeWhere((row) { final date = DateTime.tryParse(row['completed_at']?.toString() ?? ''); return date == null || date.isBefore(cutoff); });
+      await _prefs.setString(key, jsonEncode(rows));
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> localTaskSnapshot() async {
+    final scope = await _scope();
+    final raw = await _prefs.getString(_taskEventsKey(scope));
+    final rows = <Map<String, dynamic>>[];
+    if (raw != null && raw.isNotEmpty) {
+      try { final decoded = jsonDecode(raw); if (decoded is List) for (final row in decoded) { if (row is Map) rows.add(Map<String, dynamic>.from(row)); } } catch (_) {}
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final weekStart = _localWeekStart(now);
+    String key(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+    final definitions = <Map<String, dynamic>>[
+      {'task_key':'daily_3_levels','title_ar':'نشاط اليوم','description_ar':'أكمل 3 مراحل مختلفة اليوم.','period':'daily','target_count':3,'reward_coins':20,'reward_xp':35},
+      {'task_key':'daily_5_levels','title_ar':'همة العبقري','description_ar':'أكمل 5 مراحل مختلفة اليوم.','period':'daily','target_count':5,'reward_coins':35,'reward_xp':60},
+      {'task_key':'weekly_10_levels','title_ar':'أسبوع الإنجاز','description_ar':'أكمل 10 مراحل مختلفة هذا الأسبوع.','period':'weekly','target_count':10,'reward_coins':90,'reward_xp':160},
+      {'task_key':'weekly_20_levels','title_ar':'تحدي الأسبوع','description_ar':'أكمل 20 مرحلة مختلفة هذا الأسبوع.','period':'weekly','target_count':20,'reward_coins':180,'reward_xp':300},
+    ];
+    return definitions.map((task) {
+      final daily = task['period'] == 'daily';
+      final start = daily ? today : weekStart;
+      final ids = rows.where((row) {
+        final parsed = DateTime.tryParse(row['date']?.toString() ?? '');
+        if (parsed == null) return false;
+        final date = DateTime(parsed.year, parsed.month, parsed.day);
+        return daily ? date == today : !date.isBefore(weekStart) && !date.isAfter(today);
+      }).map((row) => row['level_id']?.toString() ?? '').where((id) => id.isNotEmpty).toSet();
+      final periodStart = key(start);
+      final claimKey = 'alabqari.local_task_claim.v1.$scope.${task['task_key']}.$periodStart';
+      return {...task, 'progressId': null, 'periodStart': periodStart, 'progressCount': ids.length,
+        'completed': ids.length >= (task['target_count'] as int), 'claimed': _prefs.getBool(claimKey) == true, 'local': true};
+    }).toList(growable: false);
+  }
+
+  Future<bool> claimLocalTask(Map<String, dynamic> task) async {
+    if (await _scope() != 'guest' || task['local'] != true) return false;
+    final target = (task['target_count'] as num?)?.toInt() ?? 1;
+    final count = (task['progressCount'] as num?)?.toInt() ?? 0;
+    if (count < target || task['claimed'] == true) return false;
+    final taskKey = task['task_key']?.toString() ?? '';
+    final period = task['periodStart']?.toString() ?? '';
+    if (taskKey.isEmpty || period.isEmpty) return false;
+    final claimKey = 'alabqari.local_task_claim.v1.guest.$taskKey.$period';
+    if (await _prefs.getBool(claimKey) == true) return false;
+    final wallet = await _readWallet(_walletKey('guest'));
+    wallet['coins'] = (wallet['coins'] ?? 0) + ((task['reward_coins'] as num?)?.toInt() ?? 0);
+    wallet['xp'] = (wallet['xp'] ?? 0) + ((task['reward_xp'] as num?)?.toInt() ?? 0);
+    await _prefs.setString(_walletKey('guest'), jsonEncode(wallet));
+    await _prefs.setBool(claimKey, true);
+    return true;
+  }
   String _progressKey(String scope) => '$_progressPrefix$scope';
   String _walletKey(String scope) => '$_walletPrefix$scope';
   String _streakKey(String scope) => '$_streakPrefix$scope';
@@ -190,6 +278,7 @@ class LocalProgressStore {
     );
     progress[level.id] = result;
     await _writeProgress(progressKey, progress);
+    await _recordTaskCompletion(scope, level.id);
 
     final walletKey = _walletKey(scope);
     final accountWalletExists = await _prefs.getString(walletKey) != null;
