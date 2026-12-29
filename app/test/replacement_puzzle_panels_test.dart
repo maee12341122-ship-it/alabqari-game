@@ -12,7 +12,7 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
-  testWidgets('default jigsaw board starts visibly mixed and auto-completes', (tester) async {
+  testWidgets('default jigsaw board starts visibly mixed and requires confirmation', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -36,11 +36,15 @@ void main() {
     await swap(1, 3);
     await swap(2, 3);
     await tester.pump(const Duration(milliseconds: 200));
+    expect(completed, isFalse);
+    expect(find.text('تأكيد الصورة والمتابعة'), findsOneWidget);
+    await tester.tap(find.text('تأكيد الصورة والمتابعة'));
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
     expect(completed, isTrue);
   });
 
-  testWidgets('jigsaw submits automatically when the final piece is placed', (tester) async {
+  testWidgets('jigsaw submits only after the player confirms the completed image', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -77,14 +81,18 @@ void main() {
     await tester.tap(slots.at(1));
     await tester.tap(slots.at(2));
     await tester.tap(slots.at(3));
+    await tester.pump();
+    expect(submittedAnswer, isNull);
+    expect(submittedMoves, isNull);
+    expect(find.text('تأكيد الصورة والمتابعة'), findsOneWidget);
+
+    await tester.tap(find.text('تأكيد الصورة والمتابعة'));
     // Completion intentionally shows an indeterminate spinner while the
     // parent handles the result, so pumpAndSettle would never become idle.
-    // Advance beyond Jigsaw's 160 ms completion delay instead.
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump();
 
     expect(submittedAnswer, '4821');
     expect(submittedMoves, 2);
-    expect(find.text('تأكيد الصورة'), findsNothing);
   });
 }
