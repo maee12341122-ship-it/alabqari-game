@@ -454,7 +454,7 @@ const iconGenerator = fs.readFileSync(path.join(root, 'app/tool/generate_brand_i
 assert(iconSource.includes('<svg') && iconSource.includes('viewBox="0 0 1024 1024"'), 'Little Genius launcher icon source must be a square SVG');
 assert(iconGenerator.includes('mipmap-') && iconGenerator.includes('Icon-maskable-512.png') && iconGenerator.includes('app_store_icon_512.png') && iconGenerator.includes('feature_graphic_1024x500.png'), 'icon generator must create Android, Web, and Play Store assets');
 assert(bootstrapScript.includes('generate_brand_icons.py') && bootstrapScript.includes('cairosvg'), 'platform bootstrap must render the approved icon before Flutter builds');
-assert(codemagic.includes('flutter build appbundle --release') && codemagic.includes('build/app/outputs/bundle/release/app-release.aab') && codemagic.includes('Google Play AAB'), 'Codemagic must always create and collect the Android App Bundle artifact');
+assert(codemagic.includes('flutter build appbundle --release') && codemagic.includes('build/app/outputs/bundle/release/app-release.aab') && codemagic.includes('Android App Bundle'), 'Codemagic must always create and collect the Android App Bundle artifact');
 
 assert(codemagic.includes('        - ALABQARI_SUPABASE\n'), 'Codemagic must use the ALABQARI_SUPABASE environment group configured in Codemagic');
 assert(codemagic.includes("value_end = source.index('\"', value_start)"), 'Codemagic AdMob manifest updater contains invalid Python quoting');
