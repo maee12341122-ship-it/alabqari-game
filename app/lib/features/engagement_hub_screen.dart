@@ -364,6 +364,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         Map<String, dynamic>.from(jsonDecode(rawCatalog) as Map),
       );
       final fallback = cached ?? await _buildOfflineSnapshot(catalog);
+      fallback['tasks'] = await _store.localTaskSnapshot();
       if (!mounted) return;
       setState(() {
         _snapshot = fallback;
@@ -884,6 +885,12 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       final completed = task['completed'] == true;
       final claimed = task['claimed'] == true;
       final ratio = (progress / target).clamp(0.0, 1.0);
+      final now = DateTime.now();
+      final resetAt = task['period'] == 'daily'
+          ? DateTime(now.year, now.month, now.day).add(const Duration(days: 1))
+          : DateTime(now.year, now.month, now.day).add(Duration(days: 8 - now.weekday));
+      final remaining = resetAt.difference(now);
+      final remainingLabel = remaining.isNegative ? 'قريباً' : '${remaining.inDays > 0 ? '${remaining.inDays} يوم و' : ''}${remaining.inHours.remainder(24)} ساعة و${remaining.inMinutes.remainder(60)} دقيقة';
       return Card(
         margin: const EdgeInsets.only(bottom: 10),
         child: Padding(
@@ -895,6 +902,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             ]),
             const SizedBox(height: 5),
             Text(task['description_ar']?.toString() ?? '', style: const TextStyle(color: AbqariColors.muted)),
+            const SizedBox(height: 3),
+            Text('يتجدد بعد $remainingLabel', style: const TextStyle(fontSize: 11, color: AbqariColors.muted)),
             const SizedBox(height: 10),
             LinearProgressIndicator(value: ratio, minHeight: 8, borderRadius: BorderRadius.circular(8)),
             const SizedBox(height: 6),
