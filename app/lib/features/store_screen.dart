@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/local_progress_store.dart';
 import '../core/mascot_catalog.dart';
+import '../core/mascot_selection.dart';
 import '../widgets/mascot_3d_preview.dart';
 import '../core/theme.dart';
 
@@ -58,6 +59,10 @@ class _StoreScreenState extends State<StoreScreen> {
       }
       final result = await _api.getCosmeticStore(accessToken: token, playerId: playerId);
       final rawProducts = result['products'];
+      final selectedAvatar = result['activeCosmeticKey']?.toString();
+      if (selectedAvatar != null && selectedAvatar.trim().isNotEmpty) {
+        await MascotSelectionController.instance.setActiveMascot(selectedAvatar);
+      }
       if (!mounted) return;
       setState(() {
         _playerId = playerId;

@@ -11,11 +11,13 @@ import '../core/app_config.dart';
 import '../core/attempt_cooldown_service.dart';
 import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
+import '../core/local_game_database.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
 import '../game_engine/abqari_ambient_game.dart';
 import 'hint_assistant.dart';
 import 'replacement_puzzle_panels.dart';
+import '../widgets/game_mode_tutorial.dart';
 
 Set<String> _hintEliminatedKeys(
   Iterable<String> optionKeys,
@@ -201,6 +203,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   Map<String, dynamic> _sessionEngineState = <String, dynamic>{};
   Timer? _sessionSaveTimer;
   bool _sessionReady = false;
+  bool _tutorialOpening = false;
 
   void _applyHintStage(int stage) {
     if (!mounted || stage <= _hintStage) return;
@@ -253,7 +256,34 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       // The puzzle remains playable, and future checkpoints keep retrying storage.
       debugPrint('Could not restore local game session: $error');
     } finally {
-      if (mounted) setState(() => _sessionReady = true);
+      if (mounted) {
+        setState(() => _sessionReady = true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_showModeTutorial());
+        });
+      }
+    }
+  }
+
+  Future<void> _showModeTutorial({bool force = false}) async {
+    if (!mounted || _tutorialOpening) return;
+    _tutorialOpening = true;
+    try {
+      final kind = widget.level.content['kind'] as String? ?? 'choice';
+      final playerScope = await _store.activePlayerId() ?? 'guest';
+      final storageKey = GameModeTutorial.storageKey(
+        playerScope: playerScope,
+        kind: kind,
+      );
+      final database = LocalGameKeyValueStore.instance;
+      if (!force && await database.getBool(storageKey) == true) return;
+      if (!mounted) return;
+      await GameModeTutorial.show(context, kind: kind);
+      if (!force) await database.setBool(storageKey, true);
+    } catch (error) {
+      debugPrint('Game mode tutorial could not be displayed: $error');
+    } finally {
+      _tutorialOpening = false;
     }
   }
 
@@ -613,7 +643,32 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     final content = widget.level.content;
     final kind = content['kind'] as String? ?? 'choice';
     return Scaffold(
-      appBar: AppBar(leading: IconButton(icon: const Icon(Icons.arrow_back_rounded), onPressed: () { Navigator.of(context).pop(); }), title: Text(widget.level.title), actions: [Padding(padding: const EdgeInsetsDirectional.only(end: 16), child: Center(child: Text('مرحلة ${widget.level.number}', style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w800))))]),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(widget.level.title),
+        actions: [
+          IconButton(
+            tooltip: 'شرح طريقة اللعب',
+            onPressed: () => unawaited(_showModeTutorial(force: true)),
+            icon: const Icon(Icons.help_outline_rounded),
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 16),
+            child: Center(
+              child: Text(
+                'مرحلة ${widget.level.number}',
+                style: const TextStyle(
+                  color: AbqariColors.muted,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: Stack(
           children: [

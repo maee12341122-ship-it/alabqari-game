@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/mascot_catalog.dart';
+import '../core/mascot_selection.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/app_bootstrap.dart';
@@ -197,6 +198,11 @@ class _AccountScreenState extends State<AccountScreen> {
       final displayName = row['display_name']?.toString();
       if (displayName != null && displayName.trim().isNotEmpty) {
         await _store.setDisplayName(displayName);
+      }
+      final selectedAvatar = settings?['active_cosmetic_key']?.toString() ??
+          row['avatar_key']?.toString();
+      if (selectedAvatar != null && selectedAvatar.trim().isNotEmpty) {
+        await MascotSelectionController.instance.setActiveMascot(selectedAvatar);
       }
       setState(() {
         _playerName = displayName;
