@@ -487,6 +487,7 @@ class _LevelsAdminTabState extends State<_LevelsAdminTab> with _AdminFeedback<_L
       if (body?['content'] is Map) content = Map<String,dynamic>.from(body!['content'] as Map);
       if (body?['asset_manifest'] is List) assetManifest = List<dynamic>.from(body!['asset_manifest'] as List);
     }
+    if (!mounted) return;
     final values = await _showFields(context,
       title: existing == null ? 'إنشاء مرحلة' : 'تحرير محتوى المرحلة ${existing['level_number']}',
       fields: [
@@ -945,7 +946,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
       _FieldSpec('audience','الجمهور: all_active أو selected',initial:'all_active',required:true),
       _FieldSpec('players','معرفات اللاعبين UUID مفصولة بفواصل (عند selected)'),
     ]);
-    if (fields == null) return;
+    if (fields == null || !mounted) return;
     final title = fields['title']!.trim(), body = fields['body']!.trim();
     final image = fields['image']!.trim();
     final audience = fields['audience']!.trim();
@@ -1063,7 +1064,7 @@ class _ReleasesAdminTabState extends State<_ReleasesAdminTab> with _AdminFeedbac
       _FieldSpec('title','اسم عملية الإطلاق',initial:_title.text,required:true),
       const _FieldSpec('notes','ملاحظات داخلية'),
     ]);
-    if(values==null)return;
+    if(values==null || !mounted)return;
     final date=await showDatePicker(context:context,initialDate:DateTime.now(),firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)));
     if(date==null||!mounted)return;
     final time=await showTimePicker(context:context,initialTime:TimeOfDay.fromDateTime(DateTime.now().add(const Duration(minutes:3))));
@@ -1685,6 +1686,7 @@ class _MediaAdminTabState extends State<_MediaAdminTab> with _AdminFeedback<_Med
       };
       final mimeType = mimeTypes[extension];
       if (mimeType == null) { _message('نوع الملف غير مدعوم.', error: true); return; }
+      if (!mounted) return;
       final category = await showDialog<String>(
         context: context,
         builder: (dialogContext) {
