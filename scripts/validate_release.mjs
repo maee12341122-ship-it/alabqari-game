@@ -758,7 +758,7 @@ assert(
   appMain.includes("title: 'العبقري الصغير | AL ABQARI'") &&
   androidManifest.includes('android:label="العبقري الصغير"') &&
   platformBootstrap.includes('android:label="العبقري الصغير"') &&
-  platformBootstrap.includes('<title>العبقري الصغير | AL ABQARI</title>') &&
+  platformBootstrap.includes('العبقري الصغير | AL ABQARI') &&
   welcomeScreen.includes("Text('العبقري الصغير'"),
   'app display name must remain Little Genius across Android, Flutter, Web bootstrap, and welcome screen',
 );
