@@ -186,7 +186,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               child: Image.asset(
                 asset,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
+                errorBuilder: (_, _, _) => const Icon(
                   Icons.person_rounded,
                   color: AbqariColors.turquoise,
                 ),
@@ -614,6 +614,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       if (!mounted) return;
       if (claimed) {
         await _load(silent: true);
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم استلام المكافأة وحفظها على الجهاز.')));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم تكتمل المهمة أو سبق استلام مكافأتها.')));
@@ -822,7 +823,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final rawChallenge = _snapshot?['challenge'];
     final officialChallenge = rawChallenge is Map && rawChallenge['level'] is Map;
     final challenge = officialChallenge
-        ? Map<String, dynamic>.from(rawChallenge as Map)
+        ? Map<String, dynamic>.from(rawChallenge)
         : const <String, dynamic>{};
     final level = _dailyLevel();
     if (level == null) {
@@ -1426,7 +1427,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                             ));
                           } else if (challengeLevel != null) {
                             await Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => GameScreen(level: challengeLevel!, friendChallengeId: challenge['id']?.toString()),
+                              builder: (_) => GameScreen(level: challengeLevel, friendChallengeId: challenge['id']?.toString()),
                             ));
                           }
                           await _load();
