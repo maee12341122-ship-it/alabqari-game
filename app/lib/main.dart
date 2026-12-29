@@ -46,7 +46,7 @@ class AbqariApp extends StatelessWidget {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         navigatorKey: PushNotificationService.navigatorKey,
-        navigatorObservers: [AppFeedbackNavigatorObserver()],
+        navigatorObservers: [AppFeedbackNavigatorObserver(), appRouteObserver],
         theme: buildAbqariTheme(highContrast: settings.highContrast),
         darkTheme: buildAbqariDarkTheme(highContrast: settings.highContrast),
         themeMode: settings.themeMode,
