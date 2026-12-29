@@ -40,7 +40,7 @@ void main() {
         reason: 'The floating companion must not throw while the app builds.');
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
-    expect(app.title, 'العبقري | AL ABQARI');
+    expect(app.title, 'العبقري الصغير | AL ABQARI');
     expect(find.byType(WelcomeScreen), findsOneWidget);
     expect(find.text('العبقري'), findsOneWidget);
     expect(find.text('ألغاز • ذاكرة • تحديات'), findsOneWidget);
