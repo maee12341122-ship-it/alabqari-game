@@ -492,7 +492,7 @@ assert(standalonePlayerSql.includes('create or replace function public.approve_s
 assert(standalonePlayerSql.includes('grant execute on function public.ensure_single_player_profile_secure(uuid)') && standalonePlayerSql.includes('to authenticated'), 'migration 0053 profile RPC must only be executable by authenticated users');
 const rpcRegressionSql = fs.readFileSync(path.join(migrationsDir, migrations[53]), 'utf8');
 assert(rpcRegressionSql.includes("elsif v_kind='spot_difference' then") && rpcRegressionSql.includes("p_answers->'differences'") && rpcRegressionSql.includes('1100-least(700,v_duration*5)-v_mistakes*35'), 'migration 0054 must restore server validation and scoring for spot-difference puzzles');
-assert((rpcRegressionSql.match(/extensions\\.gen_random_bytes\\(/g) ?? []).length === 3, 'migration 0054 must qualify pgcrypto in all three friend-code/challenge functions');
+assert((rpcRegressionSql.match(/extensions\.gen_random_bytes\(/g) ?? []).length === 3, 'migration 0054 must qualify pgcrypto in all three friend-code/challenge functions');
 const friendAvatarSql = fs.readFileSync(path.join(migrationsDir, migrations[54]), 'utf8');
 assert(friendAvatarSql.includes("ps.active_cosmetics->>'avatar'") && friendAvatarSql.includes('left join public.player_settings ps'), 'migration 0055 must return the selected avatar only through the relationship-scoped friend RPC');
 const bundledCatalog = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/levels.json'), 'utf8'));
