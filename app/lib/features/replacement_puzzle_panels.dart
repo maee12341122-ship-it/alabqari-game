@@ -355,6 +355,7 @@ class JigsawGamePanel extends StatefulWidget {
     this.initialTiles = const <int>[],
     this.initialMoves = 0,
     this.hintStage = 0,
+    this.initialHintApplied = false,
     this.onBoardChanged,
   });
 
@@ -362,6 +363,7 @@ class JigsawGamePanel extends StatefulWidget {
   final List<int> initialTiles;
   final int initialMoves;
   final int hintStage;
+  final bool initialHintApplied;
   final ValueChanged<Map<String, dynamic>>? onBoardChanged;
   final Future<void> Function(String compatibilityToken, int moves) onComplete;
 
@@ -401,8 +403,13 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
       _tiles = <int>[2, 0, 3, 1];
     }
     _moves = widget.initialMoves.clamp(0, 5000);
-    _hintApplied = widget.hintStage > 0;
+    _hintApplied = widget.initialHintApplied;
     _publishBoard();
+    if (widget.hintStage > 0 && !_hintApplied) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _applySingleHintPiece();
+      });
+    }
   }
 
   @override
@@ -418,6 +425,7 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
   void _publishBoard() => widget.onBoardChanged?.call({
     'tiles': List<int>.from(_tiles),
     'moves': _moves,
+    'hint_applied': _hintApplied,
   });
 
   void _applySingleHintPiece() {
