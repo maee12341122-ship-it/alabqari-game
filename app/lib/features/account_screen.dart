@@ -253,6 +253,8 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _client;
     final user = client?.auth.currentUser;
     if (user == null) {
+      final guestName = await _store.displayName();
+      if (mounted) setState(() { _playerName = guestName; _accountEmail = null; });
       await _loadDashboard();
       return;
     }
@@ -434,9 +436,8 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _editDisplayName() async {
     final client = _client;
     final playerId = _playerId;
-    if (client == null || playerId == null) return;
-
-    final controller = TextEditingController(text: _playerName ?? '');
+    final isGuest = client?.auth.currentUser == null || playerId == null;
+    final controller = TextEditingController(text: _playerName ?? await _store.displayName());
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -469,15 +470,13 @@ class _AccountScreenState extends State<AccountScreen> {
 
     setState(() => _savingName = true);
     try {
-      await client
-          .from('player_profiles')
-          .update({'display_name': value})
-          .eq('id', playerId)
-          .timeout(const Duration(seconds: 8));
-      if (mounted) {
-        setState(() => _playerName = value);
-        _show('تم تحديث اسم اللاعب.');
+      if (isGuest) {
+        await _store.setDisplayName(value);
+      } else {
+        await client!.from('player_profiles').update({'display_name': value}).eq('id', playerId).timeout(const Duration(seconds: 8));
+        await _store.setDisplayName(value);
       }
+      if (mounted) { setState(() => _playerName = value); _show('تم تحديث اسم اللاعب.'); }
     } catch (_) {
       _show('تعذر حفظ الاسم. تحقق من الاتصال وحاول مجدداً.', isError: true);
     } finally {
@@ -773,12 +772,11 @@ class _AccountScreenState extends State<AccountScreen> {
                           ],
                         ),
                       ),
-                      if (user != null)
-                        IconButton(
-                          tooltip: 'تعديل الاسم',
-                          onPressed: _savingName ? null : _editDisplayName,
-                          icon: const Icon(Icons.edit_rounded, color: Colors.white),
-                        ),
+                      IconButton(
+                        tooltip: 'تعديل الاسم',
+                        onPressed: _savingName ? null : _editDisplayName,
+                        icon: const Icon(Icons.edit_rounded, color: Colors.white),
+                      ),
                     ],
                   ),
                   _equippedCosmeticBadges(),
