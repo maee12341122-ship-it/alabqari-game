@@ -959,11 +959,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                           final dailyLevels = availableWorlds.expand(_playableLevels).toList(growable: false);
                           final dayOfYear = DateTime.now().difference(DateTime(DateTime.now().year, 1, 1)).inDays;
                           final dailyLevel = dailyLevels[dayOfYear % dailyLevels.length];
+                          final dailyWorld = availableWorlds.firstWhere(
+                            (world) => world.levels.any((level) => level.id == dailyLevel.id),
+                          );
                           return _DailyChallengeCard(
                             level: dailyLevel,
                             onTap: () async {
                               unawaited(AppFeedback.tap());
-                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(level: dailyLevel)));
+                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(level: dailyLevel, worldLevels: dailyWorld.levels)));
                               await _refreshStats();
                             },
                           );
