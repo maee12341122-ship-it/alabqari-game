@@ -254,8 +254,9 @@ class _FloatingMascotCompanionState extends State<FloatingMascotCompanion>
                     },
                     onPanEnd: (_) => unawaited(_savePosition()),
                     onTap: _onTap,
-                    child: Tooltip(
-                      message: 'اسحب رفيقك لأي مكان واضغط عليه للتفاعل',
+                    child: Semantics(
+                      button: true,
+                      label: 'اسحب رفيقك لأي مكان واضغط عليه للتفاعل',
                       child: AnimatedBuilder(
                         animation: _floatController,
                         builder: (context, child) {
