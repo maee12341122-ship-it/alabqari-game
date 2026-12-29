@@ -167,7 +167,7 @@ class _StoreScreenState extends State<StoreScreen> {
                 alignment: Alignment.center,
                 child: hasRemoteImage
                     ? Image.network(
-                        imageUrl!,
+                        imageUrl,
                         fit: BoxFit.contain,
                         errorBuilder: (_, _, _) => Text(emoji, style: const TextStyle(fontSize: 82)),
                       )
@@ -303,7 +303,7 @@ class _StoreScreenState extends State<StoreScreen> {
                       ? ClipRRect(
                           borderRadius: BorderRadius.circular(16),
                           child: Image.network(
-                            imageUrl!,
+                            imageUrl,
                             width: 70,
                             height: 70,
                             fit: BoxFit.cover,
