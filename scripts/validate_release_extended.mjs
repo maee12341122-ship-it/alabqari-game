@@ -1,3 +1,3 @@
 // Backward-compatible entry point kept for Codemagic and existing workflows.
-// The canonical validator now includes all checks through migration 0032.
+// The canonical validator now checks the complete ordered Supabase migration set through 0053.
 import './validate_release.mjs';
