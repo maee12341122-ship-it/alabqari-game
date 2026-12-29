@@ -7,6 +7,8 @@ import 'core/app_bootstrap.dart';
 import 'core/app_settings.dart';
 import 'core/theme.dart';
 import 'core/push_notification_service.dart';
+import 'core/mascot_selection.dart';
+import 'widgets/floating_mascot_companion.dart';
 import 'features/welcome_screen.dart';
 
 Future<void> main() async {
@@ -16,6 +18,7 @@ Future<void> main() async {
   // Local storage is prepared before the first frame when possible. A
   // settings migration error must never prevent the player opening the game.
   await LocalGameDatabase.instance;
+  await MascotSelectionController.instance.load();
   try {
     await AppSettingsController.instance
         .load()
@@ -52,7 +55,13 @@ class AbqariApp extends StatelessWidget {
           final media = MediaQuery.of(context);
           return MediaQuery(
             data: media.copyWith(textScaler: TextScaler.linear(settings.textScale)),
-            child: child ?? const SizedBox.shrink(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                child ?? const SizedBox.shrink(),
+                const FloatingMascotCompanion(),
+              ],
+            ),
           );
         },
         home: const WelcomeScreen(),
