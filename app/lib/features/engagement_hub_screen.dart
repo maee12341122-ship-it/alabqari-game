@@ -223,7 +223,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         final localSnapshot = await _buildOfflineSnapshot(catalog);
         if (cached != null) {
           for (final key in const [
-            'tasks', 'leaderboard', 'season', 'playerRank', 'products',
+            'leaderboard', 'season', 'playerRank', 'products',
             'activeCosmeticKey', 'activeCosmetics', 'worldPairRewards', 'notifications',
             'friendChallenges', 'friends', 'incomingFriendRequests',
             'outgoingFriendRequests', 'friendCode', 'tournaments', 'ownedProductIds',
@@ -901,7 +901,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             Row(children: [
               Expanded(child: Text('$progress / $target  ·  +${task['reward_coins']} عملة  ·  +${task['reward_xp']} XP', style: const TextStyle(fontSize: 11, color: AbqariColors.muted))),
               if (completed && !claimed)
-                FilledButton.tonal(onPressed: task['local'] == true ? () => _claimTask(task) : (_onlineActionsAvailable ? () => _claimTask(task) : null), child: const Text('استلام')),
+                FilledButton.tonal(onPressed: task['localClaimAllowed'] == true ? () => _claimTask(task) : (task['local'] == true ? null : (_onlineActionsAvailable ? () => _claimTask(task) : null)), child: const Text('استلام')),
               if (claimed) const Icon(Icons.check_circle, color: AbqariColors.green),
             ]),
           ]),
