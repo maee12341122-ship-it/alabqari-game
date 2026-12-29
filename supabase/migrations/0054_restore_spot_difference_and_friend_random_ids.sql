@@ -165,7 +165,7 @@ begin
       'durationSeconds',v_duration,'coinReward',v_coin_reward,'xpReward',v_xp_reward),
     'result',v_result);
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.alabqari_create_friend_challenge_v2(p_player_id uuid, p_level_id uuid DEFAULT NULL::uuid, p_world_id uuid DEFAULT NULL::uuid)
@@ -233,7 +233,7 @@ begin
     'target_level_count',v_row.target_level_count,'status',v_row.status,'expires_at',v_row.expires_at
   ));
 end;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.alabqari_create_friend_challenge(p_player_id uuid, p_level_id uuid)
@@ -289,7 +289,7 @@ begin
   end if;
   return jsonb_build_object('ok',true,'friendCode',v_code);
 end;
-$function$
+$function$;
 
 
 commit;
