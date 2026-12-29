@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -59,7 +58,16 @@ class AbqariApp extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 child ?? const SizedBox.shrink(),
-                const FloatingMascotCompanion(),
+                // The companion is a sibling of the app Navigator. Give it its
+                // own Overlay so Tooltip and other overlay-backed UI can resolve
+                // an Overlay ancestor both in the app and in widget tests.
+                Overlay(
+                  initialEntries: [
+                    OverlayEntry(
+                      builder: (_) => const FloatingMascotCompanion(),
+                    ),
+                  ],
+                ),
               ],
             ),
           );

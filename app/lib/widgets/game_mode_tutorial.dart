@@ -169,7 +169,7 @@ class _GameModeTutorialDialogState extends State<GameModeTutorialDialog> {
                 child: Image.asset(
                   mascot,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Text('🦉'),
+                  errorBuilder: (_, _, _) => const Text('🦉'),
                 ),
               )
             else
@@ -208,7 +208,7 @@ class _GameModeTutorialDialogState extends State<GameModeTutorialDialog> {
                   _stepDot(active: _page == 1),
                   const Spacer(),
                   Text(
-                    'الخطوة ' + (_page + 1).toString() + ' من 2',
+                    'الخطوة ${_page + 1} من 2',
                     style: const TextStyle(
                       color: Color(0xFF73878B),
                       fontSize: 11,

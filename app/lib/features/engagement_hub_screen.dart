@@ -148,7 +148,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<List<Map<String, dynamic>>> _attachFriendCompanions(dynamic rawRows) async {
-    if (rawRows is! List) return <Map<String, dynamic>>[];
+    if (rawRows is! List) {
+      return <Map<String, dynamic>>[];
+    }
     return rawRows.whereType<Map>().map((raw) {
       final row = Map<String, dynamic>.from(raw);
       // The authenticated friend-list RPC resolves the selected public avatar.
@@ -186,7 +188,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               child: Image.asset(
                 asset,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
+                errorBuilder: (_, _, _) => const Icon(
                   Icons.person_rounded,
                   color: AbqariColors.turquoise,
                 ),
@@ -614,6 +616,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       if (!mounted) return;
       if (claimed) {
         await _load(silent: true);
+        if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم استلام المكافأة وحفظها على الجهاز.')));
       } else {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم تكتمل المهمة أو سبق استلام مكافأتها.')));
@@ -822,7 +825,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final rawChallenge = _snapshot?['challenge'];
     final officialChallenge = rawChallenge is Map && rawChallenge['level'] is Map;
     final challenge = officialChallenge
-        ? Map<String, dynamic>.from(rawChallenge as Map)
+        ? Map<String, dynamic>.from(rawChallenge)
         : const <String, dynamic>{};
     final level = _dailyLevel();
     if (level == null) {
@@ -1024,21 +1027,29 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text('حدد نوع التحدي الذي ستلعبانه:'),
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'level',
+                RadioGroup<String>(
                   groupValue: scope,
-                  title: const Text('مرحلة واحدة'),
-                  subtitle: const Text('يقارن أفضل نتيجة في لغز واحد.'),
-                  onChanged: (value) => setDialogState(() => scope = value!),
-                ),
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'world',
-                  groupValue: scope,
-                  title: const Text('عالم كامل'),
-                  subtitle: const Text('أكملوا مراحل العالم واجمعوا النقاط.'),
-                  onChanged: (value) => setDialogState(() => scope = value!),
+                  onChanged: (value) {
+                    if (value != null) {
+                      setDialogState(() => scope = value);
+                    }
+                  },
+                  child: Column(
+                    children: [
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'level',
+                        title: const Text('مرحلة واحدة'),
+                        subtitle: const Text('يقارن أفضل نتيجة في لغز واحد.'),
+                      ),
+                      RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        value: 'world',
+                        title: const Text('عالم كامل'),
+                        subtitle: const Text('أكملوا مراحل العالم واجمعوا النقاط.'),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 if (scope == 'level')
@@ -1426,7 +1437,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                             ));
                           } else if (challengeLevel != null) {
                             await Navigator.of(context).push(MaterialPageRoute(
-                              builder: (_) => GameScreen(level: challengeLevel!, friendChallengeId: challenge['id']?.toString()),
+                              builder: (_) => GameScreen(level: challengeLevel, friendChallengeId: challenge['id']?.toString()),
                             ));
                           }
                           await _load();

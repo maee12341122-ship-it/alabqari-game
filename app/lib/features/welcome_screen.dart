@@ -15,7 +15,7 @@ class WelcomeScreen extends StatelessWidget {
     const tab = 0;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
-        pageBuilder: (_, _, _) => MainShell(initialIndex: tab),
+        pageBuilder: (_, _, _) => const MainShell(initialIndex: tab),
         transitionsBuilder: (_, animation, _, child) => FadeTransition(
           opacity: animation,
           child: child,
