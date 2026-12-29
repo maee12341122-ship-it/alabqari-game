@@ -128,9 +128,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       ]);
       final next = Map<String, dynamic>.from(_snapshot ?? const {});
       next['friendChallenges'] = results[0]['challenges'] ?? const [];
-      next['friends'] = results[1]['friends'] ?? const [];
-      next['incomingFriendRequests'] = results[1]['incoming'] ?? const [];
-      next['outgoingFriendRequests'] = results[1]['outgoing'] ?? const [];
+      next['friends'] = await _attachFriendCompanions(results[1]['friends']);
+      next['incomingFriendRequests'] = await _attachFriendCompanions(results[1]['incoming']);
+      next['outgoingFriendRequests'] = await _attachFriendCompanions(results[1]['outgoing']);
       next['friendCode'] = results[1]['friendCode'];
       if (next['friendCode'] == null) {
         final code = await _api.myFriendCode(
@@ -145,6 +145,117 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     } finally {
       _socialRefreshInFlight = false;
     }
+  }
+
+  Future<List<Map<String, dynamic>>> _attachFriendCompanions(dynamic rawRows) async {
+    final rows = rawRows is List
+        ? rawRows
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList()
+        : <Map<String, dynamic>>[];
+    final playerIds = <String>{};
+    for (final row in rows) {
+      final rawId = row['playerId'] ??
+          row['friendPlayerId'] ??
+          row['requesterPlayerId'] ??
+          row['senderPlayerId'] ??
+          row['recipientPlayerId'];
+      final id = rawId?.toString().trim();
+      if (id != null && id.isNotEmpty) playerIds.add(id);
+    }
+    if (playerIds.isEmpty || !AppConfig.supabaseConfigured) return rows;
+
+    final avatarByPlayer = <String, String>{};
+    final profilesByPlayer = <String, String>{};
+    final settingsByPlayer = <String, Map<String, dynamic>>{};
+    try {
+      final profiles = await Supabase.instance.client
+          .from('player_profiles')
+          .select('id,avatar_key')
+          .inFilter('id', playerIds.toList());
+      for (final profile in profiles) {
+        final id = profile['id']?.toString();
+        final key = profile['avatar_key']?.toString();
+        if (id != null && key != null && key.trim().isNotEmpty) {
+          profilesByPlayer[id] = key;
+        }
+      }
+    } catch (_) {
+      // Profile pictures are optional and follow the existing friend RLS policy.
+    }
+    try {
+      final settings = await Supabase.instance.client
+          .from('player_settings')
+          .select('player_id,active_cosmetic_key,active_cosmetics')
+          .inFilter('player_id', playerIds.toList());
+      for (final setting in settings) {
+        final id = setting['player_id']?.toString();
+        if (id != null) settingsByPlayer[id] = Map<String, dynamic>.from(setting);
+      }
+    } catch (_) {
+      // A profile avatar remains a safe fallback if cosmetic settings are hidden.
+    }
+
+    for (final row in rows) {
+      final rawId = row['playerId'] ??
+          row['friendPlayerId'] ??
+          row['requesterPlayerId'] ??
+          row['senderPlayerId'] ??
+          row['recipientPlayerId'];
+      final id = rawId?.toString();
+      if (id == null || id.isEmpty) continue;
+      final setting = settingsByPlayer[id];
+      final activeCosmetics = setting?['active_cosmetics'];
+      final slotAvatar = activeCosmetics is Map
+          ? activeCosmetics['avatar']?.toString()
+          : null;
+      final selected = setting?['active_cosmetic_key']?.toString() ??
+          slotAvatar ??
+          profilesByPlayer[id];
+      if (selected != null && selected.isNotEmpty) {
+        avatarByPlayer[id] = selected;
+      }
+      row['avatarKey'] ??= avatarByPlayer[id];
+    }
+    return rows;
+  }
+
+  Widget _friendMascotAvatar(
+    Map<String, dynamic> player, {
+    double size = 48,
+  }) {
+    final key = (player['avatarKey'] ??
+            player['avatar_key'] ??
+            player['activeCosmeticKey'] ??
+            player['active_cosmetic_key'])
+        ?.toString();
+    final asset = AbqariMascotCatalog.assetForAvatar(key);
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: AbqariColors.sky,
+        shape: BoxShape.circle,
+        border: Border.all(color: AbqariColors.turquoise.withValues(alpha: 0.35)),
+      ),
+      child: asset == null
+          ? const CircleAvatar(
+              backgroundColor: Colors.white,
+              child: Icon(Icons.person_rounded, color: AbqariColors.turquoise),
+            )
+          : ClipOval(
+              child: Image.asset(
+                asset,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(
+                  Icons.person_rounded,
+                  color: AbqariColors.turquoise,
+                ),
+              ),
+            ),
+    );
   }
 
   Future<Map<String, dynamic>> _buildOfflineSnapshot(GameCatalog catalog) async {
@@ -307,9 +418,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             final friends = await _api.friendList(
               playerId: _playerId!, accessToken: _token!,
             );
-            data['friends'] = friends['friends'] ?? [];
-            data['incomingFriendRequests'] = friends['incoming'] ?? [];
-            data['outgoingFriendRequests'] = friends['outgoing'] ?? [];
+            data['friends'] = await _attachFriendCompanions(friends['friends']);
+            data['incomingFriendRequests'] = await _attachFriendCompanions(friends['incoming']);
+            data['outgoingFriendRequests'] = await _attachFriendCompanions(friends['outgoing']);
             data['friendCode'] = friends['friendCode'];
             if (data['friendCode'] == null) {
               final ownCode = await _api.myFriendCode(
@@ -1276,7 +1387,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             const Text('طلبات صداقة واردة', style: TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
             ...List<Map<String, dynamic>>.from((_snapshot?['incomingFriendRequests'] as List).map((e) => Map<String, dynamic>.from(e as Map))).map((request) => Card(
               child: ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.person_outline_rounded)),
+                leading: _friendMascotAvatar(request),
                 title: Text(request['displayName']?.toString() ?? 'لاعب'),
                 trailing: Wrap(spacing: 4, children: [
                   IconButton(onPressed: () => _respondToFriendRequest(request['friendshipId'].toString(), true), icon: const Icon(Icons.check_circle, color: AbqariColors.success)),
@@ -1296,7 +1407,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             const Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('لا يوجد أصدقاء بعد. شارك رمزك أو أضف صديقاً برمزه.', textAlign: TextAlign.center, style: TextStyle(color: AbqariColors.muted))),
           ...List<Map<String, dynamic>>.from((_snapshot?['friends'] as List? ?? []).map((e) => Map<String, dynamic>.from(e as Map))).map((friend) => Card(
             child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.person_rounded)),
+              leading: _friendMascotAvatar(friend),
               title: Text(friend['displayName']?.toString() ?? 'صديق'),
               subtitle: Text(friend['friendCode']?.toString() ?? 'صديقك'),
               trailing: FilledButton.tonalIcon(
