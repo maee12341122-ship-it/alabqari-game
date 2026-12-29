@@ -18,7 +18,6 @@ import '../core/models.dart';
 import '../core/theme.dart';
 import 'levels_screen.dart';
 import 'account_screen.dart';
-import 'settings_screen.dart';
 
 class EngagementHubScreen extends StatefulWidget {
   const EngagementHubScreen({super.key, this.initialTabIndex = 0});
@@ -1060,16 +1059,11 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         ),
       );
       await _load();
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      final socialDisabled = (error.toString().contains('social_features_disabled_by_parent') || error.toString().contains('موافقة ولي الأمر')) || error.toString().contains('موافقة ولي الأمر');
-      if (socialDisabled) {
-        _showGuardianApprovalInfo();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('تعذر إنشاء التحدي. تحقق من الرمز والاتصال ثم حاول مجدداً.'),
-        ));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('تعذر إنشاء التحدي. تحقق من اتصال الإنترنت ثم حاول مجدداً.'),
+      ));
     }
   }
 
@@ -1104,16 +1098,11 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       );
       await _load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('انضممت إلى التحدي. يمكنك اللعب الآن.')));
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      final socialDisabled = (error.toString().contains('social_features_disabled_by_parent') || error.toString().contains('موافقة ولي الأمر')) || error.toString().contains('موافقة ولي الأمر');
-      if (socialDisabled) {
-        _showGuardianApprovalInfo();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'),
-        ));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'),
+      ));
     }
   }
 
@@ -1153,17 +1142,11 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             ? 'أصبحتما صديقين! يمكنكما بدء التحدي الآن.'
             : 'تم إرسال طلب الصداقة.'),
       ));
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      final socialDisabled = error.toString().contains('social_features_disabled_by_parent') ||
-          error.toString().contains('موافقة ولي الأمر');
-      if (socialDisabled) {
-        _showGuardianApprovalInfo();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('تعذر إرسال طلب الصداقة. تحقق من الرمز والاتصال.'),
-        ));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('تعذر إرسال طلب الصداقة. تحقق من الرمز والاتصال.'),
+      ));
     }
   }
 
@@ -1178,17 +1161,11 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         accept: accept, accessToken: _token!,
       );
       await _load();
-    } catch (error) {
+    } catch (_) {
       if (!mounted) return;
-      final socialDisabled = error.toString().contains('social_features_disabled_by_parent') ||
-          error.toString().contains('موافقة ولي الأمر');
-      if (socialDisabled) {
-        _showGuardianApprovalInfo();
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('تعذر تحديث طلب الصداقة. حاول مرة أخرى.'),
-        ));
-      }
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('تعذر تحديث طلب الصداقة. حاول مرة أخرى.'),
+      ));
     }
   }
 
@@ -1218,25 +1195,6 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     ));
   }
 
-  void _showGuardianApprovalInfo() {
-    final navigator = Navigator.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: const Text(
-        'تحتاج هذه الميزة إلى موافقة ولي الأمر. افتح الإعدادات ثم «الأسرة والحماية» وفعّل السماح بطلبات الصداقة والتحديات.',
-      ),
-      action: SnackBarAction(
-        label: 'الإعدادات',
-        onPressed: () {
-          unawaited(navigator.push<void>(
-            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
-          ).then((_) async {
-            if (mounted) await _load(silent: true);
-          }));
-        },
-      ),
-    ));
-  }
-
   Widget _friendsTab() {
     final rows = List<Map<String, dynamic>>.from(
       (_snapshot?['friendChallenges'] as List? ?? [])
@@ -1250,7 +1208,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           const Card(child: Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'اربط بريدك من صفحة حسابي لتفعيل الأصدقاء والتحديات. بعد ذلك يمكن إضافة صديق برمزه أو إنشاء تحدٍ في مرحلة أو عالم. ملفات الأطفال تحتاج موافقة ولي الأمر من إعدادات الأسرة والحماية.',
+              'اربط بريدك من صفحة حسابي لتفعيل الأصدقاء والتحديات. بعد ذلك يمكنك إضافة صديق برمزه أو إنشاء تحدٍ في مرحلة أو عالم. اللعب الفردي متاح دون حساب، أما التحديات بين اللاعبين فتحتاج حساباً واتصالاً بالإنترنت.',
               style: TextStyle(color: AbqariColors.muted, height: 1.6),
             ),
           )),
@@ -1434,11 +1392,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     } catch (error) {
       if (!mounted) return;
       final message = error.toString();
-      final text = message.contains('social_features_disabled_by_parent')
-          ? 'البطولات الاجتماعية غير متاحة لهذا الحساب حالياً.'
-          : message.contains('tournament_full')
-              ? 'اكتمل عدد المشاركين في هذه البطولة.'
-              : 'تعذر الانضمام. قد يكون التسجيل مغلقاً أو انتهى موعده.';
+      final text = message.contains('tournament_full')
+          ? 'اكتمل عدد المشاركين في هذه البطولة.'
+          : 'تعذر الانضمام. قد يكون التسجيل مغلقاً أو انتهى موعده.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
   }
