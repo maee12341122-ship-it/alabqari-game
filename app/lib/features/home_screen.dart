@@ -204,7 +204,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       final user = AppConfig.supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
       isGuestPlayer = user == null;
       final playerId = await _store.activePlayerId();
-      if (user != null && playerId != null) {
+      if (user != null && playerId != null && displayName == 'لاعب العبقري') {
         final profile = await Supabase.instance.client.from('player_profiles').select('display_name').eq('id', playerId).maybeSingle().timeout(const Duration(seconds: 5));
         final remoteName = profile?['display_name']?.toString().trim();
         if (remoteName != null && remoteName.isNotEmpty) {
