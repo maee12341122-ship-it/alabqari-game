@@ -546,6 +546,43 @@ class LocalProgressStore {
         await _prefs.remove(_gameSessionKey(scope, id));
       }
     }
+    // Remove all account-scoped keys, including old task claims, local hint
+    // records, attempt cooldowns, jigsaw drafts and the equipped mascot cache.
+    final scopedPrefixes = <String>[
+      'alabqari.local_task_claim.v1.$scope.',
+      '$_gameSessionPrefix$scope.',
+      'alabqari.hints.v1.$scope.',
+      'alabqari.attempt_guard.v1.${Uri.encodeComponent(scope)}.',
+      'alabqari.active_mascot.v1.$scope',
+    ];
+    final allKeys = await _prefs.getKeys();
+    for (final key in allKeys) {
+      if (scopedPrefixes.any(key.startsWith)) {
+        await _prefs.remove(key);
+      }
+    }
+    const attemptGuardOutboxKey = 'alabqari.attempt_guard_outbox.v1';
+    final rawGuardOutbox = await _prefs.getString(attemptGuardOutboxKey);
+    if (rawGuardOutbox != null && rawGuardOutbox.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawGuardOutbox);
+        if (decoded is List) {
+          final remaining = decoded
+              .whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .where((row) => row['player_id']?.toString() != scope)
+              .toList(growable: false);
+          if (remaining.isEmpty) {
+            await _prefs.remove(attemptGuardOutboxKey);
+          } else {
+            await _prefs.setString(attemptGuardOutboxKey, jsonEncode(remaining));
+          }
+        }
+      } catch (_) {
+        // Keep an unreadable outbox intact rather than deleting other players' events.
+      }
+    }
+
     if (await _prefs.getString(_pendingSyncTargetPlayerKey) == scope) {
       await _prefs.remove(_pendingSyncOperationKey);
       await _prefs.remove(_pendingSyncTargetPlayerKey);
