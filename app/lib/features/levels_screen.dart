@@ -435,13 +435,21 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_finished) return;
     _finished = true;
     _failureSyncTimer?.cancel();
-    final activePlayerId = await _store.activePlayerId();
-    final hasLinkedProfile = AppConfig.supabaseConfigured &&
-        activePlayerId != null &&
-        Supabase.instance.client.auth.currentUser != null;
-    final isCloudPlayer = hasLinkedProfile &&
-        AppConfig.apiConfigured &&
-        Supabase.instance.client.auth.currentSession != null;
+    String? activePlayerId;
+    var isCloudPlayer = false;
+    try {
+      activePlayerId = await _store.activePlayerId();
+      if (AppConfig.supabaseConfigured && activePlayerId != null) {
+        final auth = Supabase.instance.client.auth;
+        isCloudPlayer = AppConfig.apiConfigured &&
+            auth.currentUser != null &&
+            auth.currentSession != null;
+      }
+    } catch (_) {
+      // Cloud initialization or auth may be unavailable in guest/offline play.
+      // Local completion must not depend on the Supabase client being ready.
+      isCloudPlayer = false;
+    }
     var displayedScore = score;
     var displayedStars = stars;
     final currentLevelIndex = widget.worldLevels.indexWhere((item) => item.id == widget.level.id);
@@ -482,10 +490,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       // offline-attempt RPC replaces it with the authoritative cloud wallet.
       awardLocalCurrency: true,
     );
-    await AttemptCooldownService.instance.reset(
-      playerId: activePlayerId ?? 'guest',
-      levelId: widget.level.id,
-    );
+    try {
+      await AttemptCooldownService.instance.reset(
+        playerId: activePlayerId ?? 'guest',
+        levelId: widget.level.id,
+      );
+    } catch (_) {
+      // Cooldown cleanup must not prevent a locally saved result from advancing.
+    }
     try {
       await _activeLevelSave;
       await _store.clearGameSession(levelId: widget.level.id);
@@ -520,7 +532,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     messenger?.hideCurrentSnackBar();
     messenger?.showSnackBar(
       SnackBar(
-        duration: const Duration(milliseconds: 1000),
+        duration: const Duration(milliseconds: 1200),
         behavior: SnackBarBehavior.floating,
         content: Text(
           'أحسنت! $starsText  ·  $displayedScore نقطة  ·  +$displayedXpEarned XP  ·  +$displayedCoinsEarned عملة\n$destinationText',
@@ -531,7 +543,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
 
     // Results and rewards have already been saved locally. A guest never needs
     // an email or a cloud response to continue to the next stage.
-    await Future<void>.delayed(const Duration(milliseconds: 1000));
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
     messenger?.hideCurrentSnackBar();
     if (nextLevel != null) {
