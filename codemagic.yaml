@@ -38,7 +38,7 @@ workflows:
           cd app
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter test --reporter expanded
+          flutter test --reporter expanded --concurrency=4
       - name: Build installable Android APKs and Play Store AAB
         script: |
           set -euo pipefail
