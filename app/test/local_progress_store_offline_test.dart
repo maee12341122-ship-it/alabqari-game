@@ -130,4 +130,38 @@ void main() {
     expect(wallet['coins'], greaterThan(0));
     expect(await store.hasPendingSync(), isTrue);
   });
+  test('deleting an account purges only its local cache and preserves guest progress', () async {
+    const guestLevel = GameLevel(id: 'guest-level', number: 1, title: 'ضيف', difficulty: 'easy', content: {'kind': 'choice'});
+    const accountLevel = GameLevel(id: 'account-level', number: 2, title: 'حساب', difficulty: 'easy', content: {'kind': 'choice'});
+    await store.setDisplayName('لاعب الضيف');
+    await store.recordResult(level: guestLevel, score: 250, stars: 1);
+    await store.setActivePlayerId('account-player');
+    await store.setDisplayName('صاحب الحساب');
+    await store.recordResult(level: accountLevel, score: 900, stars: 3);
+    await store.saveGameSession(levelId: accountLevel.id, contentVersion: 1, startedAt: DateTime.now());
+    await store.enqueueOfflineAttempt({
+      'request_id': 'account-request',
+      'owner_user_id': 'user-a',
+      'level_id': accountLevel.id,
+      'content_version': 1,
+      'elapsed_seconds': 60,
+      'answers': const {'answer': 'ok'},
+      'status': 'pending',
+    });
+
+    await store.clearAccountLocalData(
+      userId: 'user-a',
+      playerId: 'account-player',
+      levelIds: [accountLevel.id],
+    );
+    await store.setActivePlayerId('account-player');
+    expect(await store.progressFor(accountLevel.id), isNull);
+    expect(await store.displayName(), 'لاعب العبقري');
+    expect(await store.gameSessionFor(levelId: accountLevel.id), isNull);
+    expect(await store.pendingOfflineAttempts(userId: 'user-a'), isEmpty);
+
+    await store.setActivePlayerId(null);
+    expect((await store.progressFor(guestLevel.id))?.completed, isTrue);
+    expect(await store.displayName(), 'لاعب الضيف');
+  });
 }
