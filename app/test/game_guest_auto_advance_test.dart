@@ -1,0 +1,102 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
+import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
+
+import 'package:alabqari/core/local_game_database.dart';
+import 'package:alabqari/core/local_progress_store.dart';
+import 'package:alabqari/core/models.dart';
+import 'package:alabqari/features/levels_screen.dart';
+import 'package:alabqari/widgets/game_mode_tutorial.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late LocalProgressStore store;
+
+  setUp(() async {
+    await LocalGameDatabase.installInMemoryForTest();
+    SharedPreferencesAsyncPlatform.instance =
+        InMemorySharedPreferencesAsync.empty();
+    store = LocalProgressStore();
+    await store.setActivePlayerId(null);
+    await LocalGameKeyValueStore.instance.setBool(
+      GameModeTutorial.storageKey(
+        playerScope: 'guest',
+        kind: 'code_breaker',
+      ),
+      true,
+    );
+  });
+
+  tearDown(() async {
+    await LocalGameDatabase.instance.then((database) => database.close());
+  });
+
+  testWidgets('guest completion saves progress and auto-advances without Auth',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const first = GameLevel(
+      id: 'guest-auto-stage-1',
+      number: 1,
+      title: 'اختبار المرحلة الأولى',
+      difficulty: 'easy',
+      content: {'kind': 'code_breaker', 'answer': '4821'},
+    );
+    const second = GameLevel(
+      id: 'guest-auto-stage-2',
+      number: 2,
+      title: 'اختبار المرحلة الثانية',
+      difficulty: 'easy',
+      content: {'kind': 'code_breaker', 'answer': '7359'},
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          level: first,
+          worldLevels: const [first, second],
+        ),
+      ),
+    );
+
+    for (var frame = 0;
+        frame < 30 && find.byType(DragTarget<int>).evaluate().length != 4;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(DragTarget<int>), findsNWidgets(4));
+    expect(find.text('مرحلة 1'), findsOneWidget);
+
+    final slots = find.byType(DragTarget<int>);
+    Future<void> swap(int firstSlot, int secondSlot) async {
+      await tester.tap(slots.at(firstSlot));
+      await tester.tap(slots.at(secondSlot));
+      await tester.pump();
+    }
+
+    // The default board is [2, 0, 3, 1]. Three swaps solve it.
+    await swap(0, 1);
+    await swap(1, 2);
+    await swap(1, 3);
+
+    // Let the panel submit, the local progress store commit the result, and
+    // the guest-only path's automatic transition timer complete.
+    for (var frame = 0;
+        frame < 30 && find.text('مرحلة 2').evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    expect(find.text('مرحلة 2'), findsOneWidget);
+    expect(find.text('اختبار المرحلة الثانية'), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+
+    final saved = await store.progressFor(first.id);
+    expect(saved?.completed, isTrue);
+  });
+}
