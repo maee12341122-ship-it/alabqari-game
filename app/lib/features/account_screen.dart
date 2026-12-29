@@ -12,6 +12,7 @@ import '../core/api_client.dart';
 import '../core/app_config.dart';
 import '../core/app_bootstrap.dart';
 import '../core/app_settings.dart';
+import '../core/hint_heart_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/models.dart';
 import '../core/theme.dart';
