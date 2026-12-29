@@ -40,7 +40,7 @@ class AbqariApp extends StatelessWidget {
     return AnimatedBuilder(
       animation: settings,
       builder: (context, _) => MaterialApp(
-        title: 'العبقري | AL ABQARI',
+        title: 'العبقري الصغير | AL ABQARI',
         locale: const Locale('ar'),
         supportedLocales: const [Locale('ar'), Locale('en')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
