@@ -194,8 +194,12 @@ class _AccountScreenState extends State<AccountScreen> {
       final row = rows[0] is Map ? Map<String, dynamic>.from(rows[0] as Map) : null;
       final settings = rows[1] is Map ? Map<String, dynamic>.from(rows[1] as Map) : null;
       if (row == null) return;
+      final displayName = row['display_name']?.toString();
+      if (displayName != null && displayName.trim().isNotEmpty) {
+        await _store.setDisplayName(displayName);
+      }
       setState(() {
-        _playerName = row['display_name']?.toString();
+        _playerName = displayName;
         _avatarKey = row['avatar_key']?.toString();
         _activeCosmeticAvatarKey = settings?['active_cosmetic_key']?.toString();
         _activeCosmetics = settings?['active_cosmetics'] is Map
