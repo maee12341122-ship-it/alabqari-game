@@ -95,7 +95,7 @@ class WelcomeScreen extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 18),
-                    const Text('العبقري', style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: .3)),
+                    const Text('العبقري الصغير', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: .3)),
                     const SizedBox(height: 8),
                     const Text('ألغاز • ذاكرة • تحديات', style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 15, fontWeight: FontWeight.w700)),
                     const Spacer(flex: 3),

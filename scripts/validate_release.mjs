@@ -751,6 +751,17 @@ assert(
   appMain.includes('themeMode: settings.themeMode'),
   'the app must use the unified light theme on every screen',
 );
+const androidManifest = fs.readFileSync(path.join(root, 'app/android/app/src/main/AndroidManifest.xml'), 'utf8');
+const platformBootstrap = fs.readFileSync(path.join(root, 'app/tool/bootstrap_platforms.sh'), 'utf8');
+const welcomeScreen = fs.readFileSync(path.join(root, 'app/lib/features/welcome_screen.dart'), 'utf8');
+assert(
+  appMain.includes("title: 'العبقري الصغير | AL ABQARI'") &&
+  androidManifest.includes('android:label="العبقري الصغير"') &&
+  platformBootstrap.includes('android:label="العبقري الصغير"') &&
+  platformBootstrap.includes('العبقري الصغير | AL ABQARI') &&
+  welcomeScreen.includes("Text('العبقري الصغير'"),
+  'app display name must remain Little Genius across Android, Flutter, Web bootstrap, and welcome screen',
+);
 for (const metric of ['_store.allProgress()', "_store.wallet()", '_store.streakDays()', '_store.hasPendingSync()']) {
   assert(accountScreen.includes(metric), `account dashboard must derive ${metric} from the local progress store`);
 }
