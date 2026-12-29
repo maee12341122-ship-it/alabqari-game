@@ -414,7 +414,9 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
   void _movePiece(int sourceSlot, int targetSlot) {
     if (_finishing || sourceSlot == targetSlot ||
         sourceSlot < 0 || sourceSlot >= _pieceCount ||
-        targetSlot < 0 || targetSlot >= _pieceCount) return;
+        targetSlot < 0 || targetSlot >= _pieceCount) {
+      return;
+    }
     unawaited(AppFeedback.tap());
     setState(() {
       final value = _tiles[sourceSlot];
@@ -458,7 +460,7 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
               width: side * 2,
               height: side * 2,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => const Center(
+              errorBuilder: (_, _, _) => const Center(
                 child: Icon(Icons.image_not_supported_outlined, size: 38),
               ),
             ),
@@ -520,7 +522,7 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, constraints) {
       final boardSide = math.min(constraints.maxWidth, 430.0).toDouble();
-      final gap = 8.0;
+      const gap = 8.0;
       final tileSide = (boardSide - gap) / 2;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
