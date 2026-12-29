@@ -46,7 +46,7 @@ class AbqariApp extends StatelessWidget {
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         debugShowCheckedModeBanner: false,
         navigatorKey: PushNotificationService.navigatorKey,
-        navigatorObservers: [AppFeedbackNavigatorObserver()],
+        navigatorObservers: [AppFeedbackNavigatorObserver(), appRouteObserver],
         theme: buildAbqariTheme(highContrast: settings.highContrast),
         darkTheme: buildAbqariDarkTheme(highContrast: settings.highContrast),
         themeMode: settings.themeMode,
@@ -58,16 +58,10 @@ class AbqariApp extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 child ?? const SizedBox.shrink(),
-                // The companion is a sibling of the app Navigator. Give it its
-                // own Overlay so Tooltip and other overlay-backed UI can resolve
-                // an Overlay ancestor both in the app and in widget tests.
-                Overlay(
-                  initialEntries: [
-                    OverlayEntry(
-                      builder: (_) => const FloatingMascotCompanion(),
-                    ),
-                  ],
-                ),
+                // Keep the companion as a transparent app-level layer.
+                // Its hint uses Semantics, so it does not need a separate Overlay
+                // that could cover dialogs and other modal routes.
+                const FloatingMascotCompanion(),
               ],
             ),
           );

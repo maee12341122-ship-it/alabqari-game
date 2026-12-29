@@ -32,7 +32,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver, RouteAware {
   late final Future<GameCatalog> _catalogFuture = _loadCatalog();
   GameCatalog? _publishedCatalogOverride;
   late final LocalProgressStore _store = ref.read(localProgressProvider);
@@ -63,6 +63,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   int _cloudPanelGeneration = 0;
 
   static const String _publishedCatalogCacheKey = 'alabqari.published_catalog.v1';
+  PageRoute<dynamic>? _subscribedRoute;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) appRouteObserver.unsubscribe(this);
+      _subscribedRoute = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    if (!mounted) return;
+    unawaited(_refreshStats());
+    unawaited(_refreshCloudPanels(force: true));
+  }
 
   Future<GameCatalog> _loadCatalog() async {
     // The bundled catalog guarantees first-run play. A previously downloaded
@@ -884,6 +903,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    appRouteObserver.unsubscribe(this);
     AppBootstrap.revision.removeListener(_onBootstrapChanged);
     LocalProgressStore.activePlayerRevision.removeListener(_onActivePlayerChanged);
     _syncTimer?.cancel();
@@ -959,11 +979,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                           final dailyLevels = availableWorlds.expand(_playableLevels).toList(growable: false);
                           final dayOfYear = DateTime.now().difference(DateTime(DateTime.now().year, 1, 1)).inDays;
                           final dailyLevel = dailyLevels[dayOfYear % dailyLevels.length];
+                          final dailyWorld = availableWorlds.firstWhere(
+                            (world) => world.levels.any((level) => level.id == dailyLevel.id),
+                          );
                           return _DailyChallengeCard(
                             level: dailyLevel,
                             onTap: () async {
                               unawaited(AppFeedback.tap());
-                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(level: dailyLevel)));
+                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(level: dailyLevel, worldLevels: dailyWorld.levels)));
                               await _refreshStats();
                             },
                           );

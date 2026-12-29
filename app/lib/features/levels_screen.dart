@@ -39,14 +39,40 @@ class WorldLevelsScreen extends StatefulWidget {
   State<WorldLevelsScreen> createState() => _WorldLevelsScreenState();
 }
 
-class _WorldLevelsScreenState extends State<WorldLevelsScreen> {
+class _WorldLevelsScreenState extends State<WorldLevelsScreen> with RouteAware {
   final _store = LocalProgressStore();
   Future<Map<String, LevelProgress>>? _progressFuture;
+
+  PageRoute<dynamic>? _subscribedRoute;
 
   @override
   void initState() {
     super.initState();
     _progressFuture = _store.allProgress();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _subscribedRoute) {
+      if (_subscribedRoute != null) {
+        appRouteObserver.unsubscribe(this);
+      }
+      _subscribedRoute = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    unawaited(_refresh());
+  }
+
+  @override
+  void dispose() {
+    appRouteObserver.unsubscribe(this);
+    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -192,7 +218,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   final _api = ApiClient();
   DateTime _startedAt = DateTime.now();
   bool _finished = false;
-  bool _remoteSaved = false;
   bool _backgroundSubmissionStarted = false;
   bool _apiClosed = false;
   int _hintStage = 0;
@@ -436,15 +461,23 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (_finished) return;
     _finished = true;
     _failureSyncTimer?.cancel();
-    final activePlayerId = await _store.activePlayerId();
-    final hasLinkedProfile = AppConfig.supabaseConfigured &&
-        activePlayerId != null &&
-        Supabase.instance.client.auth.currentUser != null;
-    final isCloudPlayer = hasLinkedProfile &&
-        AppConfig.apiConfigured &&
-        Supabase.instance.client.auth.currentSession != null;
-    var displayedScore = score;
-    var displayedStars = stars;
+    String? activePlayerId;
+    var isCloudPlayer = false;
+    try {
+      activePlayerId = await _store.activePlayerId();
+      if (AppConfig.supabaseConfigured && activePlayerId != null) {
+        final auth = Supabase.instance.client.auth;
+        isCloudPlayer = AppConfig.apiConfigured &&
+            auth.currentUser != null &&
+            auth.currentSession != null;
+      }
+    } catch (_) {
+      // Cloud initialization or auth may be unavailable in guest/offline play.
+      // Local completion must not depend on the Supabase client being ready.
+      isCloudPlayer = false;
+    }
+    final displayedScore = score;
+    final displayedStars = stars;
     final currentLevelIndex = widget.worldLevels.indexWhere((item) => item.id == widget.level.id);
     final GameLevel? nextLevel = currentLevelIndex >= 0 && currentLevelIndex + 1 < widget.worldLevels.length
         ? widget.worldLevels[currentLevelIndex + 1]
@@ -483,10 +516,14 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       // offline-attempt RPC replaces it with the authoritative cloud wallet.
       awardLocalCurrency: true,
     );
-    await AttemptCooldownService.instance.reset(
-      playerId: activePlayerId ?? 'guest',
-      levelId: widget.level.id,
-    );
+    try {
+      await AttemptCooldownService.instance.reset(
+        playerId: activePlayerId ?? 'guest',
+        levelId: widget.level.id,
+      );
+    } catch (_) {
+      // Cooldown cleanup must not prevent a locally saved result from advancing.
+    }
     try {
       await _activeLevelSave;
       await _store.clearGameSession(levelId: widget.level.id);
@@ -494,10 +531,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     } catch (_) {
       // Result was already committed locally; cleanup can be retried next launch.
     }
-    var displayedXpEarned = (localReward['xp_earned'] as num?)?.toInt() ?? 0;
-    var displayedCoinsEarned = (localReward['coins_earned'] as num?)?.toInt() ?? 0;
+    final displayedXpEarned = (localReward['xp_earned'] as num?)?.toInt() ?? 0;
+    final displayedCoinsEarned = (localReward['coins_earned'] as num?)?.toInt() ?? 0;
 
-    // The local result is durable before the result card appears. Cloud
+    // The local result is durable before completion feedback appears. Cloud
     // verification and authoritative wallet refresh continue independently.
     if (isCloudPlayer) {
       _backgroundSubmissionStarted = true;
@@ -511,38 +548,31 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     if (!mounted) return;
     await AppFeedback.success();
     if (!mounted) return;
-    final goToNextLevel = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: const Text('أحسنت! 🎉', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text(List<String>.filled(displayedStars, '⭐').join() + List<String>.filled(3 - displayedStars, '☆').join(), style: const TextStyle(fontSize: 29, color: Color(0xFFE3A52D))),
-          const SizedBox(height: 8),
-          Text('حصلت على $displayedScore نقطة', style: const TextStyle(fontWeight: FontWeight.w800)),
-          const SizedBox(height: 8),
-          Text('+$displayedXpEarned XP    +$displayedCoinsEarned عملة', style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 10),
-          Text(
-            _remoteSaved
-                ? 'تم حفظ النتيجة في الحساب.'
-                : isCloudPlayer
-                    ? 'حُفظ التقدم محلياً؛ لم يتم تأكيد مكافأة الحساب بعد. تُحدّث المحفظة بعد تحقق الخادم.'
-                    : hasLinkedProfile
-                        ? 'حُفظ التقدم على الجهاز لهذا الملف. لم يكتمل التحقق السحابي؛ الرصيد المحلي لا ينتقل إلى المحفظة السحابية.'
-                        : 'حُفظ تقدمك على هذا الجهاز.',
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
-          ),
-        ]),
-        actions: [Center(child: FilledButton(
-          onPressed: () => Navigator.of(context).pop(nextLevel != null),
-          child: Text(nextLevel != null ? 'المرحلة التالية' : 'متابعة'),
-        ))],
+
+    final starsText = List<String>.filled(displayedStars, '⭐').join() +
+        List<String>.filled(3 - displayedStars, '☆').join();
+    final destinationText = nextLevel != null
+        ? 'جارٍ الانتقال إلى المرحلة ${nextLevel.number}...'
+        : 'تم حفظ النتيجة. العودة إلى الصفحة السابقة...';
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger?.hideCurrentSnackBar();
+    messenger?.showSnackBar(
+      SnackBar(
+        duration: const Duration(milliseconds: 1200),
+        behavior: SnackBarBehavior.floating,
+        content: Text(
+          'أحسنت! $starsText  ·  $displayedScore نقطة  ·  +$displayedXpEarned XP  ·  +$displayedCoinsEarned عملة\n$destinationText',
+          textAlign: TextAlign.center,
+        ),
       ),
     );
+
+    // Results and rewards have already been saved locally. A guest never needs
+    // an email or a cloud response to continue to the next stage.
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
     if (!mounted) return;
-    if (goToNextLevel == true && nextLevel != null) {
+    messenger?.hideCurrentSnackBar();
+    if (nextLevel != null) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => GameScreen(
           level: nextLevel,
@@ -607,7 +637,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
           xp: (result['xp_balance'] as num?)?.toInt() ?? 0,
         );
       }
-      if (mounted) setState(() => _remoteSaved = true);
     } catch (_) {
       // Local completion remains available. The same idempotent request stays
       // in the outbox and is retried from HomeScreen when connectivity returns.
