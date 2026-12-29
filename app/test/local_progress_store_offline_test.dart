@@ -40,6 +40,22 @@ void main() {
     expect(await store.displayName(), 'العبقري الصغير');
   });
 
+  test('guest name and mission progress survive account linking', () async {
+    await store.setDisplayName('لاعب الضيف');
+    const level = GameLevel(
+      id: 'guest-mission-level',
+      number: 1,
+      title: 'مرحلة الضيف',
+      difficulty: 'easy',
+      content: {'kind': 'choice'},
+    );
+    await store.recordResult(level: level, score: 500, stars: 1);
+    await store.setActivePlayerId('linked-player');
+    expect(await store.displayName(), 'لاعب الضيف');
+    final tasks = await store.localTaskSnapshot();
+    expect(tasks.firstWhere((row) => row['task_key'] == 'daily_3_levels')['progressCount'], 1);
+  });
+
   test('offline task rewards are local, period-scoped, and claimed once', () async {
     for (var index = 0; index < 3; index++) {
       final level = GameLevel(id: 'task-level-$index', number: index + 1, title: 'مرحلة $index', difficulty: 'easy', content: const {'kind': 'choice'});
