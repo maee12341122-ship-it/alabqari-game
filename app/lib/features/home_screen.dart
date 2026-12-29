@@ -18,6 +18,7 @@ import '../core/local_game_database.dart';
 import '../core/models.dart';
 import '../core/providers.dart';
 import '../core/theme.dart';
+import '../core/world_unlock_policy.dart';
 import 'account_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'achievements_screen.dart';
@@ -284,29 +285,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     return saved?.completed == true;
   }
 
+  List<bool> _worldUnlockStates(GameCatalog catalog) {
+    final completedIds = _progressCache.entries
+        .where((entry) => entry.value.completed)
+        .map((entry) => entry.key)
+        .toSet();
+    final levelIds = catalog.worlds
+        .map((world) => world.levels.map((level) => level.id).toList(growable: false))
+        .toList(growable: false);
+    return calculateWorldUnlockStates(levelIds, completedIds);
+  }
+
   List<GameWorld> _unlockedWorlds(GameCatalog catalog) {
-    final unlocked = <GameWorld>[];
-    for (var index = 0; index < catalog.worlds.length; index++) {
-      final world = catalog.worlds[index];
-      final hasExistingProgress = world.levels.any((level) => _isCompleted(level, _progressCache));
-      final previousComplete = index == 0 || catalog.worlds[index - 1].levels
-          .every((level) => _isCompleted(level, _progressCache));
-      if (index == 0 || hasExistingProgress || previousComplete) {
-        unlocked.add(world);
-      }
-    }
-    return unlocked;
+    final states = _worldUnlockStates(catalog);
+    return [
+      for (var index = 0; index < catalog.worlds.length; index++)
+        if (states[index]) catalog.worlds[index],
+    ];
   }
 
   bool _isWorldUnlocked(GameCatalog catalog, int index) {
-    if (index <= 0) return true;
-    final world = catalog.worlds[index];
-    final hasExistingProgress = world.levels.any((level) => _isCompleted(level, _progressCache));
-    final previousComplete = catalog.worlds[index - 1].levels
-        .every((level) => _isCompleted(level, _progressCache));
-    return hasExistingProgress || previousComplete;
+    final states = _worldUnlockStates(catalog);
+    return index >= 0 && index < states.length && states[index];
   }
-
   List<GameLevel> _playableLevels(GameWorld world) {
     final playable = <GameLevel>[];
     for (var index = 0; index < world.levels.length; index++) {
