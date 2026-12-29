@@ -169,6 +169,8 @@ class LocalGameDatabase {
 
   Future<void> remove(String key) => _store.record(key).delete(_database);
 
+  Future<List<String>> keys() => _store.findKeys(_database);
+
   Future<String?> getString(String key) => getValue<String>(key);
   Future<int?> getInt(String key) => getValue<int>(key);
   Future<bool?> getBool(String key) => getValue<bool>(key);
@@ -215,4 +217,6 @@ class LocalGameKeyValueStore {
       (await LocalGameDatabase.instance).setStringList(key, value);
   Future<void> remove(String key) async =>
       (await LocalGameDatabase.instance).remove(key);
+  Future<List<String>> getKeys() async =>
+      (await LocalGameDatabase.instance).keys();
 }
