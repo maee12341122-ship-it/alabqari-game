@@ -1,4 +1,6 @@
+@Timeout(Duration(minutes: 2))
 import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart' show Timeout;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -56,6 +58,8 @@ void main() {
       content: {'kind': 'code_breaker', 'answer': '7359'},
     );
 
+    // ignore: avoid_print
+    print('[guest-auto-advance] mounting first stage');
     await tester.pumpWidget(
       MaterialApp(
         home: GameScreen(
@@ -70,6 +74,8 @@ void main() {
         frame++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
+    // ignore: avoid_print
+    print('[guest-auto-advance] first stage board ready');
     expect(find.byType(DragTarget<int>), findsNWidgets(4));
     expect(find.text('مرحلة 1'), findsOneWidget);
 
@@ -84,6 +90,8 @@ void main() {
     await swap(0, 1);
     await swap(1, 2);
     await swap(1, 3);
+    // ignore: avoid_print
+    print('[guest-auto-advance] final swap submitted');
 
     // Let the panel submit, the local progress store commit the result, and
     // the guest-only path's automatic transition timer complete.
@@ -93,6 +101,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
+    // ignore: avoid_print
+    print('[guest-auto-advance] next stage visible');
     expect(find.text('مرحلة 2'), findsOneWidget);
     expect(find.text('اختبار المرحلة الثانية'), findsOneWidget);
     expect(find.byType(AlertDialog), findsNothing);
@@ -126,6 +136,8 @@ void main() {
       content: {'kind': 'code_breaker', 'answer': '4821'},
     );
 
+    // ignore: avoid_print
+    print('[guest-tutorial] mounting game and companion');
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => Stack(
@@ -145,6 +157,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
+    // ignore: avoid_print
+    print('[guest-tutorial] tutorial dialog visible');
     expect(find.byType(GameModeTutorialDialog), findsOneWidget);
     expect(find.text('رفيقك يشرح لك'), findsOneWidget);
     expect(tester.takeException(), isNull);

@@ -3,6 +3,10 @@ workflows:
     name: العبقري الصغير — Android App Bundle (AAB) + APK + Web
     max_build_duration: 120
     instance_type: mac_mini_m2
+    cache:
+      cache_paths:
+        - $HOME/.pub-cache
+        - $HOME/.gradle/caches
     working_directory: .
     environment:
       flutter: 3.50.4
@@ -32,13 +36,21 @@ workflows:
         script: |
           set -euo pipefail
           node scripts/validate_release_extended.mjs
-      - name: Resolve Flutter dependencies and run quality gates
+      - name: Resolve Flutter dependencies
         script: |
           set -euo pipefail
           cd app
           flutter pub get
+      - name: Analyze Flutter code
+        script: |
+          set -euo pipefail
+          cd app
           flutter analyze --no-fatal-infos --no-fatal-warnings
-          flutter test --reporter expanded --concurrency=4
+      - name: Run Flutter tests
+        script: |
+          set -euo pipefail
+          cd app
+          flutter test --reporter expanded --concurrency=2 --fail-fast
       - name: Build installable Android APKs and Play Store AAB
         script: |
           set -euo pipefail
