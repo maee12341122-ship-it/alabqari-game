@@ -7,7 +7,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "assets/images/brand/little_genius_icon.svg"
 BRAND = ROOT / "assets/images/brand"
 ANDROID = BRAND / "android"
-WEB = BRAND / "web"\nFEATURE_SOURCE = BRAND / "feature_graphic_1024x500.svg"
+WEB = BRAND / "web"
+FEATURE_SOURCE = BRAND / "feature_graphic_1024x500.svg"
 
 if not SOURCE.is_file():
     raise SystemExit(f"Missing icon source: {SOURCE}")
@@ -30,7 +31,15 @@ for density, size in {
     render(ANDROID / f"mipmap-{density}/ic_launcher.png", size)
 
 # Google Play listing icon and installable Web PWA icons.
-render(BRAND / "play_store_icon_512.png", 512)\nrender(BRAND / "app_store_icon_512.png", 512)\nif FEATURE_SOURCE.is_file():\n    cairosvg.svg2png(url=str(FEATURE_SOURCE), write_to=str(BRAND / "feature_graphic_1024x500.png"), output_width=1024, output_height=500)
+render(BRAND / "play_store_icon_512.png", 512)
+render(BRAND / "app_store_icon_512.png", 512)
+if FEATURE_SOURCE.is_file():
+    cairosvg.svg2png(
+        url=str(FEATURE_SOURCE),
+        write_to=str(BRAND / "feature_graphic_1024x500.png"),
+        output_width=1024,
+        output_height=500,
+    )
 for filename, size in {
     "Icon-192.png": 192,
     "Icon-512.png": 512,
