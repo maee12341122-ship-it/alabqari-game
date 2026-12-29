@@ -86,8 +86,10 @@ class LocalGameDatabase {
   /// This keeps tests away from path_provider, IndexedDB and device files.
   @visibleForTesting
   static Future<LocalGameDatabase> installInMemoryForTest() async {
-    final current = _instance;
-    if (current != null) await current._database.close();
+    // Previous in-memory instances may still have widget-owned async writes
+    // completing after a test. Do not await their close here: doing so can
+    // deadlock the next widget test. These databases are memory-only and are
+    // reclaimed with the test isolate.
     _opening = null;
     final database = await newDatabaseFactoryMemory().openDatabase(
       'alabqari-service-test',

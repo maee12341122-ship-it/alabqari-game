@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -32,14 +30,11 @@ void main() {
     );
   });
 
-  tearDown(() async {
-    await LocalGameDatabase.instance.then((database) => database.close());
-  });
-
   testWidgets('guest completion saves progress and auto-advances without Auth',
       (tester) async {
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 250));
     });
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
@@ -107,6 +102,10 @@ void main() {
   });
   testWidgets('game tutorial remains visible with the floating companion layer',
       (tester) async {
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(const Duration(milliseconds: 250));
+    });
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
