@@ -961,7 +961,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
     final scheduled = await showDatePicker(context: context, initialDate: DateTime.now(), firstDate: DateTime.now().subtract(const Duration(days: 1)), lastDate: DateTime.now().add(const Duration(days: 365)));
     if (scheduled == null || !mounted) return;
     final time = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(DateTime.now().add(const Duration(minutes: 2))));
-    if (time == null) return;
+    if (time == null || !mounted) return;
     final scheduledAt = DateTime(scheduled.year,scheduled.month,scheduled.day,time.hour,time.minute).toUtc();
     if (scheduledAt.isBefore(DateTime.now().toUtc().subtract(const Duration(minutes: 1)))) { _message('موعد الإرسال في الماضي.', error: true); return; }
     try {
@@ -986,6 +986,7 @@ class _NotificationsAdminTabState extends State<_NotificationsAdminTab> with _Ad
     onRefresh: _load,
     child: ListView(padding: const EdgeInsets.all(16), children: [
       const _SectionHeading(title:'مركز الإشعارات', subtitle:'إنشاء رسائل داخل اللعبة وجدولتها للاعبين أو مجموعة محددة.'),
+      if (widget.canManage) const SizedBox.shrink(),
       if (widget.canManage) FilledButton.icon(onPressed: _create, icon: const Icon(Icons.add_alert), label: const Text('إنشاء حملة إشعار')),
       const SizedBox(height: 8),
       const _InfoPanel(message:'تُحفظ الإشعارات وتظهر داخل اللعبة مباشرة عند اتصال اللاعب بالإنترنت. لا يتطلب ذلك مفاتيح خارجية، ولا يرسل إشعارات للهاتف بعد إغلاق اللعبة.'),
@@ -1068,7 +1069,7 @@ class _ReleasesAdminTabState extends State<_ReleasesAdminTab> with _AdminFeedbac
     final date=await showDatePicker(context:context,initialDate:DateTime.now(),firstDate:DateTime.now(),lastDate:DateTime.now().add(const Duration(days:365)));
     if(date==null||!mounted)return;
     final time=await showTimePicker(context:context,initialTime:TimeOfDay.fromDateTime(DateTime.now().add(const Duration(minutes:3))));
-    if(time==null)return;
+    if(time==null || !mounted)return;
     final when=DateTime(date.year,date.month,date.day,time.hour,time.minute).toUtc();
     if (when.isBefore(DateTime.now().toUtc().subtract(const Duration(minutes: 1)))) { _message('موعد الإطلاق في الماضي.', error: true); return; }
     try{
