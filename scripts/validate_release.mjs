@@ -758,7 +758,6 @@ assert(
   appMain.includes('themeMode: settings.themeMode'),
   'the app must use the unified light theme on every screen',
 );
-const androidManifest = fs.readFileSync(path.join(root, 'app/android/app/src/main/AndroidManifest.xml'), 'utf8');
 const platformBootstrap = fs.readFileSync(path.join(root, 'app/tool/bootstrap_platforms.sh'), 'utf8');
 const welcomeScreen = fs.readFileSync(path.join(root, 'app/lib/features/welcome_screen.dart'), 'utf8');
 assert(
