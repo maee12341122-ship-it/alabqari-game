@@ -37,7 +37,7 @@ void main() {
 
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
     expect(tester.takeException(), isNull,
-        reason: 'The floating companion must have an Overlay for its Tooltip.');
+        reason: 'The floating companion must not throw while the app builds.');
 
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.title, 'العبقري | AL ABQARI');
