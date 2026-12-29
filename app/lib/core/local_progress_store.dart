@@ -533,6 +533,44 @@ class LocalProgressStore {
             guestActive != null && guestActive.isNotEmpty) {
           await _prefs.setString(targetActiveKey, guestActive);
         }
+
+        // Keep the guest's chosen name and locally earned mission progress
+        // when the guest links an account. Never overwrite an existing profile
+        // name or duplicate a level completion event.
+        final targetNameKey = '$_displayNamePrefix$id';
+        final targetName = await _prefs.getString(targetNameKey);
+        final guestName = await _prefs.getString('${_displayNamePrefix}guest');
+        if ((targetName == null || targetName.trim().isEmpty) &&
+            guestName != null && guestName.trim().isNotEmpty) {
+          await _prefs.setString(targetNameKey, guestName);
+        }
+        final guestEvents = await _prefs.getString(_taskEventsKey('guest'));
+        if (guestEvents != null && guestEvents.isNotEmpty) {
+          final targetEvents = await _prefs.getString(_taskEventsKey(id));
+          final merged = <String, Map<String, dynamic>>{};
+          for (final raw in [targetEvents, guestEvents]) {
+            if (raw == null || raw.isEmpty) continue;
+            try {
+              final decoded = jsonDecode(raw);
+              if (decoded is List) {
+                for (final item in decoded) {
+                  if (item is! Map) continue;
+                  final event = Map<String, dynamic>.from(item);
+                  final eventId = event['level_id']?.toString() ?? '';
+                  final eventDate = event['date']?.toString() ?? '';
+                  if (eventId.isNotEmpty && eventDate.isNotEmpty) {
+                    merged['$eventId|$eventDate'] = event;
+                  }
+                }
+              }
+            } catch (_) {
+              // Keep valid events from the other scope if one cache is damaged.
+            }
+          }
+          if (merged.isNotEmpty) {
+            await _prefs.setString(_taskEventsKey(id), jsonEncode(merged.values.toList()));
+          }
+        }
         await _prefs.setString(_activePlayerKey, id);
       }
     }
