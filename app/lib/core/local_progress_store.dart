@@ -517,6 +517,66 @@ class LocalProgressStore {
     await _writeProgress(key, current);
   }
 
+  /// Purges only this authenticated player's on-device cache after the server
+  /// confirms account deletion. Guest progress and installation-wide settings
+  /// are intentionally preserved.
+  Future<void> clearAccountLocalData({
+    required String userId,
+    required String playerId,
+    Iterable<String> levelIds = const <String>[],
+  }) async {
+    final scope = playerId.trim();
+    final user = userId.trim();
+    if (scope.isEmpty || user.isEmpty) return;
+    for (final key in <String>[
+      _progressKey(scope),
+      _walletKey(scope),
+      _streakKey(scope),
+      '$_displayNamePrefix$scope',
+      _taskEventsKey(scope),
+      _pendingSyncKey(scope),
+      '$_activeLevelPrefix$scope',
+      '$_userPlayerPrefix$user',
+    ]) {
+      await _prefs.remove(key);
+    }
+    for (final levelId in levelIds) {
+      final id = levelId.trim();
+      if (id.isNotEmpty) {
+        await _prefs.remove(_gameSessionKey(scope, id));
+      }
+    }
+    if (await _prefs.getString(_pendingSyncTargetPlayerKey) == scope) {
+      await _prefs.remove(_pendingSyncOperationKey);
+      await _prefs.remove(_pendingSyncTargetPlayerKey);
+      await _prefs.remove(_pendingSyncRevisionKey);
+    }
+    final rawOutbox = await _prefs.getString(_offlineAttemptOutboxKey);
+    if (rawOutbox != null && rawOutbox.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawOutbox);
+        if (decoded is List) {
+          final remaining = decoded
+              .whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .where((row) => row['owner_user_id']?.toString() != user)
+              .toList(growable: false);
+          if (remaining.isEmpty) {
+            await _prefs.remove(_offlineAttemptOutboxKey);
+          } else {
+            await _prefs.setString(_offlineAttemptOutboxKey, jsonEncode(remaining));
+          }
+        }
+      } catch (_) {
+        // Do not delete an unreadable outbox; preserve it for safe recovery.
+      }
+    }
+    if (await _prefs.getString(_activePlayerKey) == scope) {
+      await _prefs.remove(_activePlayerKey);
+      activePlayerRevision.value++;
+    }
+  }
+
   Future<void> setActivePlayerId(String? playerId) async {
     final previous = await _prefs.getString(_activePlayerKey);
     if (playerId == null) {
