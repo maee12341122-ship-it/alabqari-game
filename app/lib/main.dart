@@ -58,12 +58,9 @@ class AbqariApp extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 child ?? const SizedBox.shrink(),
-                // The companion is a sibling of the app Navigator. Give it its
-                // own Overlay so Tooltip and other overlay-backed UI can resolve
-                // an Overlay ancestor both in the app and in widget tests.
                 // Keep the companion as a transparent app-level layer.
-                // Its hint is exposed through Semantics rather than Tooltip so
-                // modal routes (tutorials/results) remain visible above it.
+                // Its hint uses Semantics, so it does not need a separate Overlay
+                // that could cover dialogs and other modal routes.
                 const FloatingMascotCompanion(),
               ],
             ),
