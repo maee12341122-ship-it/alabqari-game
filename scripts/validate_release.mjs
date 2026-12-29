@@ -467,7 +467,7 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 57, `expected 57 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 58, `expected 58 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, audit, and retained legacy notification-history migrations must remain ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -487,9 +487,10 @@ assert(migrations[53].startsWith('0054_restore_spot_difference_and_friend_random
 assert(migrations[54].startsWith('0055_friend_list_safe_companion_avatar.sql'), 'friend companion avatar RPC must be 0055');
 assert(migrations[55].startsWith('0056_reconcile_logic_stage_85_uuid.sql'), 'logic stage 85 UUID reconciliation must be 0056');
 assert(migrations[56].startsWith('0057_tighten_internal_auth_function_grants.sql'), 'internal auth and trigger grants must be tightened in 0057');
+assert(migrations[57].startsWith('0058_index_all_uncovered_foreign_keys.sql'), 'foreign-key performance indexes must be added after security migrations in 0058');
 const migrationVersions = migrations.map((name) => name.slice(0, 4));
-assert(new Set(migrationVersions).size === 57, 'migration version prefixes must be unique across all 57 migrations');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0057');
+assert(new Set(migrationVersions).size === 58, 'migration version prefixes must be unique across all 58 migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0058');
 const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
 assert(offlineMigrationSql.includes('alabqari_my_friend_code') && offlineMigrationSql.includes('alabqari_send_friend_request') && offlineMigrationSql.includes('alabqari_friend_list'), 'friend code, request, and friend list RPCs must be present');

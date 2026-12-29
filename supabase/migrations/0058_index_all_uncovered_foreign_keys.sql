@@ -1,4 +1,4 @@
--- AL ABQARI 0054: cover every public foreign key with a left-prefix index.
+-- AL ABQARI 0058: cover every public foreign key with a left-prefix index.
 -- Safe, additive and idempotent: no rows, IDs, constraints, or RLS policies change.
 -- This migration mirrors the 43 missing-FK-index findings from Supabase Performance Advisor.
 begin;

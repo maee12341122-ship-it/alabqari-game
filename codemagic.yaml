@@ -1,6 +1,6 @@
 workflows:
   alabqari-complete-build:
-    name: العبقري الصغير — Android AAB + APK + Web
+    name: العبقري الصغير — Android App Bundle (AAB) + APK + Web
     max_build_duration: 120
     instance_type: mac_mini_m2
     working_directory: .
