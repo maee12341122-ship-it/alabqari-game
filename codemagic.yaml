@@ -8,6 +8,8 @@ workflows:
       flutter: 3.50.4
       node: 22
       java: 17
+      android_signing:
+        - little_genius_upload_key
       groups:
         - ALABQARI_SUPABASE
       vars:
@@ -35,11 +37,9 @@ workflows:
           set -euo pipefail
           cd app
           flutter pub get
-          # Keep analyzer output visible, but do not fail the pipeline for
-          # warning/info-level lints. Dart errors remain fatal.
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test --reporter expanded
-      - name: Build installable Android APKs
+      - name: Build installable Android APKs and Play Store AAB
         script: |
           set -euo pipefail
           cd app
@@ -76,14 +76,12 @@ workflows:
           flutter build apk --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
           test -s build/app/outputs/flutter-apk/app-debug.apk
           test -s build/app/outputs/flutter-apk/app-release.apk
-          # Always produce an AAB artifact. With the permanent upload keystore
-          # configured, it is release-signed for Play Console. Otherwise Gradle
-          # uses its debug key and the AAB is QA-only, not Play-uploadable.
-          if [[ -n "${CM_KEYSTORE_PATH:-}" && -n "${CM_KEYSTORE_PASSWORD:-}" && -n "${CM_KEY_ALIAS:-}" && -n "${CM_KEY_PASSWORD:-}" ]]; then
-            echo "AAB signing: permanent Codemagic keystore."
-          else
-            echo "::warning::No permanent Android keystore configured. AAB will be generated with the debug key for QA only; do not upload it to Google Play."
-          fi
+          # Never create a Play Store AAB signed with the debug certificate.
+          test -n "${CM_KEYSTORE_PATH:-}" || { echo "Missing CM_KEYSTORE_PATH: configure little_genius_upload_key in Codemagic."; exit 1; }
+          test -s "$CM_KEYSTORE_PATH" || { echo "Codemagic keystore file is missing or empty."; exit 1; }
+          test -n "${CM_KEYSTORE_PASSWORD:-}" || { echo "Missing CM_KEYSTORE_PASSWORD."; exit 1; }
+          test -n "${CM_KEY_ALIAS:-}" || { echo "Missing CM_KEY_ALIAS."; exit 1; }
+          test -n "${CM_KEY_PASSWORD:-}" || { echo "Missing CM_KEY_PASSWORD."; exit 1; }
           flutter build appbundle --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${FLUTTER_DEFINES[@]}"
           test -s build/app/outputs/bundle/release/app-release.aab
           ls -lh build/app/outputs/bundle/release/app-release.aab
@@ -103,3 +101,4 @@ workflows:
       - app/build/app/outputs/flutter-apk/app-release.apk
       - app/build/app/outputs/bundle/release/*.aab
       - app/build/web/**
+      - app/assets/images/brand/play_store_icon_512.png
