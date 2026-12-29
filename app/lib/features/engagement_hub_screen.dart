@@ -147,14 +147,15 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     }
   }
 
-  Map<String, dynamic> _buildOfflineSnapshot(GameCatalog catalog) {
+  Future<Map<String, dynamic>> _buildOfflineSnapshot(GameCatalog catalog) async {
+    final localTasks = await _store.localTaskSnapshot();
     final allLevels = catalog.worlds
         .expand((world) => world.levels)
         .toList(growable: false);
     if (allLevels.isEmpty) {
       return {
       'challenge': null,
-      'tasks': <dynamic>[],
+      'tasks': localTasks,
       'leaderboard': <dynamic>[],
       'products': <dynamic>[],
       'friendChallenges': <dynamic>[],
@@ -174,7 +175,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       // A local practice puzzle is not a server-issued daily challenge.
       // Never fabricate a challenge ID, reward, or competition result offline.
       'challenge': null,
-      'tasks': <dynamic>[],
+      'tasks': localTasks,
       'leaderboard': <dynamic>[],
       'season': null,
       'playerRank': null,
@@ -219,10 +220,10 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
 
       if (!AppConfig.supabaseConfigured || !AppConfig.apiConfigured ||
           _token == null || _playerId == null) {
-        final localSnapshot = _buildOfflineSnapshot(catalog);
+        final localSnapshot = await _buildOfflineSnapshot(catalog);
         if (cached != null) {
           for (final key in const [
-            'tasks', 'leaderboard', 'season', 'playerRank', 'products',
+            'leaderboard', 'season', 'playerRank', 'products',
             'activeCosmeticKey', 'activeCosmetics', 'worldPairRewards', 'notifications',
             'friendChallenges', 'friends', 'incomingFriendRequests',
             'outgoingFriendRequests', 'friendCode', 'tournaments', 'ownedProductIds',
@@ -254,7 +255,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           });
         }
       } else {
-        final localSnapshot = _buildOfflineSnapshot(catalog);
+        final localSnapshot = await _buildOfflineSnapshot(catalog);
         if (mounted) {
           setState(() {
             _snapshot = localSnapshot;
@@ -362,7 +363,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       final catalog = GameCatalog.fromJson(
         Map<String, dynamic>.from(jsonDecode(rawCatalog) as Map),
       );
-      final fallback = cached ?? _buildOfflineSnapshot(catalog);
+      final fallback = cached ?? await _buildOfflineSnapshot(catalog);
+      fallback['tasks'] = await _store.localTaskSnapshot();
       if (!mounted) return;
       setState(() {
         _snapshot = fallback;
@@ -559,6 +561,17 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
 
   Future<void> _claimTask(Map<String, dynamic> task) async {
     unawaited(AppFeedback.tap());
+    if (task['local'] == true) {
+      final claimed = await _store.claimLocalTask(task);
+      if (!mounted) return;
+      if (claimed) {
+        await _load(silent: true);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('تم استلام المكافأة وحفظها على الجهاز.')));
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('لم تكتمل المهمة أو سبق استلام مكافأتها.')));
+      }
+      return;
+    }
     final progressId = task['progressId']?.toString();
     if (progressId == null || _playerId == null || _token == null) return;
     try {
@@ -872,6 +885,12 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       final completed = task['completed'] == true;
       final claimed = task['claimed'] == true;
       final ratio = (progress / target).clamp(0.0, 1.0);
+      final now = DateTime.now();
+      final resetAt = task['period'] == 'daily'
+          ? DateTime(now.year, now.month, now.day).add(const Duration(days: 1))
+          : DateTime(now.year, now.month, now.day).add(Duration(days: 8 - now.weekday));
+      final remaining = resetAt.difference(now);
+      final remainingLabel = remaining.isNegative ? 'قريباً' : '${remaining.inDays > 0 ? '${remaining.inDays} يوم و' : ''}${remaining.inHours.remainder(24)} ساعة و${remaining.inMinutes.remainder(60)} دقيقة';
       return Card(
         margin: const EdgeInsets.only(bottom: 10),
         child: Padding(
@@ -883,13 +902,15 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             ]),
             const SizedBox(height: 5),
             Text(task['description_ar']?.toString() ?? '', style: const TextStyle(color: AbqariColors.muted)),
+            const SizedBox(height: 3),
+            Text('يتجدد بعد $remainingLabel', style: const TextStyle(fontSize: 11, color: AbqariColors.muted)),
             const SizedBox(height: 10),
             LinearProgressIndicator(value: ratio, minHeight: 8, borderRadius: BorderRadius.circular(8)),
             const SizedBox(height: 6),
             Row(children: [
               Expanded(child: Text('$progress / $target  ·  +${task['reward_coins']} عملة  ·  +${task['reward_xp']} XP', style: const TextStyle(fontSize: 11, color: AbqariColors.muted))),
               if (completed && !claimed)
-                FilledButton.tonal(onPressed: _onlineActionsAvailable ? () => _claimTask(task) : null, child: const Text('استلام')),
+                FilledButton.tonal(onPressed: task['localClaimAllowed'] == true ? () => _claimTask(task) : (task['local'] == true ? null : (_onlineActionsAvailable ? () => _claimTask(task) : null)), child: const Text('استلام')),
               if (claimed) const Icon(Icons.check_circle, color: AbqariColors.green),
             ]),
           ]),
@@ -1059,11 +1080,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         ),
       );
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('تعذر إنشاء التحدي. تحقق من اتصال الإنترنت ثم حاول مجدداً.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyActionError(error, fallback: 'تعذر إنشاء التحدي. تحقق من الاتصال وتطبيق تحديثات قاعدة البيانات.'))));
     }
   }
 
@@ -1098,11 +1117,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       );
       await _load();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('انضممت إلى التحدي. يمكنك اللعب الآن.')));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyActionError(error, fallback: 'الرمز غير صالح أو انتهت صلاحيته أو انضم إليه لاعب آخر.'))));
     }
   }
 
@@ -1142,11 +1159,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             ? 'أصبحتما صديقين! يمكنكما بدء التحدي الآن.'
             : 'تم إرسال طلب الصداقة.'),
       ));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('تعذر إرسال طلب الصداقة. تحقق من الرمز والاتصال.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyActionError(error, fallback: 'تعذر إرسال طلب الصداقة. تحقق من الرمز والاتصال.'))));
     }
   }
 
@@ -1161,12 +1176,19 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         accept: accept, accessToken: _token!,
       );
       await _load();
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('تعذر تحديث طلب الصداقة. حاول مرة أخرى.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_friendlyActionError(error, fallback: 'تعذر تحديث طلب الصداقة. حاول مرة أخرى.'))));
     }
+  }
+
+  String _friendlyActionError(Object error, {String fallback = 'تعذر تنفيذ العملية. تحقق من الاتصال وحاول مجدداً.'}) {
+    final raw = error.toString().replaceFirst('Bad state: ', '').trim();
+    if (raw.contains('authentication_required')) return 'اربط بريدك من صفحة حسابي أولاً.';
+    if (raw.contains('select_one_challenge_target')) return 'اختر مرحلة واحدة أو عالماً واحداً فقط.';
+    if (raw.contains('friend_challenge_not_available')) return 'التحدي غير متاح أو انتهت صلاحيته.';
+    if (raw.isEmpty || raw.length > 180) return fallback;
+    return raw;
   }
 
   void _showFriendAccessInfo() {

@@ -29,12 +29,18 @@ class EngagementApi {
         const Duration(seconds: 15),
       );
     } on PostgrestException catch (error) {
-      final message = error.message.contains('insufficient_coins')
+      final raw = error.message.toLowerCase();
+      final message = raw.contains('insufficient_coins')
           ? 'رصيد العملات غير كافٍ.'
-          : error.message.contains('invalid_invite_code') ||
-                  error.message.contains('challenge_not_available')
+          : raw.contains('invalid_invite_code') || raw.contains('challenge_not_available')
               ? 'رمز التحدي غير صالح أو انتهت صلاحيته.'
-              : switch (error.code) {
+              : raw.contains('select_one_challenge_target')
+                  ? 'اختر مرحلة واحدة أو عالماً واحداً فقط.'
+                  : raw.contains('friend_not_found')
+                      ? 'الصديق غير موجود أو لم يقبل طلب الصداقة بعد.'
+                      : raw.contains('friend_challenge_not_available')
+                          ? 'التحدي غير متاح أو انتهت صلاحيته.'
+                          : switch (error.code) {
                   '28000' => 'انتهت جلسة الدخول. سجّل الدخول مرة أخرى.',
                   '42501' => 'لا تملك صلاحية تنفيذ هذه العملية حالياً.',
                   'P0002' => 'المحتوى المطلوب غير متاح حالياً.',

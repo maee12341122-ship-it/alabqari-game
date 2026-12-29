@@ -194,8 +194,12 @@ class _AccountScreenState extends State<AccountScreen> {
       final row = rows[0] is Map ? Map<String, dynamic>.from(rows[0] as Map) : null;
       final settings = rows[1] is Map ? Map<String, dynamic>.from(rows[1] as Map) : null;
       if (row == null) return;
+      final displayName = row['display_name']?.toString();
+      if (displayName != null && displayName.trim().isNotEmpty) {
+        await _store.setDisplayName(displayName);
+      }
       setState(() {
-        _playerName = row['display_name']?.toString();
+        _playerName = displayName;
         _avatarKey = row['avatar_key']?.toString();
         _activeCosmeticAvatarKey = settings?['active_cosmetic_key']?.toString();
         _activeCosmetics = settings?['active_cosmetics'] is Map
@@ -253,6 +257,8 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _client;
     final user = client?.auth.currentUser;
     if (user == null) {
+      final guestName = await _store.displayName();
+      if (mounted) setState(() { _playerName = guestName; _accountEmail = null; });
       await _loadDashboard();
       return;
     }
@@ -434,9 +440,8 @@ class _AccountScreenState extends State<AccountScreen> {
   Future<void> _editDisplayName() async {
     final client = _client;
     final playerId = _playerId;
-    if (client == null || playerId == null) return;
-
-    final controller = TextEditingController(text: _playerName ?? '');
+    final isGuest = client?.auth.currentUser == null || playerId == null;
+    final controller = TextEditingController(text: _playerName ?? await _store.displayName());
     final value = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -469,15 +474,13 @@ class _AccountScreenState extends State<AccountScreen> {
 
     setState(() => _savingName = true);
     try {
-      await client
-          .from('player_profiles')
-          .update({'display_name': value})
-          .eq('id', playerId)
-          .timeout(const Duration(seconds: 8));
-      if (mounted) {
-        setState(() => _playerName = value);
-        _show('تم تحديث اسم اللاعب.');
+      if (isGuest) {
+        await _store.setDisplayName(value);
+      } else {
+        await client!.from('player_profiles').update({'display_name': value}).eq('id', playerId).timeout(const Duration(seconds: 8));
+        await _store.setDisplayName(value);
       }
+      if (mounted) { setState(() => _playerName = value); _show('تم تحديث اسم اللاعب.'); }
     } catch (_) {
       _show('تعذر حفظ الاسم. تحقق من الاتصال وحاول مجدداً.', isError: true);
     } finally {
@@ -773,12 +776,11 @@ class _AccountScreenState extends State<AccountScreen> {
                           ],
                         ),
                       ),
-                      if (user != null)
-                        IconButton(
-                          tooltip: 'تعديل الاسم',
-                          onPressed: _savingName ? null : _editDisplayName,
-                          icon: const Icon(Icons.edit_rounded, color: Colors.white),
-                        ),
+                      IconButton(
+                        tooltip: 'تعديل الاسم',
+                        onPressed: _savingName ? null : _editDisplayName,
+                        icon: const Icon(Icons.edit_rounded, color: Colors.white),
+                      ),
                     ],
                   ),
                   _equippedCosmeticBadges(),

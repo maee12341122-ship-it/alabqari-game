@@ -47,6 +47,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   Map<String, int> _wallet = {'xp': 0, 'coins': 0};
   int _completed = 0;
   int _streakDays = 0;
+  String _playerDisplayName = 'لاعب العبقري';
+  bool _isGuestPlayer = true;
   Map<String, LevelProgress> _progressCache = {};
   GameLevel? _resumeLevel;
   List<GameLevel> _resumeWorldLevels = const <GameLevel>[];
@@ -196,6 +198,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     final wallet = await _store.wallet();
     final progress = await _store.allProgress();
     final streak = await _store.streakDays();
+    var displayName = await _store.displayName();
+    var isGuestPlayer = true;
+    try {
+      final user = AppConfig.supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
+      isGuestPlayer = user == null;
+      final playerId = await _store.activePlayerId();
+      if (user != null && playerId != null && displayName == 'لاعب العبقري') {
+        final profile = await Supabase.instance.client.from('player_profiles').select('display_name').eq('id', playerId).maybeSingle().timeout(const Duration(seconds: 5));
+        final remoteName = profile?['display_name']?.toString().trim();
+        if (remoteName != null && remoteName.isNotEmpty) {
+          displayName = remoteName;
+          await _store.setDisplayName(remoteName);
+        }
+      }
+    } catch (_) {
+      // The last locally cached player name remains visible offline.
+    }
     final catalog = _publishedCatalogOverride ?? await _catalogFuture;
     final currentLevels = catalog.worlds.expand((world) => world.levels);
     final completed = currentLevels.where((level) => _isCompleted(level, progress)).length;
@@ -230,6 +249,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       _wallet = wallet;
       _completed = completed;
       _streakDays = streak;
+      _playerDisplayName = displayName;
+      _isGuestPlayer = isGuestPlayer;
       _progressCache = progress;
       _resumeLevel = resumeLevel;
       _resumeWorldLevels = resumeWorldLevels;
@@ -903,6 +924,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                       padding: const EdgeInsets.fromLTRB(20, 12, 20, 10),
                       sliver: SliverToBoxAdapter(
                         child: _Header(
+                          playerName: _playerDisplayName,
+                          isGuest: _isGuestPlayer,
                           xp: _wallet['xp'] ?? 0,
                           coins: _wallet['coins'] ?? 0,
                           streak: _streakDays,
@@ -1240,7 +1263,9 @@ class _WorldPairRewardsPanel extends StatelessWidget {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.xp, required this.coins, required this.streak, required this.onAccount});
+  const _Header({required this.playerName, required this.isGuest, required this.xp, required this.coins, required this.streak, required this.onAccount});
+  final String playerName;
+  final bool isGuest;
   final int xp;
   final int coins;
   final int streak;
@@ -1266,8 +1291,8 @@ class _Header extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('العبقري', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: brandColor)),
-                Text('AL ABQARI', style: TextStyle(fontSize: 10, letterSpacing: 1.8, color: mutedColor, fontWeight: FontWeight.w800)),
+                Text(playerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: brandColor)),
+                Text(isGuest ? 'تلعب الآن كضيف' : 'حساب مرتبط', style: TextStyle(fontSize: 10, color: mutedColor, fontWeight: FontWeight.w800)),
               ],
             ),
           ),

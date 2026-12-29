@@ -392,9 +392,10 @@ class _JigsawGamePanelState extends State<JigsawGamePanel> {
         saved.every((value) => value >= 0 && value < _pieceCount)) {
       _tiles = List<int>.from(saved);
     } else {
-      // Start with a predictable but unsolved board; no randomness means the
-      // same local save is deterministic on every device restore.
-      _tiles = <int>[1, 0, 3, 2];
+      // Start from a visibly mixed, valid permutation. This avoids a board
+      // that looks nearly assembled while still reporting zero placed pieces.
+      // The same fallback is deterministic for offline resumes.
+      _tiles = <int>[2, 0, 3, 1];
     }
     _moves = widget.initialMoves.clamp(0, 5000);
     _publishBoard();

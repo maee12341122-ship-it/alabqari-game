@@ -12,6 +12,34 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  testWidgets('default jigsaw board starts visibly mixed and auto-completes', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var completed = false;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(body: Center(child: SizedBox(width: 380, child: JigsawGamePanel(
+        content: const {'answer': 'local'},
+        onComplete: (_, _) async { completed = true; },
+      )))),
+    ));
+    expect(find.text('القطع الصحيحة: 0 من 4'), findsOneWidget);
+    final slots = find.byType(DragTarget<int>);
+    Future<void> swap(int first, int second) async {
+      await tester.tap(slots.at(first));
+      await tester.tap(slots.at(second));
+      await tester.pump();
+    }
+    await swap(0, 1);
+    await swap(1, 3);
+    await swap(2, 3);
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump();
+    expect(completed, isTrue);
+  });
+
   testWidgets('jigsaw submits automatically when the final piece is placed', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
