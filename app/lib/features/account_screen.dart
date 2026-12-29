@@ -457,14 +457,9 @@ class _AccountScreenState extends State<AccountScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('تأكيد حذف الحساب'),
-        content: const Text(
-          'سيُحذف حساب الدخول وملف اللاعب والتقدم والإنجازات والبيانات المرتبطة به من الخادم. هذا الإجراء نهائي. سنرسل رمز تحقق جديداً إلى بريد الحساب قبل الحذف.',
-        ),
+        content: const Text('سيُحذف حساب الدخول وملف اللاعب والتقدم والإنجازات والبيانات المرتبطة به من الخادم. هذا الإجراء نهائي. سنرسل رمز تحقق جديداً إلى بريد الحساب قبل الحذف.'),
         actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
-          ),
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('إلغاء')),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AbqariColors.coral),
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -503,10 +498,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ],
           ),
           actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('إلغاء'),
-            ),
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
             FilledButton(
               onPressed: () => Navigator.pop(dialogContext, codeController.text.trim()),
               child: const Text('تحقق واحذف الحساب'),
@@ -738,6 +730,50 @@ class _AccountScreenState extends State<AccountScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w900)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 3),
+              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)),
+            ],
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _client?.auth.currentUser;
+    final progressRatio = _totalLevels == 0
+        ? 0.0
+        : (_completedLevels / _totalLevels).clamp(0.0, 1.0).toDouble();
+    final resumeExists = _resumeLevelId != null &&
+        (_catalog?.worlds.any((world) => world.levels.any((level) => level.id == _resumeLevelId)) ?? false);
+    final colors = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('حسابي'),
+        actions: [
+          IconButton(
+            tooltip: 'تحديث الحساب',
+            onPressed: _loadingDashboard ? null : () => unawaited(_loadAccount()),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          IconButton(
+            tooltip: 'الإعدادات',
+            onPressed: () {
+              unawaited(AppFeedback.tap());
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            },
+            icon: const Icon(Icons.settings_rounded),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadAccount,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+          children: [
             if (user == null) ...[
               _sectionHeading('ربط تقدمك بالبريد', subtitle: 'احفظ تقدمك على حسابك واستعده عند تغيير الجهاز.'),
               if (!AppConfig.supabaseConfigured)
@@ -804,50 +840,6 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               const SizedBox(height: 10),
             ],
-            Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w900)),
-            if (subtitle != null) ...[
-              const SizedBox(height: 3),
-              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)),
-            ],
-          ],
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final user = _client?.auth.currentUser;
-    final progressRatio = _totalLevels == 0
-        ? 0.0
-        : (_completedLevels / _totalLevels).clamp(0.0, 1.0).toDouble();
-    final resumeExists = _resumeLevelId != null &&
-        (_catalog?.worlds.any((world) => world.levels.any((level) => level.id == _resumeLevelId)) ?? false);
-    final colors = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('حسابي'),
-        actions: [
-          IconButton(
-            tooltip: 'تحديث الحساب',
-            onPressed: _loadingDashboard ? null : () => unawaited(_loadAccount()),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'الإعدادات',
-            onPressed: () {
-              unawaited(AppFeedback.tap());
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-            },
-            icon: const Icon(Icons.settings_rounded),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadAccount,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
-          children: [
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -1093,20 +1085,10 @@ class _AccountMessage extends StatelessWidget {
         _show('رمز التحقق يجب أن يتكون من 6 أرقام.', isError: true);
         return;
       }
-
-      final verified = await client.auth.verifyOTP(
-        email: email,
-        token: code,
-        type: OtpType.email,
-      );
-      if (verified.user?.id != user.id) {
-        throw StateError('verified_account_mismatch');
-      }
-      final accessToken = verified.session?.accessToken ??
-          client.auth.currentSession?.accessToken;
-      if (accessToken == null || accessToken.isEmpty) {
-        throw StateError('recent_authentication_required');
-      }
+      final verified = await client.auth.verifyOTP(email: email, token: code, type: OtpType.email);
+      if (verified.user?.id != user.id) throw StateError('verified_account_mismatch');
+      final accessToken = verified.session?.accessToken ?? client.auth.currentSession?.accessToken;
+      if (accessToken == null || accessToken.isEmpty) throw StateError('recent_authentication_required');
       final response = await http.delete(
         Uri.parse('${AppConfig.supabaseUrl.replaceFirst(RegExp(r'/+
     final client = _client;
@@ -1331,6 +1313,50 @@ class _AccountMessage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w900)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 3),
+              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)),
+            ],
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _client?.auth.currentUser;
+    final progressRatio = _totalLevels == 0
+        ? 0.0
+        : (_completedLevels / _totalLevels).clamp(0.0, 1.0).toDouble();
+    final resumeExists = _resumeLevelId != null &&
+        (_catalog?.worlds.any((world) => world.levels.any((level) => level.id == _resumeLevelId)) ?? false);
+    final colors = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('حسابي'),
+        actions: [
+          IconButton(
+            tooltip: 'تحديث الحساب',
+            onPressed: _loadingDashboard ? null : () => unawaited(_loadAccount()),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          IconButton(
+            tooltip: 'الإعدادات',
+            onPressed: () {
+              unawaited(AppFeedback.tap());
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            },
+            icon: const Icon(Icons.settings_rounded),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadAccount,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+          children: [
             if (user == null) ...[
               _sectionHeading('ربط تقدمك بالبريد', subtitle: 'احفظ تقدمك على حسابك واستعده عند تغيير الجهاز.'),
               if (!AppConfig.supabaseConfigured)
@@ -1397,50 +1423,6 @@ class _AccountMessage extends StatelessWidget {
               ),
               const SizedBox(height: 10),
             ],
-            Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w900)),
-            if (subtitle != null) ...[
-              const SizedBox(height: 3),
-              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)),
-            ],
-          ],
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final user = _client?.auth.currentUser;
-    final progressRatio = _totalLevels == 0
-        ? 0.0
-        : (_completedLevels / _totalLevels).clamp(0.0, 1.0).toDouble();
-    final resumeExists = _resumeLevelId != null &&
-        (_catalog?.worlds.any((world) => world.levels.any((level) => level.id == _resumeLevelId)) ?? false);
-    final colors = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('حسابي'),
-        actions: [
-          IconButton(
-            tooltip: 'تحديث الحساب',
-            onPressed: _loadingDashboard ? null : () => unawaited(_loadAccount()),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'الإعدادات',
-            onPressed: () {
-              unawaited(AppFeedback.tap());
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-            },
-            icon: const Icon(Icons.settings_rounded),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadAccount,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
-          children: [
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -1694,9 +1676,7 @@ class _AccountMessage extends StatelessWidget {
         try {
           final decoded = jsonDecode(response.body);
           if (decoded is Map) payload = Map<String, dynamic>.from(decoded);
-        } catch (_) {
-          // The edge function may return an empty or non-JSON success body.
-        }
+        } catch (_) {}
       }
       if (response.statusCode != 204) {
         final reason = payload['error']?.toString() ?? '';
@@ -1708,22 +1688,11 @@ class _AccountMessage extends StatelessWidget {
         }
         throw StateError('account_deletion_failed');
       }
-
       final playerId = _playerId ?? await _store.playerForUser(user.id);
-      final levelIds = _catalog?.worlds
-              .expand((world) => world.levels)
-              .map((level) => level.id) ??
-          const <String>[];
+      final levelIds = _catalog?.worlds.expand((world) => world.levels).map((level) => level.id) ?? const <String>[];
       if (playerId != null && playerId.isNotEmpty) {
-        await HintHeartService.instance.clearPlayerData(
-          playerId: playerId,
-          levelIds: levelIds,
-        );
-        await _store.clearAccountLocalData(
-          userId: user.id,
-          playerId: playerId,
-          levelIds: levelIds,
-        );
+        await HintHeartService.instance.clearPlayerData(playerId: playerId, levelIds: levelIds);
+        await _store.clearAccountLocalData(userId: user.id, playerId: playerId, levelIds: levelIds);
       }
       await client.auth.signOut();
       if (!mounted) return;
@@ -1984,6 +1953,50 @@ class _AccountMessage extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w900)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 3),
+              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)),
+            ],
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final user = _client?.auth.currentUser;
+    final progressRatio = _totalLevels == 0
+        ? 0.0
+        : (_completedLevels / _totalLevels).clamp(0.0, 1.0).toDouble();
+    final resumeExists = _resumeLevelId != null &&
+        (_catalog?.worlds.any((world) => world.levels.any((level) => level.id == _resumeLevelId)) ?? false);
+    final colors = Theme.of(context).colorScheme;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('حسابي'),
+        actions: [
+          IconButton(
+            tooltip: 'تحديث الحساب',
+            onPressed: _loadingDashboard ? null : () => unawaited(_loadAccount()),
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+          IconButton(
+            tooltip: 'الإعدادات',
+            onPressed: () {
+              unawaited(AppFeedback.tap());
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+            },
+            icon: const Icon(Icons.settings_rounded),
+          ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _loadAccount,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
+          children: [
             if (user == null) ...[
               _sectionHeading('ربط تقدمك بالبريد', subtitle: 'احفظ تقدمك على حسابك واستعده عند تغيير الجهاز.'),
               if (!AppConfig.supabaseConfigured)
@@ -2050,50 +2063,6 @@ class _AccountMessage extends StatelessWidget {
               ),
               const SizedBox(height: 10),
             ],
-            Text(title, style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 17, fontWeight: FontWeight.w900)),
-            if (subtitle != null) ...[
-              const SizedBox(height: 3),
-              Text(subtitle, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12, height: 1.5)),
-            ],
-          ],
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final user = _client?.auth.currentUser;
-    final progressRatio = _totalLevels == 0
-        ? 0.0
-        : (_completedLevels / _totalLevels).clamp(0.0, 1.0).toDouble();
-    final resumeExists = _resumeLevelId != null &&
-        (_catalog?.worlds.any((world) => world.levels.any((level) => level.id == _resumeLevelId)) ?? false);
-    final colors = Theme.of(context).colorScheme;
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('حسابي'),
-        actions: [
-          IconButton(
-            tooltip: 'تحديث الحساب',
-            onPressed: _loadingDashboard ? null : () => unawaited(_loadAccount()),
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-          IconButton(
-            tooltip: 'الإعدادات',
-            onPressed: () {
-              unawaited(AppFeedback.tap());
-              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
-            },
-            icon: const Icon(Icons.settings_rounded),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: _loadAccount,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
-          children: [
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
