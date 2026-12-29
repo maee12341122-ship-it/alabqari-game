@@ -35,6 +35,13 @@ FLUTTER_ROOT="$(cd "$(dirname "$FLUTTER_BIN")/.." && pwd -P)"
 mkdir -p android
 printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
 
+# Generate the approved owl artwork into all launcher icon sizes before Flutter builds.
+ICON_VENV="/tmp/alabqari-icon-tools"
+python3 -m venv "$ICON_VENV"
+"$ICON_VENV/bin/python" -m pip install --quiet --upgrade pip
+"$ICON_VENV/bin/python" -m pip install --quiet cairosvg
+"$ICON_VENV/bin/python" tool/generate_brand_icons.py
+
 # AGP 9.3.2 fixes the AGP 9.3 lint NoSuchMethodError on the JDK 17 runtime.
 grep -q 'com.android.application.*9.3.2' android/settings.gradle.kts
 grep -q 'gradle-9.5.0-all.zip' android/gradle/wrapper/gradle-wrapper.properties

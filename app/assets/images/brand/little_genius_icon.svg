@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#08C9C7"/><stop offset=".48" stop-color="#075A9E"/><stop offset="1" stop-color="#071A50"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#FFF5A6"/><stop offset=".42" stop-color="#FFC928"/><stop offset="1" stop-color="#D97808"/></linearGradient>
+ <linearGradient id="feather" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#F4C18A"/><stop offset=".48" stop-color="#A95A2E"/><stop offset="1" stop-color="#67331F"/></linearGradient>
+ <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#FFF9E8"/><stop offset="1" stop-color="#E7CBA7"/></linearGradient>
+ <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#2678D5"/><stop offset="1" stop-color="#071F62"/></linearGradient>
+ <linearGradient id="turq" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#6BFFF1"/><stop offset="1" stop-color="#00A9C6"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#FFFAC2"/><stop offset=".42" stop-color="#FFD53F"/><stop offset="1" stop-color="#FF9C00" stop-opacity="0"/></radialGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="18"/><feOffset dy="18"/><feComponentTransfer><feFuncA type="linear" slope=".4"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1024" height="1024" fill="url(#bg)"/>
+<path d="M0 700 Q230 580 420 730 T1024 670 V1024 H0Z" fill="#00B8C4" opacity=".24"/>
+<path d="M0 850 Q260 740 500 870 T1024 810 V1024 H0Z" fill="#071D55" opacity=".42"/>
+<circle cx="830" cy="230" r="170" fill="url(#glow)"/>
+<g fill="url(#gold)" stroke="#FFE78B" stroke-width="9" stroke-linejoin="round">
+ <path d="M825 65 L846 120 L905 124 L860 163 L875 222 L825 190 L775 222 L790 163 L745 124 L804 120Z"/>
+ <path d="M160 360 L178 405 L228 408 L190 440 L202 489 L160 462 L118 489 L130 440 L92 408 L142 405Z"/>
+ <path d="M870 570 L884 608 L925 610 L893 638 L903 679 L870 656 L837 679 L847 638 L815 610 L856 608Z"/>
+</g>
+<!-- brain bulb -->
+<g transform="translate(824 260)" stroke="#FFE58B" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none">
+ <path d="M-57 26 C-88 -34 -42 -94 12 -82 C61 -102 104 -55 82 -8 C75 13 54 24 50 51 L-42 51 C-45 39 -50 31 -57 26Z" fill="#FFCF35" opacity=".22"/>
+ <path d="M-42 55 H48 M-35 76 H40 M-25 96 H28"/>
+ <path d="M-29 22 C-49 0 -29 -25 -9 -16 C-2 -42 31 -36 31 -12 C53 -17 62 10 43 23"/>
+ <path d="M5 -15 L-5 8 L14 8 L2 32"/>
+</g>
+<!-- owl body -->
+<g filter="url(#shadow)">
+ <path d="M240 785 C178 644 206 405 300 288 C356 216 433 180 512 180 C592 180 672 218 726 290 C817 410 844 650 780 788 C725 912 616 950 512 950 C404 950 295 913 240 785Z" fill="url(#feather)" stroke="#63321F" stroke-width="16"/>
+ <path d="M300 610 C302 500 340 376 420 338 C464 316 560 316 604 338 C684 376 722 500 724 610 C724 787 635 876 512 876 C389 876 300 787 300 610Z" fill="url(#cream)" stroke="#D7A878" stroke-width="10"/>
+ <!-- wings -->
+ <path d="M280 610 C205 590 161 672 188 768 C205 829 260 862 318 833 L355 700Z" fill="url(#feather)" stroke="#67351F" stroke-width="12"/>
+ <path d="M744 610 C819 590 863 672 836 768 C819 829 764 862 706 833 L669 700Z" fill="url(#feather)" stroke="#67351F" stroke-width="12"/>
+ <!-- eyes patches -->
+ <ellipse cx="405" cy="493" rx="156" ry="174" fill="#FFF4DF"/>
+ <ellipse cx="619" cy="493" rx="156" ry="174" fill="#FFF4DF"/>
+ <ellipse cx="405" cy="500" rx="104" ry="122" fill="#A85B2C"/>
+ <ellipse cx="619" cy="500" rx="104" ry="122" fill="#A85B2C"/>
+ <ellipse cx="405" cy="505" rx="78" ry="96" fill="#111827"/>
+ <ellipse cx="619" cy="505" rx="78" ry="96" fill="#111827"/>
+ <circle cx="378" cy="467" r="28" fill="#FFFFFF"/>
+ <circle cx="592" cy="467" r="28" fill="#FFFFFF"/>
+ <circle cx="431" cy="541" r="13" fill="#D8EAFE"/>
+ <circle cx="645" cy="541" r="13" fill="#D8EAFE"/>
+ <!-- glasses -->
+ <g fill="none" stroke="url(#gold)" stroke-width="22"><circle cx="405" cy="493" r="151"/><circle cx="619" cy="493" r="151"/><path d="M556 480 Q512 449 468 480" stroke="#D88A18"/></g>
+ <path d="M475 570 Q512 600 549 570 L512 642Z" fill="#F7B51C" stroke="#C86A0A" stroke-width="10"/>
+ <path d="M494 650 Q512 667 530 650" fill="none" stroke="#71351E" stroke-width="12" stroke-linecap="round"/>
+ <!-- cap -->
+ <path d="M235 290 L500 90 Q525 73 550 90 L790 275 L516 368Z" fill="url(#blue)" stroke="#061A4E" stroke-width="18"/>
+ <path d="M245 286 L516 370 L788 275" fill="none" stroke="#3A8CEB" stroke-width="12"/>
+ <path d="M742 269 Q780 365 742 438" fill="none" stroke="url(#gold)" stroke-width="16"/>
+ <circle cx="742" cy="440" r="18" fill="url(#gold)"/>
+ <path d="M742 445 C704 478 710 525 742 540 C774 525 780 478 742 445Z" fill="url(#gold)"/>
+ <!-- cape -->
+ <path d="M296 720 Q512 820 728 720 L790 900 Q512 1000 234 900Z" fill="url(#blue)" stroke="#061A4E" stroke-width="16"/>
+ <path d="M295 758 Q512 850 729 758" fill="none" stroke="#F5B92B" stroke-width="14"/>
+ <!-- puzzle held -->
+ <path d="M390 736 H454 C446 688 477 666 512 690 C547 666 578 688 570 736 H635 V800 H570 C578 848 547 870 512 846 C477 870 446 848 454 800 H390Z" fill="url(#turq)" stroke="#E0FFFF" stroke-width="16" stroke-linejoin="round"/>
+ <path d="M418 758 H454 M590 758 H620" stroke="#FFFFFF" stroke-width="8" opacity=".6" stroke-linecap="round"/>
+ <!-- star badge -->
+ <circle cx="512" cy="900" r="48" fill="url(#gold)" stroke="#FFE88C" stroke-width="10"/>
+ <path d="M512 866 L523 891 L550 894 L530 912 L536 938 L512 924 L488 938 L494 912 L474 894 L501 891Z" fill="#FFF8C7" stroke="#D78A0A" stroke-width="5"/>
+</g>
+<path d="M100 120 Q512 -5 924 120" fill="none" stroke="#8FFFF0" stroke-width="10" opacity=".35"/>
+</svg>

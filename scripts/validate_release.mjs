@@ -445,10 +445,17 @@ assert(!/org\.jetbrains\.kotlin\.android/.test(`${androidSettings}\n${androidGra
 assert(wrapperProperties.includes('gradle-9.5.0-all.zip'), 'Gradle wrapper must be 9.5.0');
 assert(androidGradle.includes('applicationId = "com.alabqari.alabqari"'), 'Android applicationId mismatch');
 assert(androidGradle.includes('minSdk = 24'), 'Android minSdk must be 24');
-assert(androidGradle.includes('targetSdk = flutter.targetSdkVersion'), 'Android target SDK must follow pinned Flutter SDK');
+assert(androidGradle.includes('targetSdk = 36'), 'Google Play submissions must target Android 16 / API 36');
 assert(androidManifest.includes('android.permission.INTERNET') && androidManifest.includes('android:exported="true"'), 'Android manifest must declare Internet and exported launcher activity');
 assert(bootstrapScript.includes('EXPECTED_FLUTTER_VERSION="3.50.4"') && bootstrapScript.includes('gradle-wrapper.jar') && bootstrapScript.includes('flutter.sdk=%s'), 'Android bootstrap must pin Flutter, generate wrapper binaries, and write local.properties');
 assert(codemagic.includes('flutter: 3.50.4') && codemagic.includes('node: 22') && codemagic.includes('java: 17'), 'Codemagic toolchain must be pinned to Flutter 3.50.4 / Node 22 / Java 17');
+const iconSource = fs.readFileSync(path.join(root, 'app/assets/images/brand/little_genius_icon.svg'), 'utf8');
+const iconGenerator = fs.readFileSync(path.join(root, 'app/tool/generate_brand_icons.py'), 'utf8');
+assert(iconSource.includes('<svg') && iconSource.includes('viewBox="0 0 1024 1024"'), 'Little Genius launcher icon source must be a square SVG');
+assert(iconGenerator.includes('mipmap-') && iconGenerator.includes('Icon-maskable-512.png') && iconGenerator.includes('app_store_icon_512.png') && iconGenerator.includes('feature_graphic_1024x500.png'), 'icon generator must create Android, Web, and Play Store assets');
+assert(bootstrapScript.includes('generate_brand_icons.py') && bootstrapScript.includes('cairosvg'), 'platform bootstrap must render the approved icon before Flutter builds');
+assert(codemagic.includes('flutter build appbundle --release') && codemagic.includes('build/app/outputs/bundle/release/app-release.aab') && codemagic.includes('Android App Bundle'), 'Codemagic must always create and collect the Android App Bundle artifact');
+
 assert(codemagic.includes('        - ALABQARI_SUPABASE\n'), 'Codemagic must use the ALABQARI_SUPABASE environment group configured in Codemagic');
 assert(codemagic.includes("value_end = source.index('\"', value_start)"), 'Codemagic AdMob manifest updater contains invalid Python quoting');
 assert(codemagic.includes('ADMOB_REWARDED_AD_UNIT_ID') && codemagic.includes('ENABLE_ADS=${ENABLE_ADS:-false}'), 'Codemagic must keep ads opt-in and pass AdMob unit IDs');
