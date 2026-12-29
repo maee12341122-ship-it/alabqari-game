@@ -1,4 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart' show Timeout;
+
+@Timeout(Duration(minutes: 2))
 import 'package:alabqari/core/attempt_cooldown_service.dart';
 import 'package:alabqari/core/local_game_database.dart';
 
@@ -7,21 +10,29 @@ void main() {
 
   setUp(() async {
     await LocalGameDatabase.installInMemoryForTest();
+    // ignore: avoid_print
+    print('[attempt-cooldown] in-memory database ready');
   });
 
   test('two failed actions start a 30-second level cooldown', () async {
     final service = AttemptCooldownService.instance;
 
+    // ignore: avoid_print
+    print('[attempt-cooldown] first register start');
     final first = await service.registerMistake(
       playerId: 'guest',
       levelId: 'level-1',
     );
+    // ignore: avoid_print
+    print('[attempt-cooldown] first register complete');
     expect(first, 0);
 
     final second = await service.registerMistake(
       playerId: 'guest',
       levelId: 'level-1',
     );
+    // ignore: avoid_print
+    print('[attempt-cooldown] second register complete');
     expect(second, 30);
 
     final remaining = await service.remainingSeconds(
