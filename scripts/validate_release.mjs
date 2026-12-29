@@ -744,7 +744,13 @@ const accountScreen = fs.readFileSync(path.join(root, 'app/lib/features/account_
 const adminMain = fs.readFileSync(path.join(root, 'admin/src/main.js'), 'utf8');
 assert(oceanTheme.includes('static const purple = Color(0xFF7050B5)') && oceanTheme.includes('static const green = success'), 'Ocean palette must retain rare-item purple and compatibility aliases used by existing widgets');
 for (const token of ['0xFF0D2938', '0xFF153B4B', '0xFF16495B', '0xFF39C5BE', '0xFF80E5DA', '0xFFF3F9F8', '0xFF123443', '0xFFF5FBFC', '0xFF7050B5', '0xFFF5C65B', '0xFFFF936B']) assert(oceanTheme.includes(token), `Ocean palette is missing approved token ${token}`);
-assert(appSettings.includes("String _theme = 'light'") && appSettings.includes('ThemeMode.light'), 'the app must use the unified light theme on every screen');
+const appMain = fs.readFileSync(path.join(root, 'app/lib/main.dart'), 'utf8');
+assert(
+  appSettings.includes('ThemeMode get themeMode => ThemeMode.light') &&
+  appSettings.includes("String get themePreference => 'light'") &&
+  appMain.includes('themeMode: settings.themeMode'),
+  'the app must use the unified light theme on every screen',
+);
 for (const metric of ['_store.allProgress()', "_store.wallet()", '_store.streakDays()', '_store.hasPendingSync()']) {
   assert(accountScreen.includes(metric), `account dashboard must derive ${metric} from the local progress store`);
 }
