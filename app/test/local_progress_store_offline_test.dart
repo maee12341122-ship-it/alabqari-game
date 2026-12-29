@@ -71,6 +71,21 @@ void main() {
     expect(updated.firstWhere((row) => row['task_key'] == 'daily_3_levels')['claimed'], isTrue);
   });
 
+  test('companion progression refreshes when a player earns XP', () async {
+    final before = LocalProgressStore.mascotProgressRevision.value;
+    const level = GameLevel(
+      id: 'companion-xp-level',
+      number: 2,
+      title: 'مرحلة الرفيق',
+      difficulty: 'easy',
+      content: {'kind': 'choice'},
+    );
+
+    await store.recordResult(level: level, score: 600, stars: 2);
+
+    expect(LocalProgressStore.mascotProgressRevision.value, before + 1);
+  });
+
   test('offline attempt outbox is idempotent and isolated by authenticated owner', () async {
     final row = <String, dynamic>{
       'request_id': 'request-1',
