@@ -188,6 +188,26 @@ class HintHeartService {
     await _preferences.setStringList(_key(scope, 'pending_first'), pending);
   }
 
+  /// Removes local hint-wallet and hint-entitlement caches for a deleted account.
+  Future<void> clearPlayerData({
+    required String playerId,
+    Iterable<String> levelIds = const <String>[],
+  }) async {
+    final scope = playerId.trim();
+    if (scope.isEmpty || scope == 'guest') return;
+    await _serialize(() async {
+      for (final name in const ['wallet', 'first', 'second', 'pending_first']) {
+        await _preferences.remove(_key(scope, name));
+      }
+      for (final levelId in levelIds) {
+        final id = levelId.trim();
+        if (id.isNotEmpty) {
+          await _preferences.remove(_retryAfterKey(scope, id));
+        }
+      }
+    });
+  }
+
   /// Uses the server transaction when online, otherwise reserves one local
   /// heart. Reopening the same level never consumes another heart.
   Future<bool> unlockFirstHint({
