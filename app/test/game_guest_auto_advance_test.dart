@@ -1,6 +1,4 @@
-@Timeout(Duration(minutes: 2))
 import 'package:flutter_test/flutter_test.dart';
-import 'package:test/test.dart' show Timeout;
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
@@ -109,7 +107,7 @@ void main() {
 
     final saved = await store.progressFor(first.id);
     expect(saved?.completed, isTrue);
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
   testWidgets('game tutorial remains visible with the floating companion layer',
       (tester) async {
     addTearDown(() async {
@@ -162,6 +160,6 @@ void main() {
     expect(find.byType(GameModeTutorialDialog), findsOneWidget);
     expect(find.text('رفيقك يشرح لك'), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
+  }, timeout: const Timeout(Duration(minutes: 2)));
 
 }
