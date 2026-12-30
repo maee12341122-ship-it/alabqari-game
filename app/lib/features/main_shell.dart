@@ -14,9 +14,14 @@ import 'home_screen.dart';
 /// Persistent four-tab navigation shell. Pages are created lazily and kept
 /// alive after first visit, so switching tabs does not reset in-flight state.
 class MainShell extends StatefulWidget {
-  const MainShell({super.key, this.initialIndex = 0});
+  const MainShell({
+    super.key,
+    this.initialIndex = 0,
+    this.initialHomeSnapshot,
+  });
 
   final int initialIndex;
+  final HomeStartupSnapshot? initialHomeSnapshot;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -26,7 +31,12 @@ class _MainShellState extends State<MainShell> {
   late int _selectedIndex;
   StreamSubscription<AuthState>? _authSubscription;
   bool _authListenerAttached = false;
-  late final List<Widget?> _pages = [const HomeScreen(), null, null, null];
+  late final List<Widget?> _pages = [
+    HomeScreen(startupSnapshot: widget.initialHomeSnapshot),
+    null,
+    null,
+    null,
+  ];
 
   @override
   void initState() {
