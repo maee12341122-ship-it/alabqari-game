@@ -26,10 +26,14 @@ void main() {
     MascotSelectionController.instance.activeKey.value = 'widget_test_fallback';
   });
 
-  tearDown(() async {
+  tearDown(() {
     MascotSelectionController.instance.activeKey.value =
         MascotSelectionController.defaultMascotKey;
-    await LocalGameDatabase.instance.then((database) => database.close());
+    // Do not await closing the in-memory database here. Widget-owned async
+    // writes can still be completing after the test tree is disposed, and
+    // awaiting close can deadlock the test runner. The next setUp installs a
+    // fresh isolated database; the previous memory-only instance is reclaimed
+    // with the test isolate.
   });
 
   testWidgets('cold launch automatically resumes the saved unfinished stage once', (tester) async {
