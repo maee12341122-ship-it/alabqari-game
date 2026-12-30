@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,6 +102,19 @@ void main() {
       isTrue,
       reason: 'Local resume state must be persisted before the app starts.',
     );
+
+    // HomeScreen loads the bundled catalog through rootBundle. Prime the
+    // asynchronous asset channel outside FakeAsync so the app's first catalog
+    // request can complete during the widget test's frame pumps.
+    final catalogAssetLoaded = await tester.runAsync(
+      () => rootBundle.loadString('assets/content/levels.json'),
+    );
+    expect(
+      catalogAssetLoaded,
+      isNotNull,
+      reason: 'The bundled stage catalog must be available for cold resume.',
+    );
+    debugPrint('[cold-resume] arrange: bundled catalog asset preloaded');
 
     // No welcome flag is seeded: an existing local session itself should
     // be enough to bypass the first-launch welcome screen after an upgrade.
