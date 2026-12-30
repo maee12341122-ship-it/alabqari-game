@@ -52,7 +52,7 @@ void main() {
       true,
     );
     await tester.pumpWidget(
-      const MaterialApp(home: StartupScreen()),
+      const ProviderScope(child: MaterialApp(home: StartupScreen())),
     );
     for (var frame = 0;
         frame < 80 && find.byType(GameScreen).evaluate().isEmpty;
