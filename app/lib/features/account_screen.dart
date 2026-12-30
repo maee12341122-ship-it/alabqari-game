@@ -91,6 +91,8 @@ class _AccountScreenState extends State<AccountScreen> {
   void _startAutoGoogleSignIn() {
     if (!mounted || _autoGoogleSignInStarted) return;
     if (!AppConfig.supabaseConfigured) return;
+    // Do not replace an already active account when the welcome screen opens.
+    if (_client?.auth.currentUser != null) return;
     _autoGoogleSignInStarted = true;
     unawaited(_signInWithGoogle());
   }
