@@ -238,12 +238,12 @@ void main() {
     expect(find.text('المنافسة'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // HomeScreen's optional published-catalog cache read has a two-second
-    // timeout. Dispose the app and advance the fake clock past that timeout
-    // so its timer and any Sembast cooperative reads are drained before the
-    // widget-test binding checks for pending timers.
+    // Dispose the app and give any outstanding local Sembast reads a few
+    // short frame turns to finish before the binding checks pending timers.
     await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump(const Duration(milliseconds: 2100));
+    for (var frame = 0; frame < 20; frame++) {
+      await tester.pump(const Duration(milliseconds: 1));
+    }
     await tester.pump();
   }, timeout: const Timeout(Duration(seconds: 45)));
 }
