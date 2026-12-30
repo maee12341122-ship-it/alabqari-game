@@ -6,16 +6,22 @@ import '../core/app_settings.dart';
 import '../core/local_game_database.dart';
 import '../core/local_progress_store.dart';
 import 'main_shell.dart';
+import 'home_screen.dart';
 import 'account_screen.dart';
 
 class StartupScreen extends StatefulWidget {
-  const StartupScreen({super.key, this.entryStateFuture});
+  const StartupScreen({
+    super.key,
+    this.entryStateFuture,
+    this.initialHomeSnapshot,
+  });
 
   static const hasEnteredGameKey = 'alabqari.has_entered_game.v1';
 
   /// Optional pre-resolved state for widget tests. The production app leaves
   /// this null and performs the same local check during normal startup.
   final Future<bool>? entryStateFuture;
+  final HomeStartupSnapshot? initialHomeSnapshot;
 
   /// Determines whether this installation has already entered the game.
   /// Kept in one place so startup and widget tests exercise identical logic.
@@ -62,7 +68,10 @@ class _StartupScreenState extends State<StartupScreen> {
             );
           }
           return snapshot.data!
-              ? const MainShell(initialIndex: 0)
+              ? MainShell(
+                  initialIndex: 0,
+                  initialHomeSnapshot: widget.initialHomeSnapshot,
+                )
               : const WelcomeScreen();
         },
       );
