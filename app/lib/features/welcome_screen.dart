@@ -9,18 +9,17 @@ import 'main_shell.dart';
 import 'account_screen.dart';
 
 class StartupScreen extends StatefulWidget {
-  const StartupScreen({super.key});
+  const StartupScreen({super.key, this.entryStateFuture});
 
   static const hasEnteredGameKey = 'alabqari.has_entered_game.v1';
 
-  @override
-  State<StartupScreen> createState() => _StartupScreenState();
-}
+  /// Optional pre-resolved state for widget tests. The production app leaves
+  /// this null and performs the same local check during normal startup.
+  final Future<bool>? entryStateFuture;
 
-class _StartupScreenState extends State<StartupScreen> {
-  late final Future<bool> _hasEnteredGame = _loadHasEnteredGame();
-
-  Future<bool> _loadHasEnteredGame() async {
+  /// Determines whether this installation has already entered the game.
+  /// Kept in one place so startup and widget tests exercise identical logic.
+  static Future<bool> resolveEntryState() async {
     debugPrint('[cold-resume] StartupScreen: checking local entry state');
     try {
       if (await LocalGameKeyValueStore.instance
@@ -44,6 +43,14 @@ class _StartupScreenState extends State<StartupScreen> {
       return false;
     }
   }
+
+  @override
+  State<StartupScreen> createState() => _StartupScreenState();
+}
+
+class _StartupScreenState extends State<StartupScreen> {
+  late final Future<bool> _hasEnteredGame =
+      widget.entryStateFuture ?? StartupScreen.resolveEntryState();
 
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
