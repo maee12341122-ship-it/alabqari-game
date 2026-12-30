@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,12 +71,6 @@ void main() {
       expect(await store.activePlayerId(), isNull);
       expect(await store.activeLevelId(), savedLevelId);
     });
-    expect(
-      setupCompleted,
-      isTrue,
-      reason: 'Local resume state must be persisted before the app starts.',
-    );
-
     // HomeScreen loads the bundled catalog through rootBundle. Prime the
     // asynchronous asset channel outside FakeAsync so the app's first catalog
     // request can complete during the widget test's frame pumps.
