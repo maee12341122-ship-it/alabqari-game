@@ -518,7 +518,15 @@ class _AccountScreenState extends State<AccountScreen> {
       _show('تم حذف الحساب والبيانات المرتبطة به من الخادم. بقي تقدم الضيف مستقلاً على هذا الجهاز.');
       await _loadDashboard();
     } on AuthException catch (error) {
-      _show(_friendlyAuthError(error.message), isError: true);
+      final message = error.message.toLowerCase();
+      _show(
+        message.contains('rate limit') || message.contains('too many')
+            ? 'طلبات تحقق حذف الحساب كثيرة. انتظر قليلاً ثم حاول مجدداً.'
+            : message.contains('expired') || message.contains('invalid')
+                ? 'رمز تأكيد حذف الحساب غير صحيح أو انتهت صلاحيته.'
+                : 'تعذر إرسال أو التحقق من رمز تأكيد حذف الحساب. تحقق من البريد والاتصال ثم حاول مجدداً.',
+        isError: true,
+      );
     } on StateError catch (error) {
       final reason = error.message;
       _show(reason == 'transfer_owner_role_before_deleting_account' ? 'لا يمكن حذف حساب المالك الوحيد للمنصة. انقل صلاحية المالك أولاً.' : reason == 'recent_authentication_required' ? 'انتهت صلاحية التحقق. أعد طلب رمز جديد وحاول مرة أخرى.' : reason == 'verified_account_mismatch' ? 'رمز التحقق لا يخص الحساب المفتوح حالياً.' : 'تعذر إكمال حذف الحساب. حاول مرة أخرى أو تواصل مع الدعم.', isError: true);
