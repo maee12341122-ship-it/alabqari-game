@@ -10,6 +10,7 @@ import '../core/mascot_catalog.dart';
 import '../core/mascot_selection.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/google_auth_service.dart';
 import '../core/app_bootstrap.dart';
 import '../core/app_settings.dart';
 import '../core/hint_heart_service.dart';
@@ -30,13 +31,10 @@ class AccountScreen extends StatefulWidget {
 }
 
 class _AccountScreenState extends State<AccountScreen> {
-  final _email = TextEditingController();
-  final _code = TextEditingController();
   final _store = LocalProgressStore();
   final _api = ApiClient();
   StreamSubscription<AuthState>? _authSubscription;
 
-  bool _codeSent = false;
   bool _busy = false;
   bool _loadingDashboard = true;
   bool _savingName = false;
@@ -111,8 +109,6 @@ class _AccountScreenState extends State<AccountScreen> {
   @override
   void dispose() {
     AppBootstrap.revision.removeListener(_onBootstrapChanged);
-    _email.dispose();
-    _code.dispose();
     unawaited(_authSubscription?.cancel());
     _api.close();
     super.dispose();
@@ -322,90 +318,60 @@ class _AccountScreenState extends State<AccountScreen> {
     await _loadDashboard();
   }
 
-  Future<void> _sendCode() async {
+  Future<void> _signInWithGoogle() async {
     unawaited(AppFeedback.tap());
     final client = _client;
-    final email = _email.text.trim().toLowerCase();
     if (client == null) {
-      _show('الاتصال بالحساب غير مهيأ حالياً.', isError: true);
+      _show('خدمة الحساب غير مهيأة حالياً. تحقق من إعداد Supabase.', isError: true);
       return;
     }
-    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
-      _show('أدخل بريداً إلكترونياً صحيحاً.', isError: true);
-      return;
-    }
+
     setState(() {
       _busy = true;
       _message = null;
     });
     try {
-      await client.auth.signInWithOtp(
-        email: email,
-        shouldCreateUser: true,
-        data: {'display_name': email.split('@').first},
+      final started = await GoogleAuthService.signIn(client);
+      if (!mounted || !started) return;
+
+      // Native Android sign-in completes in this process. The auth listener
+      // also refreshes the account, while this call makes the dashboard
+      // immediately resolve the signed-in player's profile and guest transfer.
+      if (client.auth.currentUser != null) {
+        await _loadAccount();
+      }
+    } on AuthException catch (error) {
+      _show(_friendlyGoogleError(error.message), isError: true);
+    } on StateError catch (error) {
+      _show(error.message.toString(), isError: true);
+    } catch (error) {
+      final message = error.toString().toLowerCase();
+      if (message.contains('canceled') || message.contains('cancelled')) {
+        return;
+      }
+      _show(
+        'تعذر تسجيل الدخول باستخدام Google. تحقق من إعداد Google Cloud '
+        'ومزوّد Google في Supabase ثم حاول مجدداً.',
+        isError: true,
       );
-      if (!mounted) return;
-      setState(() {
-        _codeSent = true;
-        _email.text = email;
-      });
-      _show('أرسلنا رمزاً من 6 أرقام إلى بريدك الإلكتروني.');
-    } on AuthException catch (error) {
-      _show(_friendlyAuthError(error.message), isError: true);
-    } catch (_) {
-      _show('تعذر إرسال الرمز. تحقق من الاتصال وحاول مجدداً.', isError: true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _verifyCode() async {
-    unawaited(AppFeedback.tap());
-    final client = _client;
-    final email = _email.text.trim().toLowerCase();
-    final token = _code.text.trim();
-    if (client == null) return;
-    if (!RegExp(r'^\d{6}$').hasMatch(token)) {
-      _show('أدخل رمز التحقق المكوّن من 6 أرقام.', isError: true);
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _message = null;
-    });
-    try {
-      await client.auth.verifyOTP(email: email, token: token, type: OtpType.email);
-      await _loadAccount();
-      if (!mounted) return;
-      _code.clear();
-      setState(() => _codeSent = false);
-      _show('تم التحقق. يمكنك اللعب الآن.');
-    } on AuthException catch (error) {
-      _show(_friendlyAuthError(error.message), isError: true);
-    } catch (_) {
-      _show('الرمز غير صالح أو انتهت صلاحيته. أرسل رمزاً جديداً.', isError: true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  String _friendlyAuthError(String raw) {
+  String _friendlyGoogleError(String raw) {
     final message = raw.toLowerCase();
-    if (message.contains('rate limit') || message.contains('too many')) {
-      return 'أرسلت طلبات كثيرة. انتظر قليلاً ثم حاول مجدداً.';
+    if (message.contains('provider is not enabled') ||
+        message.contains('unsupported provider')) {
+      return 'فعّل مزوّد Google من إعدادات Authentication في Supabase.';
     }
-    if (message.contains('expired') || message.contains('invalid')) {
-      return 'الرمز غير صحيح أو انتهت صلاحيته.';
+    if (message.contains('invalid') || message.contains('audience')) {
+      return 'بيانات OAuth غير متطابقة. راجع Google Client IDs وبصمة SHA-1.';
     }
-    if (message.contains('smtp') || message.contains('email')) {
-      return 'تعذر إرسال رسالة التحقق. تأكد من صحة البريد وحاول مجدداً، أو تواصل مع الدعم إذا تكررت المشكلة.';
+    if (message.contains('network') || message.contains('socket')) {
+      return 'تعذر الاتصال. تحقق من الإنترنت ثم حاول مجدداً.';
     }
-    return 'تعذر إكمال التحقق. حاول مرة أخرى.';
-  }
-
-  Future<void> _resendCode() async {
-    _code.clear();
-    await _sendCode();
+    return 'تعذر إكمال تسجيل الدخول باستخدام Google. حاول مرة أخرى.';
   }
 
   Future<void> _syncGuestProgress(String playerId) async {
@@ -618,6 +584,12 @@ class _AccountScreenState extends State<AccountScreen> {
     unawaited(AppFeedback.back());
     try {
       await _client?.auth.signOut();
+      try {
+        await GoogleAuthService.signOut();
+      } catch (_) {
+        // Supabase sign-out and local guest access must work even if Google
+        // cannot clear its cached app-level account selection.
+      }
       await _store.setActivePlayerId(null);
       if (mounted) {
         setState(() {
@@ -627,7 +599,6 @@ class _AccountScreenState extends State<AccountScreen> {
           _avatarKey = null;
           _activeCosmeticAvatarKey = null;
           _activeCosmetics = const {};
-          _codeSent = false;
           _cloudSnapshotLoaded = false;
         });
         await _loadDashboard();
@@ -802,48 +773,63 @@ class _AccountScreenState extends State<AccountScreen> {
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 32),
           children: [
             if (user == null) ...[
-              _sectionHeading('تسجيل الدخول أو إنشاء حساب', subtitle: 'أدخل بريدك لإرسال رمز التحقق وربط تقدمك واستعادته على جهاز آخر.'),
+              _sectionHeading(
+                'تسجيل الدخول أو إنشاء حساب',
+                subtitle: 'اختر حساب Google لربط تقدمك واستعادته على أجهزتك.',
+              ),
               if (!AppConfig.supabaseConfigured)
-                const _AccountMessage('خدمة الحساب غير متاحة حالياً. يمكنك اللعب وحفظ تقدمك على هذا الجهاز.'),
-              TextField(
-                controller: _email,
-                enabled: !_busy && !_codeSent,
-                keyboardType: TextInputType.emailAddress,
-                textDirection: TextDirection.ltr,
-                autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(labelText: 'البريد الإلكتروني', prefixIcon: Icon(Icons.email_outlined)),
-              ),
-              if (_codeSent) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _code,
-                  enabled: !_busy,
-                  keyboardType: TextInputType.number,
-                  autofillHints: const [AutofillHints.oneTimeCode],
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (_) => unawaited(_verifyCode()),
-                  textAlign: TextAlign.center,
-                  textDirection: TextDirection.ltr,
-                  maxLength: 6,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.pin_outlined)),
+                const _AccountMessage(
+                  'خدمة الحساب غير متاحة حالياً. يمكنك اللعب وحفظ تقدمك على هذا الجهاز.',
                 ),
-              ],
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               SizedBox(
-                height: 54,
-                child: FilledButton.icon(
-                  onPressed: _busy ? null : (_codeSent ? _verifyCode : _sendCode),
-                  icon: _busy
-                      ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                      : Icon(_codeSent ? Icons.verified_rounded : Icons.mark_email_read_rounded),
-                  label: Text(_busy ? 'جارٍ التنفيذ...' : (_codeSent ? 'تحقق من الرمز' : 'إرسال رمز التحقق')),
+                width: double.infinity,
+                height: 56,
+                child: OutlinedButton(
+                  onPressed: _busy || !AppConfig.supabaseConfigured
+                      ? null
+                      : _signInWithGoogle,
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF202124),
+                    side: const BorderSide(color: Color(0xFFDADCE0)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_busy)
+                        const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        const Text(
+                          'G',
+                          style: TextStyle(
+                            color: Color(0xFF4285F4),
+                            fontSize: 25,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      const SizedBox(width: 12),
+                      Text(
+                        _busy ? 'جارٍ فتح حساب Google...' : 'المتابعة باستخدام Google',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              if (_codeSent) ...[
-                TextButton(onPressed: _busy ? null : _resendCode, child: const Text('إعادة إرسال الرمز')),
-                TextButton(onPressed: _busy ? null : () => setState(() { _codeSent = false; _code.clear(); }), child: const Text('تغيير البريد الإلكتروني')),
-              ],
+              const SizedBox(height: 8),
+              const Text(
+                'لن تحتاج إلى نسخ رمز من البريد الإلكتروني. اختر الحساب الموجود على جهازك.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
+              ),
             ] else ...[
               OutlinedButton.icon(
                 onPressed: _busy ? null : _signOut,
