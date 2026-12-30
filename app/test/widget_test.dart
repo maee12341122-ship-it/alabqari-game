@@ -48,24 +48,58 @@ void main() {
 
     const savedLevelId = 'b45247bc-eb49-5549-93c7-e09f8073a6bb';
     final store = LocalProgressStore();
-    debugPrint('[cold-resume] arrange: read active player before clear');
-    final activePlayerBeforeClear = await store.activePlayerId().timeout(
-      const Duration(seconds: 8),
-      onTimeout: () => throw TimeoutException('activePlayerId read timed out before clear'),
-    );
-    debugPrint('[cold-resume] arrange: active player read complete (${activePlayerBeforeClear == null ? 'none' : 'present'})');
-    debugPrint('[cold-resume] arrange: clear active player');
-    await store.setActivePlayerId(null).timeout(
-      const Duration(seconds: 8),
-      onTimeout: () => throw TimeoutException('setActivePlayerId(null) timed out'),
-    );
-    debugPrint('[cold-resume] arrange: active player cleared');
-    debugPrint('[cold-resume] arrange: save active level');
-    await store.saveActiveLevel(savedLevelId);
-    debugPrint('[cold-resume] arrange: active level saved');
-    await LocalGameKeyValueStore.instance.setBool(
-      GameModeTutorial.storageKey(playerScope: 'guest', kind: 'code_breaker'),
-      true,
+    final setupCompleted = await tester.runAsync(() async {
+      // Sembast uses real asynchronous work. Run the setup outside the
+      // widget test's FakeAsync zone so its database futures can complete.
+      debugPrint('[cold-resume] arrange: read active player before clear');
+      final activePlayerBeforeClear = await store.activePlayerId().timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => throw TimeoutException(
+          'activePlayerId read timed out before clear',
+        ),
+      );
+      debugPrint(
+        '[cold-resume] arrange: active player read complete '
+        '(${activePlayerBeforeClear == null ? 'none' : 'present'})',
+      );
+
+      debugPrint('[cold-resume] arrange: clear active player');
+      await store.setActivePlayerId(null).timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => throw TimeoutException(
+          'setActivePlayerId(null) timed out',
+        ),
+      );
+      debugPrint('[cold-resume] arrange: active player cleared');
+
+      debugPrint('[cold-resume] arrange: save active level');
+      await store.saveActiveLevel(savedLevelId).timeout(
+        const Duration(seconds: 8),
+        onTimeout: () => throw TimeoutException('saveActiveLevel timed out'),
+      );
+      debugPrint('[cold-resume] arrange: active level saved');
+
+      await LocalGameKeyValueStore.instance
+          .setBool(
+            GameModeTutorial.storageKey(
+              playerScope: 'guest',
+              kind: 'code_breaker',
+            ),
+            true,
+          )
+          .timeout(
+            const Duration(seconds: 8),
+            onTimeout: () => throw TimeoutException(
+              'saving the completed tutorial flag timed out',
+            ),
+          );
+      debugPrint('[cold-resume] arrange: tutorial flag saved');
+      return true;
+    });
+    expect(
+      setupCompleted,
+      isTrue,
+      reason: 'Local resume state must be persisted before the app starts.',
     );
 
     // No welcome flag is seeded: an existing local session itself should
