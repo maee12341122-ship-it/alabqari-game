@@ -624,7 +624,20 @@ for (const [, levelId, rawJson, checksum] of replacementRows) {
   assert(createHash('sha256').update(rawJson, 'utf8').digest('hex') === checksum, `replacement content checksum mismatch for ${levelId}`);
   const catalogLevel = allLevels.find((level) => level.id === levelId);
   assert(Boolean(catalogLevel), `replacement SQL stage ID missing from offline catalog for ${levelId}`);
-  assert(JSON.stringify(catalogLevel?.content) === JSON.stringify(sqlContent), `replacement SQL content differs from the offline catalog for ${levelId}`);
+  // Migration 0059 intentionally changes only progression metadata in the bundled catalog.
+  // Migration 0044 is the historical engine-content source, so compare gameplay
+  // payloads while excluding the two fields that 0059 is responsible for updating.
+  const withoutProgressionMetadata = (content) => {
+    const normalized = { ...content };
+    delete normalized.world_slug;
+    delete normalized.level_number;
+    return normalized;
+  };
+  assert(
+    JSON.stringify(withoutProgressionMetadata(catalogLevel?.content ?? {})) ===
+      JSON.stringify(withoutProgressionMetadata(sqlContent)),
+    `replacement SQL gameplay content differs from the offline catalog for ${levelId}`,
+  );
   if (sqlContent.kind === 'spot_difference') spotReplacementCount++;
   if (sqlContent.kind === 'code_breaker') codeReplacementCount++;
 }
