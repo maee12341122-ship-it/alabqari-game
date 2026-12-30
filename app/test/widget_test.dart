@@ -77,32 +77,35 @@ void main() {
     // Resolve startup and the HomeScreen's initial local snapshot outside
     // FakeAsync. The same production refresh/navigation path consumes this
     // snapshot; this prevents a widget-test zone from owning Sembast I/O.
-    final startupData = await tester.runAsync<
-        ({HomeStartupSnapshot snapshot, bool hasEnteredGame})>(() async {
-      final rawCatalog =
-          await rootBundle.loadString('assets/content/levels.json');
-      final catalog = GameCatalog.fromJson(
-        jsonDecode(rawCatalog) as Map<String, dynamic>,
-      );
-      final activeLevelId = await store.activeLevelId();
-      expect(activeLevelId, savedLevelId);
+    final preparedSnapshot = await tester.runAsync<HomeStartupSnapshot>(
+      () async {
+        final rawCatalog =
+            await rootBundle.loadString('assets/content/levels.json');
+        final catalog = GameCatalog.fromJson(
+          jsonDecode(rawCatalog) as Map<String, dynamic>,
+        );
+        final activeLevelId = await store.activeLevelId();
+        expect(activeLevelId, savedLevelId);
 
-      final snapshot = HomeStartupSnapshot(
-        catalog: catalog,
-        wallet: await store.wallet(),
-        progress: await store.allProgress(),
-        streakDays: await store.streakDays(),
-        displayName: await store.displayName(),
-        activeLevelId: activeLevelId,
-        gameSession: await store.gameSessionFor(levelId: savedLevelId),
-      );
-      final hasEnteredGame = await StartupScreen.resolveEntryState();
-      return (snapshot: snapshot, hasEnteredGame: hasEnteredGame);
-    });
-    expect(startupData, isNotNull);
-    final resolvedStartupData = startupData!;
+        return HomeStartupSnapshot(
+          catalog: catalog,
+          wallet: await store.wallet(),
+          progress: await store.allProgress(),
+          streakDays: await store.streakDays(),
+          displayName: await store.displayName(),
+          activeLevelId: activeLevelId,
+          gameSession: await store.gameSessionFor(levelId: savedLevelId),
+        );
+      },
+    );
+    expect(preparedSnapshot, isNotNull);
+    final resolvedSnapshot = preparedSnapshot!;
+
+    final startupEntryState = await tester.runAsync<bool>(
+      StartupScreen.resolveEntryState,
+    );
     expect(
-      resolvedStartupData.hasEnteredGame,
+      startupEntryState,
       isTrue,
       reason: 'A saved unfinished stage must identify this as a returning player.',
     );
@@ -113,9 +116,8 @@ void main() {
       ProviderScope(
         child: MaterialApp(
           home: StartupScreen(
-            entryStateFuture:
-                Future<bool>.value(resolvedStartupData.hasEnteredGame),
-            initialHomeSnapshot: resolvedStartupData.snapshot,
+            entryStateFuture: Future<bool>.value(startupEntryState == true),
+            initialHomeSnapshot: resolvedSnapshot,
           ),
         ),
       ),
