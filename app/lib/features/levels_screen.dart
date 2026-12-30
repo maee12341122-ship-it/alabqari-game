@@ -255,8 +255,10 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _restoreGameSession() async {
+    debugPrint('[cold-resume] GameScreen restore: started for ${widget.level.id}');
     try {
       final saved = await _store.gameSessionFor(levelId: widget.level.id);
+      debugPrint('[cold-resume] GameScreen restore: session read (${saved == null ? 'none' : 'found'})');
       if (saved != null &&
           (saved['content_version'] as num?)?.toInt() == widget.level.contentVersion) {
         final started = DateTime.tryParse(saved['started_at']?.toString() ?? '');
@@ -270,6 +272,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       } else {
         await _store.clearGameSession(levelId: widget.level.id);
       }
+      debugPrint('[cold-resume] GameScreen restore: saving initial session');
       await _store.saveGameSession(
         levelId: widget.level.id,
         contentVersion: widget.level.contentVersion,
@@ -280,12 +283,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         dailyChallengeId: widget.dailyChallengeId,
         tournamentRoundId: widget.tournamentRoundId,
       );
+      debugPrint('[cold-resume] GameScreen restore: initial session saved');
     } catch (error) {
+      debugPrint('[cold-resume] GameScreen restore: failed: $error');
       // A damaged/unavailable local draft must not trap the player on a spinner.
       // The puzzle remains playable, and future checkpoints keep retrying storage.
       debugPrint('Could not restore local game session: $error');
     } finally {
       if (mounted) {
+        debugPrint('[cold-resume] GameScreen restore: marking session ready');
         setState(() => _sessionReady = true);
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_showModeTutorial());
