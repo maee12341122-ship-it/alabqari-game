@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,7 +21,9 @@ void main() {
     // Use an isolated in-memory gameplay database. The app's real main()
     // initializes this before runApp; widget tests must do the same explicitly
     // so guest activation can persist the active-player scope without plugins.
+    debugPrint('[cold-resume] setUp: installing in-memory database');
     await LocalGameDatabase.installInMemoryForTest();
+    debugPrint('[cold-resume] setUp: database ready');
     SharedPreferencesAsyncPlatform.instance =
         InMemorySharedPreferencesAsync.empty();
     MascotSelectionController.instance.activeKey.value = 'widget_test_fallback';
@@ -44,8 +47,11 @@ void main() {
 
     const savedLevelId = 'b45247bc-eb49-5549-93c7-e09f8073a6bb';
     final store = LocalProgressStore();
+    debugPrint('[cold-resume] arrange: clear active player');
     await store.setActivePlayerId(null);
+    debugPrint('[cold-resume] arrange: save active level');
     await store.saveActiveLevel(savedLevelId);
+    debugPrint('[cold-resume] arrange: active level saved');
     await LocalGameKeyValueStore.instance.setBool(
       GameModeTutorial.storageKey(playerScope: 'guest', kind: 'code_breaker'),
       true,
@@ -53,15 +59,18 @@ void main() {
 
     // No welcome flag is seeded: an existing local session itself should
     // be enough to bypass the first-launch welcome screen after an upgrade.
+    debugPrint('[cold-resume] pumpWidget: starting app');
     await tester.pumpWidget(
       const ProviderScope(child: MaterialApp(home: StartupScreen())),
     );
+    debugPrint('[cold-resume] pumpWidget: first frame returned');
     for (var frame = 0;
         frame < 80 && find.byType(GameScreen).evaluate().isEmpty;
         frame++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
+    debugPrint('[cold-resume] assertion: startup loop ended; GameScreen=${find.byType(GameScreen).evaluate().length}');
     expect(find.byType(WelcomeScreen), findsNothing);
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(GameScreen), findsOneWidget);
