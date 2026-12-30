@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
 import '../core/local_game_database.dart';
+import '../core/local_progress_store.dart';
 import 'main_shell.dart';
 import 'account_screen.dart';
 
@@ -17,9 +18,25 @@ class StartupScreen extends StatefulWidget {
 }
 
 class _StartupScreenState extends State<StartupScreen> {
-  late final Future<bool> _hasEnteredGame = LocalGameKeyValueStore.instance
-      .getBool(StartupScreen.hasEnteredGameKey)
-      .then((value) => value == true);
+  late final Future<bool> _hasEnteredGame = _loadHasEnteredGame();
+
+  Future<bool> _loadHasEnteredGame() async {
+    try {
+      if (await LocalGameKeyValueStore.instance
+              .getBool(StartupScreen.hasEnteredGameKey) ==
+          true) {
+        return true;
+      }
+      final store = LocalProgressStore();
+      final activeLevel = await store.activeLevelId();
+      if (activeLevel != null && activeLevel.isNotEmpty) return true;
+      // Existing installations that predate the welcome flag should not be
+      // sent back through onboarding when they already have saved progress.
+      return (await store.allProgress()).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) => FutureBuilder<bool>(
