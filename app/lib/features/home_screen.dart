@@ -216,7 +216,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   }
 
   Future<void> _refreshStats() async {
+    debugPrint('[cold-resume] HomeScreen refresh: reading wallet');
     final wallet = await _store.wallet();
+    debugPrint('[cold-resume] HomeScreen refresh: reading progress');
     final progress = await _store.allProgress();
     final streak = await _store.streakDays();
     var displayName = await _store.displayName();
@@ -236,9 +238,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     } catch (_) {
       // The last locally cached player name remains visible offline.
     }
+    debugPrint('[cold-resume] HomeScreen refresh: waiting for catalog');
     final catalog = _publishedCatalogOverride ?? await _catalogFuture;
+    debugPrint('[cold-resume] HomeScreen refresh: catalog ready (${catalog.worlds.length} worlds)');
     final currentLevels = catalog.worlds.expand((world) => world.levels);
     final completed = currentLevels.where((level) => _isCompleted(level, progress)).length;
+    debugPrint('[cold-resume] HomeScreen refresh: reading active level');
     final activeLevelId = await _store.activeLevelId();
     GameLevel? resume;
     if (activeLevelId != null) {
@@ -253,6 +258,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     List<GameLevel> resumeWorldLevels = const <GameLevel>[];
     Map<String, dynamic>? resumeSession;
     if (resumeLevel != null) {
+      debugPrint('[cold-resume] HomeScreen refresh: resolving saved session');
       for (final world in catalog.worlds) {
         if (world.levels.any((item) => item.id == resumeLevel.id)) {
           resumeWorldLevels = world.levels;
@@ -260,6 +266,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         }
       }
       resumeSession = await _store.gameSessionFor(levelId: resumeLevel.id);
+      debugPrint('[cold-resume] HomeScreen refresh: saved session resolved');
     }
     if (resume != null && resumeLevel == null) {
       await _store.clearActiveLevel(expectedLevelId: resume.id);
@@ -285,8 +292,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         (activeLevelId == null || activeLevelId.isEmpty || resume != null)) {
       _startupResumeDecisionMade = true;
       if (resumeLevel != null) {
+        debugPrint('[cold-resume] HomeScreen refresh: scheduling GameScreen route');
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
+          debugPrint('[cold-resume] HomeScreen: pushing GameScreen route');
           Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => GameScreen(
               level: resumeLevel,
