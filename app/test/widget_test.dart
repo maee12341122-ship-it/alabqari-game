@@ -159,10 +159,14 @@ void main() {
     );
     expect(startupEntryState, isFalse);
 
+    var welcomeEntryPersisted = false;
     await tester.pumpWidget(
       ProviderScope(
         child: AbqariApp(
           startupEntryFuture: Future<bool>.value(startupEntryState == true),
+          persistWelcomeEntryState: () async {
+            welcomeEntryPersisted = true;
+          },
         ),
       ),
     );
@@ -190,6 +194,7 @@ void main() {
         frame++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
+    expect(welcomeEntryPersisted, isTrue);
     expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(HomeScreen), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
