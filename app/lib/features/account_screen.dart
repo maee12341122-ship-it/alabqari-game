@@ -334,12 +334,8 @@ class _AccountScreenState extends State<AccountScreen> {
       final started = await GoogleAuthService.signIn(client);
       if (!mounted || !started) return;
 
-      // Native Android sign-in completes in this process. The auth listener
-      // also refreshes the account, while this call makes the dashboard
-      // immediately resolve the signed-in player's profile and guest transfer.
-      if (client.auth.currentUser != null) {
-        await _loadAccount();
-      }
+      // The existing Supabase auth-state listener refreshes the player profile
+      // and transfers the guest's pending progress after sign-in.
     } on AuthException catch (error) {
       _show(_friendlyGoogleError(error.message), isError: true);
     } on StateError catch (error) {
