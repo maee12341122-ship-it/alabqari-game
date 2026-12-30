@@ -67,6 +67,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
           : Future<GameCatalog>.value(widget.startupSnapshot!.catalog);
   GameCatalog? _publishedCatalogOverride;
   late final LocalProgressStore _store = ref.read(localProgressProvider);
+  HomeStartupSnapshot? _startupSnapshot;
   final ApiClient _api = ApiClient();
   Timer? _syncTimer;
   Timer? _realtimeRefreshTimer;
@@ -262,7 +263,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   }
 
   Future<void> _refreshStats() async {
-    final startup = widget.startupSnapshot;
+    final startup = _startupSnapshot;
     debugPrint('[cold-resume] HomeScreen refresh: reading wallet');
     final wallet = startup?.wallet ?? await _store.wallet();
     debugPrint('[cold-resume] HomeScreen refresh: reading progress');
@@ -356,6 +357,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       _resumeWorldLevels = resumeWorldLevels;
       _resumeSession = resumeSession;
     });
+    // Consume the injected snapshot once; all later refreshes read current
+    // local state again instead of retaining a stale test/startup snapshot.
+    if (identical(_startupSnapshot, startup)) {
+      _startupSnapshot = null;
+    }
 
     // Decide once per HomeScreen lifetime whether this cold launch should
     // reopen an unfinished saved stage. Unknown IDs remain pending for a later
@@ -949,6 +955,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   @override
   void initState() {
     super.initState();
+    _startupSnapshot = widget.startupSnapshot;
     WidgetsBinding.instance.addObserver(this);
     AppBootstrap.revision.addListener(_onBootstrapChanged);
     LocalProgressStore.activePlayerRevision.addListener(_onActivePlayerChanged);
