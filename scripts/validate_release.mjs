@@ -337,27 +337,28 @@ assert(/minSdk\s*=\s*24/.test(mascotAndroidGradle), 'model_viewer_plus requires 
 const mascotAccountScreenSource = fs.readFileSync(path.join(root, 'app/lib/features/account_screen.dart'), 'utf8');
 assert(mascotAccountScreenSource.includes("active_cosmetic_key,active_cosmetics") && mascotAccountScreenSource.includes('_avatarModel'), 'account screen must load active avatar and accessory slots');
 assert(mascotAccountScreenSource.includes('_previewEquippedCosmetic') && mascotAccountScreenSource.includes('ActionChip'), 'equipped cosmetic slots must open their own 3D preview');
+const stageSqlSources = [
+  seed, sequenceSql, orderingSql, matchingSql, arithmeticSql, spatialSql,
+  deductionSql, patternSql, focusSql, knowledgeSql, vocabularySql,
+  completeSql, mazeSql,
+];
+const worldSqlSources = {
+  memory: [seed, completeSql],
+  math: [seed, arithmeticSql, completeSql],
+  logic: [seed, sequenceSql, orderingSql, matchingSql, spatialSql, deductionSql, patternSql],
+  words: [seed, completeSql],
+  focus: [focusSql],
+  knowledge: [knowledgeSql],
+  vocabulary: [vocabularySql],
+  maze: [mazeSql],
+  classification: [completeSql],
+  adventure: [completeSql],
+};
 for (const world of catalog.worlds) {
-  const worldSql = world.slug === 'maze' ? mazeSql : (['focus','knowledge','vocabulary'].includes(world.slug) ? ({focus:focusSql,knowledge:knowledgeSql,vocabulary:vocabularySql}[world.slug]) : (['classification','adventure'].includes(world.slug) ? completeSql : seed));
-  assert(worldSql.includes(world.id), `SQL content migrations missing world id ${world.id}`);
+  const sources = worldSqlSources[world.slug] ?? stageSqlSources;
+  assert(sources.some((source) => source.includes(world.id)), `SQL content migrations missing world id ${world.id}`);
   for (const level of world.levels) {
-    let source = seed;
-    if (world.slug === 'maze') source = mazeSql;
-    else if (world.slug === 'focus') source = focusSql;
-    else if (world.slug === 'knowledge') source = knowledgeSql;
-    else if (world.slug === 'vocabulary') source = vocabularySql;
-    else if (world.slug === 'memory' && level.level_number > 30) source = completeSql;
-    else if (['classification','adventure'].includes(world.slug)) source = completeSql;
-    else if (world.slug === 'math' && level.level_number > 40) source = completeSql;
-    else if (world.slug === 'math' && level.level_number > 30) source = arithmeticSql;
-    else if (world.slug === 'words' && level.level_number > 40) source = completeSql;
-    else if (world.slug === 'logic' && level.level_number > 90) source = patternSql;
-    else if (world.slug === 'logic' && level.level_number > 80) source = deductionSql;
-    else if (world.slug === 'logic' && level.level_number > 70) source = spatialSql;
-    else if (world.slug === 'logic' && level.level_number > 60) source = matchingSql;
-    else if (world.slug === 'logic' && level.level_number > 50) source = orderingSql;
-    else if (world.slug === 'logic' && level.level_number > 40) source = sequenceSql;
-    assert(source.includes(level.id), `SQL content migrations missing level id ${level.id}`);
+    assert(sources.some((source) => source.includes(level.id)), `SQL content migrations missing level id ${level.id}`);
   }
 }
 
@@ -519,7 +520,7 @@ for (const triggerFunction of ['apply_friend_challenge_result', 'apply_level_eng
 }
 assert(authHardeningSql.includes('revoke all on function public.has_admin_role(public.admin_role[])') && authHardeningSql.includes('grant execute on function public.has_admin_role(public.admin_role[])') && authHardeningSql.includes('revoke all on function public.owns_player(uuid)') && authHardeningSql.includes('grant execute on function public.owns_player(uuid)'), 'migration 0057 must retain authenticated RLS helper access while removing anonymous access');
 assert(authHardeningSql.includes('(select auth.uid())'), 'migration 0057 must use statement-scoped auth.uid() in RLS policies');
-const logicReconciledStage = bundledCatalog.worlds.find((world) => world.slug === 'logic')?.levels.find((level) => level.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1');
+const logicReconciledStage = catalog.worlds.find((world) => world.slug === 'logic')?.levels.find((level) => level.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1');
 assert(Boolean(logicReconciledStage), 'the reconciled logic-stage UUID must remain stable after progression reordering');
 
 const localStoreSource = fs.readFileSync(path.join(root, 'app/lib/core/local_progress_store.dart'), 'utf8');
