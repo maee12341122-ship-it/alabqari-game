@@ -3,15 +3,73 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_settings.dart';
+import '../core/local_game_database.dart';
+import '../core/local_progress_store.dart';
 import 'main_shell.dart';
 import 'account_screen.dart';
+
+class StartupScreen extends StatefulWidget {
+  const StartupScreen({super.key});
+
+  static const hasEnteredGameKey = 'alabqari.has_entered_game.v1';
+
+  @override
+  State<StartupScreen> createState() => _StartupScreenState();
+}
+
+class _StartupScreenState extends State<StartupScreen> {
+  late final Future<bool> _hasEnteredGame = _loadHasEnteredGame();
+
+  Future<bool> _loadHasEnteredGame() async {
+    try {
+      if (await LocalGameKeyValueStore.instance
+              .getBool(StartupScreen.hasEnteredGameKey) ==
+          true) {
+        return true;
+      }
+      final store = LocalProgressStore();
+      final activeLevel = await store.activeLevelId();
+      if (activeLevel != null && activeLevel.isNotEmpty) return true;
+      // Existing installations that predate the welcome flag should not be
+      // sent back through onboarding when they already have saved progress.
+      return (await store.allProgress()).isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+        future: _hasEnteredGame,
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return snapshot.data!
+              ? const MainShell(initialIndex: 0)
+              : const WelcomeScreen();
+        },
+      );
+}
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
 
-  void _openGame(BuildContext context) {
+  Future<void> _openGame(BuildContext context) async {
     unawaited(AppFeedback.tap());
-    // Offline-first: always enter the playable home. Account linking is optional.
+    // Remember that onboarding is complete so the next cold launch opens the
+    // playable Home directly instead of showing the welcome page again.
+    try {
+      await LocalGameKeyValueStore.instance.setBool(
+        StartupScreen.hasEnteredGameKey,
+        true,
+      );
+    } catch (_) {
+      // A local-storage hiccup must never prevent guest play.
+    }
+    if (!context.mounted) return;
     const tab = 0;
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(

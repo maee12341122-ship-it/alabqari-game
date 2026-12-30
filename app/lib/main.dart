@@ -66,7 +66,7 @@ class AbqariApp extends StatelessWidget {
             ),
           );
         },
-        home: const WelcomeScreen(),
+        home: const StartupScreen(),
       ),
     );
   }

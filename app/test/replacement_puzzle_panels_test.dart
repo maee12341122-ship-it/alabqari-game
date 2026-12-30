@@ -12,6 +12,54 @@ void main() {
         InMemorySharedPreferencesAsync.empty();
   });
 
+  testWidgets('RTL host keeps jigsaw slots aligned with the image piece indices', (tester) async {
+    tester.view.physicalSize = const Size(800, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 380,
+              child: JigsawGamePanel(
+                content: const {'answer': 'rtl-test'},
+                onComplete: (_, _) async {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
+
+    final slots = find.byType(DragTarget<int>);
+    expect(slots, findsNWidgets(4));
+    final topLeft = tester.getTopLeft(slots.at(0));
+    final topRight = tester.getTopLeft(slots.at(1));
+    final bottomLeft = tester.getTopLeft(slots.at(2));
+    final bottomRight = tester.getTopLeft(slots.at(3));
+    expect(topLeft.dx, lessThan(topRight.dx));
+    expect(bottomLeft.dx, lessThan(bottomRight.dx));
+    expect(topLeft.dy, lessThan(bottomLeft.dy));
+
+    Future<void> swap(int first, int second) async {
+      await tester.tap(slots.at(first));
+      await tester.tap(slots.at(second));
+      await tester.pump();
+    }
+
+    // Solve the default [2, 0, 3, 1] permutation using visual slot order.
+    await swap(0, 1);
+    await swap(1, 3);
+    await swap(2, 3);
+    expect(find.text('القطع الصحيحة: 4 من 4'), findsOneWidget);
+    expect(find.text('تأكيد الصورة والمتابعة'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('default jigsaw board starts visibly mixed and requires confirmation', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
     tester.view.devicePixelRatio = 1;
