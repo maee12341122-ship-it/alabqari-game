@@ -77,7 +77,8 @@ void main() {
     // Resolve startup and the HomeScreen's initial local snapshot outside
     // FakeAsync. The same production refresh/navigation path consumes this
     // snapshot; this prevents a widget-test zone from owning Sembast I/O.
-    final startupData = await tester.runAsync(() async {
+    final startupData = await tester.runAsync<
+        ({HomeStartupSnapshot snapshot, bool hasEnteredGame})>(() async {
       final rawCatalog =
           await rootBundle.loadString('assets/content/levels.json');
       final catalog = GameCatalog.fromJson(
@@ -99,8 +100,9 @@ void main() {
       return (snapshot: snapshot, hasEnteredGame: hasEnteredGame);
     });
     expect(startupData, isNotNull);
+    final resolvedStartupData = startupData!;
     expect(
-      startupData!.hasEnteredGame,
+      resolvedStartupData.hasEnteredGame,
       isTrue,
       reason: 'A saved unfinished stage must identify this as a returning player.',
     );
@@ -112,8 +114,8 @@ void main() {
         child: MaterialApp(
           home: StartupScreen(
             entryStateFuture:
-                Future<bool>.value(startupData.hasEnteredGame),
-            initialHomeSnapshot: startupData.snapshot,
+                Future<bool>.value(resolvedStartupData.hasEnteredGame),
+            initialHomeSnapshot: resolvedStartupData.snapshot,
           ),
         ),
       ),
