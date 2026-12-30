@@ -117,7 +117,7 @@ class WelcomeScreen extends StatelessWidget {
   void _openAccount(BuildContext context) {
     unawaited(AppFeedback.tap());
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
+      MaterialPageRoute<void>(builder: (_) => const AccountScreen(autoStartGoogleSignIn: true)),
     );
   }
 
@@ -225,7 +225,7 @@ class WelcomeScreen extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         icon: const Icon(Icons.login_rounded),
-                        label: const Text('تسجيل الدخول أو ربط حساب', style: TextStyle(fontWeight: FontWeight.w800)),
+                        label: const Text('تسجيل الدخول باستخدام Google', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
                     const SizedBox(height: 8),
