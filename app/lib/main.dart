@@ -32,11 +32,16 @@ Future<void> main() async {
 }
 
 class AbqariApp extends StatelessWidget {
-  const AbqariApp({super.key, this.startupEntryFuture});
+  const AbqariApp({
+    super.key,
+    this.startupEntryFuture,
+    this.persistWelcomeEntryState,
+  });
 
   /// Optional pre-resolved entry state for widget tests. The production app
   /// leaves this null so StartupScreen reads the durable local state itself.
   final Future<bool>? startupEntryFuture;
+  final Future<void> Function()? persistWelcomeEntryState;
 
   @override
   Widget build(BuildContext context) {
@@ -70,7 +75,10 @@ class AbqariApp extends StatelessWidget {
             ),
           );
         },
-        home: StartupScreen(entryStateFuture: startupEntryFuture),
+        home: StartupScreen(
+          entryStateFuture: startupEntryFuture,
+          persistEntryState: persistWelcomeEntryState,
+        ),
       ),
     );
   }
