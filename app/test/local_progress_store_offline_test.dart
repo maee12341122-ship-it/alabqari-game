@@ -163,7 +163,6 @@ void main() {
       levelIds: [accountLevel.id],
     );
     // Account-scoped name is removed; guest identity remains untouched.
-    final localDb = LocalGameKeyValueStore.instance;
     expect(await localDb.getString('alabqari.display_name.v1.account-player'), isNull);
     expect(await localDb.getString('alabqari.display_name.v1.guest'), 'لاعب الضيف');
 
