@@ -362,7 +362,13 @@ class _AccountScreenState extends State<AccountScreen> {
     } on AuthException catch (error) {
       _show(_friendlyGoogleError(error.message), isError: true);
     } on StateError catch (error) {
-      _show(error.message.toString(), isError: true);
+      final reason = error.message.toString();
+      _show(
+        reason.contains('GOOGLE_WEB_CLIENT_ID')
+            ? 'إعداد Google غير مكتمل. أضف Web OAuth Client ID إلى متغيرات Codemagic ثم أعد البناء.'
+            : 'تعذر تجهيز تسجيل الدخول باستخدام Google.',
+        isError: true,
+      );
     } catch (error) {
       final message = error.toString().toLowerCase();
       if (message.contains('canceled') || message.contains('cancelled')) {
