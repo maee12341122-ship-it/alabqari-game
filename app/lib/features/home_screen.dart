@@ -93,8 +93,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     final bundled = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
     var initial = bundled;
     try {
+      // A stale or temporarily blocked local-cache read must never hold the
+      // bundled offline catalog hostage. In particular, cold startup should
+      // continue with packaged levels even if the optional published-catalog
+      // cache cannot be read promptly.
       final cached = await LocalGameKeyValueStore.instance
-          .getString(_publishedCatalogCacheKey);
+          .getString(_publishedCatalogCacheKey)
+          .timeout(const Duration(seconds: 2));
       if (cached != null && cached.isNotEmpty) {
         final decoded = jsonDecode(cached);
         if (decoded is Map) {
