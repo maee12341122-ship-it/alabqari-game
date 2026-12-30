@@ -671,6 +671,9 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     }
     final content = widget.level.content;
     final kind = content['kind'] as String? ?? 'choice';
+    final instruction = kind == 'code_breaker'
+        ? 'رتّب قطع الصورة الأربع في أماكنها الصحيحة لتكتمل الصورة، ثم اضغط «تأكيد الصورة والمتابعة».'
+        : content['instruction_ar'] as String? ?? 'أكمل التحدي.';
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -713,7 +716,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
                 ),
               ),
             const SizedBox(height: 16),
-            Text(content['instruction_ar'] as String? ?? 'أكمل التحدي.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
+            Text(instruction, textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             HintAssistant(
               levelId: widget.level.id,
