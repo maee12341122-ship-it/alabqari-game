@@ -479,8 +479,13 @@ class _AccountScreenState extends State<AccountScreen> {
         await _store.clearAccountLocalData(userId: user.id, playerId: playerId, levelIds: levelIds);
       }
       await client.auth.signOut().catchError((_) {});
+      try {
+        await GoogleAuthService.signOut();
+      } catch (_) {
+        // Account deletion is already complete on the server.
+      }
       if (!mounted) return;
-      setState(() { _accountEmail = null; _playerId = null; _playerName = null; _avatarKey = null; _activeCosmeticAvatarKey = null; _activeCosmetics = const {}; _codeSent = false; _cloudSnapshotLoaded = false; });
+      setState(() { _accountEmail = null; _playerId = null; _playerName = null; _avatarKey = null; _activeCosmeticAvatarKey = null; _activeCosmetics = const {}; _cloudSnapshotLoaded = false; });
       _show('تم حذف الحساب والبيانات المرتبطة به من الخادم. بقي تقدم الضيف مستقلاً على هذا الجهاز.');
       await _loadDashboard();
     } on AuthException catch (error) {
