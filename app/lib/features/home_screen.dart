@@ -39,6 +39,7 @@ class HomeStartupSnapshot {
     required this.activeLevelId,
     required this.gameSession,
     this.isGuestPlayer = true,
+    this.onGameSessionReady,
   });
 
   final GameCatalog catalog;
@@ -49,6 +50,7 @@ class HomeStartupSnapshot {
   final String? activeLevelId;
   final Map<String, dynamic>? gameSession;
   final bool isGuestPlayer;
+  final VoidCallback? onGameSessionReady;
 }
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -381,6 +383,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
               friendChallengeId: resumeSession?['friend_challenge_id']?.toString(),
               dailyChallengeId: resumeSession?['daily_challenge_id']?.toString(),
               tournamentRoundId: resumeSession?['tournament_round_id']?.toString(),
+              onSessionReady: startup?.onGameSessionReady,
             ),
           ));
         });
