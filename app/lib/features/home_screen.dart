@@ -64,7 +64,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   DateTime? _lastCloudPanelRefresh;
   int _cloudPanelGeneration = 0;
 
-  static const String _publishedCatalogCacheKey = 'alabqari.published_catalog.v1';
+  static const String _publishedCatalogCacheKey = 'alabqari.published_catalog.v2';
   PageRoute<dynamic>? _subscribedRoute;
 
   @override

@@ -134,13 +134,18 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> with RouteAware {
                       delegate: SliverChildBuilderDelegate((context, index) {
                         final level = widget.world.levels[index];
                         final previous = index == 0 ? null : progress[widget.world.levels[index - 1].id];
-                        final unlocked = widget.friendChallengeId != null || index == 0 || previous?.completed == true;
                         final result = progress[level.id];
                         final currentVersionResult = result?.contentVersion == level.contentVersion;
+                        final isCompleted = currentVersionResult && result?.completed == true;
+                        // After a catalog reorder, completed stages remain
+                        // replayable by their stable UUID even if their new
+                        // preceding stage has not yet been completed.
+                        final unlocked = widget.friendChallengeId != null ||
+                            index == 0 || previous?.completed == true || isCompleted;
                         return _LevelTile(
                           number: level.number,
                           unlocked: unlocked,
-                          completed: currentVersionResult && result?.completed == true,
+                          completed: isCompleted,
                           stars: currentVersionResult ? (result?.bestStars ?? 0) : 0,
                           onTap: unlocked
                               ? () async {
