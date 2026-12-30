@@ -151,12 +151,22 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
-    for (var frame = 0;
-        frame < 20 && find.byType(WelcomeScreen).evaluate().isEmpty;
-        frame++) {
-      await tester.pump(const Duration(milliseconds: 25));
-    }
+    // Resolve the empty local state outside FakeAsync so this first-launch
+    // test covers the welcome UI rather than waiting on Sembast I/O in a
+    // simulated frame zone.
+    final startupEntryState = await tester.runAsync<bool>(
+      StartupScreen.resolveEntryState,
+    );
+    expect(startupEntryState, isFalse);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: AbqariApp(
+          startupEntryFuture: Future<bool>.value(startupEntryState == true),
+        ),
+      ),
+    );
+    await tester.pump();
     expect(tester.takeException(), isNull,
         reason: 'The floating companion must not throw while the app builds.');
 
