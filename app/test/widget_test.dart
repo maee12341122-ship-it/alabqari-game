@@ -47,10 +47,8 @@ void main() {
       true,
     );
 
-    await LocalGameKeyValueStore.instance.setBool(
-      StartupScreen.hasEnteredGameKey,
-      true,
-    );
+    // No welcome flag is seeded: an existing local session itself should
+    // be enough to bypass the first-launch welcome screen after an upgrade.
     await tester.pumpWidget(
       const ProviderScope(child: MaterialApp(home: StartupScreen())),
     );
