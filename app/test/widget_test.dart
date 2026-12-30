@@ -86,9 +86,27 @@ void main() {
 
     // No welcome flag is seeded: an existing local session itself should
     // be enough to bypass the first-launch welcome screen after an upgrade.
+    // Resolve the same startup decision used by the app while Sembast is
+    // running in a real async zone. Widget tests use FakeAsync for frame work,
+    // which must not own the database I/O that decides whether to resume.
+    final startupEntryState = await tester.runAsync<bool>(
+      StartupScreen.resolveEntryState,
+    );
+    expect(
+      startupEntryState,
+      isTrue,
+      reason: 'A saved unfinished stage must identify this as a returning player.',
+    );
+
     debugPrint('[cold-resume] pumpWidget: starting app');
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: StartupScreen())),
+      ProviderScope(
+        child: MaterialApp(
+          home: StartupScreen(
+            entryStateFuture: Future<bool>.value(startupEntryState == true),
+          ),
+        ),
+      ),
     );
     debugPrint('[cold-resume] pumpWidget: first frame returned');
 
