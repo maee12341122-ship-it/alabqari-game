@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:alabqari/features/main_shell.dart';
 import 'package:alabqari/features/levels_screen.dart';
 import 'package:alabqari/core/local_game_database.dart';
 import 'package:alabqari/core/local_progress_store.dart';
+import 'package:alabqari/core/models.dart';
 import 'package:alabqari/widgets/game_mode_tutorial.dart';
 import 'package:alabqari/core/mascot_selection.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -71,56 +74,51 @@ void main() {
       expect(await store.activePlayerId(), isNull);
       expect(await store.activeLevelId(), savedLevelId);
     });
-    // HomeScreen loads the bundled catalog through rootBundle. Prime the
-    // asynchronous asset channel outside FakeAsync so the app's first catalog
-    // request can complete during the widget test's frame pumps.
-    final catalogAssetLoaded = await tester.runAsync(
-      () => rootBundle.loadString('assets/content/levels.json'),
-    );
-    expect(
-      catalogAssetLoaded,
-      isNotNull,
-      reason: 'The bundled stage catalog must be available for cold resume.',
-    );
-    debugPrint('[cold-resume] arrange: bundled catalog asset preloaded');
+    // Resolve startup and the HomeScreen's initial local snapshot outside
+    // FakeAsync. The same production refresh/navigation path consumes this
+    // snapshot; this prevents a widget-test zone from owning Sembast I/O.
+    final startupData = await tester.runAsync(() async {
+      final rawCatalog =
+          await rootBundle.loadString('assets/content/levels.json');
+      final catalog = GameCatalog.fromJson(
+        jsonDecode(rawCatalog) as Map<String, dynamic>,
+      );
+      final activeLevelId = await store.activeLevelId();
+      expect(activeLevelId, savedLevelId);
 
-    // No welcome flag is seeded: an existing local session itself should
-    // be enough to bypass the first-launch welcome screen after an upgrade.
-    // Resolve the same startup decision used by the app while Sembast is
-    // running in a real async zone. Widget tests use FakeAsync for frame work,
-    // which must not own the database I/O that decides whether to resume.
-    final startupEntryState = await tester.runAsync<bool>(
-      StartupScreen.resolveEntryState,
-    );
+      final snapshot = HomeStartupSnapshot(
+        catalog: catalog,
+        wallet: await store.wallet(),
+        progress: await store.allProgress(),
+        streakDays: await store.streakDays(),
+        displayName: await store.displayName(),
+        activeLevelId: activeLevelId,
+        gameSession: await store.gameSessionFor(levelId: savedLevelId),
+      );
+      final hasEnteredGame = await StartupScreen.resolveEntryState();
+      return (snapshot: snapshot, hasEnteredGame: hasEnteredGame);
+    });
+    expect(startupData, isNotNull);
     expect(
-      startupEntryState,
+      startupData!.hasEnteredGame,
       isTrue,
       reason: 'A saved unfinished stage must identify this as a returning player.',
     );
 
+    debugPrint('[cold-resume] arrange: startup snapshot resolved');
     debugPrint('[cold-resume] pumpWidget: starting app');
     await tester.pumpWidget(
       ProviderScope(
         child: MaterialApp(
           home: StartupScreen(
-            entryStateFuture: Future<bool>.value(startupEntryState == true),
+            entryStateFuture:
+                Future<bool>.value(startupData.hasEnteredGame),
+            initialHomeSnapshot: startupData.snapshot,
           ),
         ),
       ),
     );
     debugPrint('[cold-resume] pumpWidget: first frame returned');
-
-    // Let the app's real local reads complete outside FakeAsync, then pump
-    // frames without advancing wall-clock time. The bundled asset is already
-    // primed above, and these reads exercise the same persisted guest scope.
-    await tester.runAsync(() async {
-      await store.wallet();
-      await store.allProgress();
-      await store.streakDays();
-      await store.displayName();
-      expect(await store.activeLevelId(), savedLevelId);
-      await store.gameSessionFor(levelId: savedLevelId);
-    });
 
     // Startup's resume navigation is posted after HomeScreen's state update.
     // Pump frames to deliver that callback; no sleeps or clock-based retries.
