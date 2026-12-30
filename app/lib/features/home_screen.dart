@@ -26,15 +26,45 @@ import 'levels_screen.dart';
 import 'engagement_hub_screen.dart';
 import 'store_screen.dart';
 
+/// Startup data resolved from the local store and bundled catalog.
+/// Production normally loads it inside HomeScreen; tests can inject the same
+/// data before the first frame to keep database I/O outside FakeAsync.
+class HomeStartupSnapshot {
+  const HomeStartupSnapshot({
+    required this.catalog,
+    required this.wallet,
+    required this.progress,
+    required this.streakDays,
+    required this.displayName,
+    required this.activeLevelId,
+    required this.gameSession,
+    this.isGuestPlayer = true,
+  });
+
+  final GameCatalog catalog;
+  final Map<String, int> wallet;
+  final Map<String, LevelProgress> progress;
+  final int streakDays;
+  final String displayName;
+  final String? activeLevelId;
+  final Map<String, dynamic>? gameSession;
+  final bool isGuestPlayer;
+}
+
 class HomeScreen extends ConsumerStatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.startupSnapshot});
+
+  final HomeStartupSnapshot? startupSnapshot;
 
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver, RouteAware {
-  late final Future<GameCatalog> _catalogFuture = _loadCatalog();
+  late final Future<GameCatalog> _catalogFuture =
+      widget.startupSnapshot == null
+          ? _loadCatalog()
+          : Future<GameCatalog>.value(widget.startupSnapshot!.catalog);
   GameCatalog? _publishedCatalogOverride;
   late final LocalProgressStore _store = ref.read(localProgressProvider);
   final ApiClient _api = ApiClient();
@@ -232,35 +262,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   }
 
   Future<void> _refreshStats() async {
+    final startup = widget.startupSnapshot;
     debugPrint('[cold-resume] HomeScreen refresh: reading wallet');
-    final wallet = await _store.wallet();
+    final wallet = startup?.wallet ?? await _store.wallet();
     debugPrint('[cold-resume] HomeScreen refresh: reading progress');
-    final progress = await _store.allProgress();
-    final streak = await _store.streakDays();
-    var displayName = await _store.displayName();
-    var isGuestPlayer = true;
-    try {
-      final user = AppConfig.supabaseConfigured ? Supabase.instance.client.auth.currentUser : null;
-      isGuestPlayer = user == null;
-      final playerId = await _store.activePlayerId();
-      if (user != null && playerId != null && displayName == 'لاعب العبقري') {
-        final profile = await Supabase.instance.client.from('player_profiles').select('display_name').eq('id', playerId).maybeSingle().timeout(const Duration(seconds: 5));
-        final remoteName = profile?['display_name']?.toString().trim();
-        if (remoteName != null && remoteName.isNotEmpty) {
-          displayName = remoteName;
-          await _store.setDisplayName(remoteName);
+    final progress = startup?.progress ?? await _store.allProgress();
+    final streak = startup?.streakDays ?? await _store.streakDays();
+    var displayName = startup?.displayName ?? await _store.displayName();
+    var isGuestPlayer = startup?.isGuestPlayer ?? true;
+
+    // The injected snapshot is already resolved from local storage. Normal
+    // production startup keeps the live cloud-profile lookup and offline path.
+    if (startup == null) {
+      try {
+        final user = AppConfig.supabaseConfigured
+            ? Supabase.instance.client.auth.currentUser
+            : null;
+        isGuestPlayer = user == null;
+        final playerId = await _store.activePlayerId();
+        if (user != null &&
+            playerId != null &&
+            displayName == 'لاعب العبقري') {
+          final profile = await Supabase.instance.client
+              .from('player_profiles')
+              .select('display_name')
+              .eq('id', playerId)
+              .maybeSingle()
+              .timeout(const Duration(seconds: 5));
+          final remoteName = profile?['display_name']?.toString().trim();
+          if (remoteName != null && remoteName.isNotEmpty) {
+            displayName = remoteName;
+            await _store.setDisplayName(remoteName);
+          }
         }
+      } catch (_) {
+        // The last locally cached player name remains visible offline.
       }
-    } catch (_) {
-      // The last locally cached player name remains visible offline.
     }
+
     debugPrint('[cold-resume] HomeScreen refresh: waiting for catalog');
-    final catalog = _publishedCatalogOverride ?? await _catalogFuture;
-    debugPrint('[cold-resume] HomeScreen refresh: catalog ready (${catalog.worlds.length} worlds)');
+    final catalog = _publishedCatalogOverride ??
+        (startup == null ? await _catalogFuture : startup.catalog);
+    debugPrint(
+      '[cold-resume] HomeScreen refresh: catalog ready '
+      '(${catalog.worlds.length} worlds)',
+    );
     final currentLevels = catalog.worlds.expand((world) => world.levels);
-    final completed = currentLevels.where((level) => _isCompleted(level, progress)).length;
+    final completed =
+        currentLevels.where((level) => _isCompleted(level, progress)).length;
     debugPrint('[cold-resume] HomeScreen refresh: reading active level');
-    final activeLevelId = await _store.activeLevelId();
+    final activeLevelId =
+        startup == null ? await _store.activeLevelId() : startup.activeLevelId;
+
     GameLevel? resume;
     if (activeLevelId != null) {
       for (final level in currentLevels) {
@@ -270,7 +323,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         }
       }
     }
-    final resumeLevel = resume != null && !_isCompleted(resume, progress) ? resume : null;
+    final resumeLevel =
+        resume != null && !_isCompleted(resume, progress) ? resume : null;
     List<GameLevel> resumeWorldLevels = const <GameLevel>[];
     Map<String, dynamic>? resumeSession;
     if (resumeLevel != null) {
@@ -281,7 +335,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
           break;
         }
       }
-      resumeSession = await _store.gameSessionFor(levelId: resumeLevel.id);
+      resumeSession = startup == null
+          ? await _store.gameSessionFor(levelId: resumeLevel.id)
+          : startup.gameSession;
       debugPrint('[cold-resume] HomeScreen refresh: saved session resolved');
     }
     if (resume != null && resumeLevel == null) {
@@ -302,8 +358,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     });
 
     // Decide once per HomeScreen lifetime whether this cold launch should
-    // reopen an unfinished saved stage. An unknown ID is left pending so a
-    // later remote-catalog refresh can resolve it before we give up.
+    // reopen an unfinished saved stage. Unknown IDs remain pending for a later
+    // published-catalog refresh rather than being discarded.
     if (!_startupResumeDecisionMade &&
         (activeLevelId == null || activeLevelId.isEmpty || resume != null)) {
       _startupResumeDecisionMade = true;
