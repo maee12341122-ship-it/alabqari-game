@@ -493,9 +493,10 @@ assert(migrations[58].startsWith('0059_rebalance_child_stage_progression.sql'), 
 const progressionSql = fs.readFileSync(path.join(migrationsDir, migrations[58]), 'utf8');
 assert(progressionSql.includes('_alabqari_stage_progression') && progressionSql.includes('extensions.digest') && progressionSql.includes('content_version'), '0059 must stage the full progression mapping, recompute content checksums, and preserve versioned progress');
 assert(progressionSql.includes('set level_number = gl.level_number + 10000') && progressionSql.includes('unique(world_slug, level_number)'), '0059 must safely reorder stages without transient unique-number conflicts');
+const migrationVersions = migrations.map((name) => name.slice(0, 4));
 assert(new Set(migrationVersions).size === 59, 'migration version prefixes must be unique across all 59 migrations');
 assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0059');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0058');
+
 const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
 assert(offlineMigrationSql.includes('alabqari_my_friend_code') && offlineMigrationSql.includes('alabqari_send_friend_request') && offlineMigrationSql.includes('alabqari_friend_list'), 'friend code, request, and friend list RPCs must be present');
@@ -520,7 +521,7 @@ assert(authHardeningSql.includes('revoke all on function public.has_admin_role(p
 assert(authHardeningSql.includes('(select auth.uid())'), 'migration 0057 must use statement-scoped auth.uid() in RLS policies');
 const logicReconciledStage = bundledCatalog.worlds.find((world) => world.slug === 'logic')?.levels.find((level) => level.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1');
 assert(Boolean(logicReconciledStage), 'the reconciled logic-stage UUID must remain stable after progression reordering');
-assert(logicLevel85?.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1', 'logic stage 85 must use the Supabase level UUID');
+
 const localStoreSource = fs.readFileSync(path.join(root, 'app/lib/core/local_progress_store.dart'), 'utf8');
 const localDatabaseSource = fs.readFileSync(path.join(root, 'app/lib/core/local_game_database.dart'), 'utf8');
 const nativeDatabaseFactorySource = fs.readFileSync(path.join(root, 'app/lib/core/platform/local_database_factory_io.dart'), 'utf8');
@@ -636,10 +637,14 @@ assert(idempotentFailuresSql.includes('s.completed_at >= v_occurred_at'), 'late 
 assert(masterTypeSql.includes("add value if not exists 'master'"), 'difficulty migration must safely add the fifth tier');
 assert(masterDataSql.includes('level_number between 81 and 100') && masterDataSql.includes("'master'::public.level_difficulty"), 'master tier migration must update the final 20 stages in every world');
 for (const world of catalog.worlds) {
-  const numbers = world.levels.map((level) => level.level_number).sort((a, b) => a - b);
+  const ordered = [...world.levels].sort((a, b) => a.level_number - b.level_number);
+  const numbers = ordered.map((level) => level.level_number);
   assert(numbers.length === 100 && numbers.every((number, index) => number === index + 1), `${world.slug}: level numbering must stay 1–100`);
-  const masterLevels = world.levels.filter((level) => level.level_number >= 81);
-  assert(masterLevels.length === 20 && masterLevels.every((level) => level.difficulty === 'master'), `${world.slug}: stages 81–100 must use the fifth difficulty tier`);
+  for (const level of ordered) {
+    const expectedDifficulty = level.level_number <= 25 ? 'easy' : level.level_number <= 60 ? 'medium' : 'hard';
+    assert(level.difficulty === expectedDifficulty, `${world.slug}/${level.level_number}: incorrect child difficulty tier`);
+    assert(level.content.world_slug === world.slug && level.content.level_number === level.level_number, `${world.slug}/${level.level_number}: embedded world/number metadata mismatch`);
+  }
 }
 assert(singleAccountSql.includes('ensure_single_player_profile_secure') && singleAccountSql.includes('approve_second_hint_secure'), 'single-account migration must create one account profile and an account-owned second hint');
 assert(completeSql.includes('on conflict (mode_id,level_number) do nothing') && completeSql.includes('on conflict (level_id) do nothing'), '1,000-level migration must be safe to re-run');
