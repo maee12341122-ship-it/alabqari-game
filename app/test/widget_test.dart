@@ -139,11 +139,24 @@ void main() {
       await tester.pump();
     }
 
+    // Confirm that startup actually opened the game before waiting for its
+    // restoration signal, so a missing route fails clearly instead of hanging.
+    expect(
+      find.byType(GameScreen),
+      findsOneWidget,
+      reason: 'The saved stage must be opened before its session can restore.',
+    );
+
     // GameScreen is inserted before its local draft has finished restoring.
     // Wait on that explicit lifecycle signal, not a guessed frame count or a
     // wall-clock sleep, before asserting the four jigsaw drop targets.
     await tester.runAsync(() => gameSessionReady.future);
     await tester.pump();
+    expect(
+      gameSessionReady.isCompleted,
+      isTrue,
+      reason: 'The game must finish restoring its local session.',
+    );
 
     debugPrint('[cold-resume] assertion: startup loop ended; GameScreen=${find.byType(GameScreen).evaluate().length}');
     expect(find.byType(WelcomeScreen), findsNothing);
