@@ -14,6 +14,7 @@ class StartupScreen extends StatefulWidget {
     super.key,
     this.entryStateFuture,
     this.initialHomeSnapshot,
+    this.persistEntryState,
   });
 
   static const hasEnteredGameKey = 'alabqari.has_entered_game.v1';
@@ -22,6 +23,7 @@ class StartupScreen extends StatefulWidget {
   /// this null and performs the same local check during normal startup.
   final Future<bool>? entryStateFuture;
   final HomeStartupSnapshot? initialHomeSnapshot;
+  final Future<void> Function()? persistEntryState;
 
   /// Determines whether this installation has already entered the game.
   /// Kept in one place so startup and widget tests exercise identical logic.
@@ -72,23 +74,29 @@ class _StartupScreenState extends State<StartupScreen> {
                   initialIndex: 0,
                   initialHomeSnapshot: widget.initialHomeSnapshot,
                 )
-              : const WelcomeScreen();
+              : WelcomeScreen(persistEntryState: widget.persistEntryState);
         },
       );
 }
 
 class WelcomeScreen extends StatelessWidget {
-  const WelcomeScreen({super.key});
+  const WelcomeScreen({super.key, this.persistEntryState});
+
+  final Future<void> Function()? persistEntryState;
 
   Future<void> _openGame(BuildContext context) async {
     unawaited(AppFeedback.tap());
     // Remember that onboarding is complete so the next cold launch opens the
     // playable Home directly instead of showing the welcome page again.
     try {
-      await LocalGameKeyValueStore.instance.setBool(
-        StartupScreen.hasEnteredGameKey,
-        true,
-      );
+      if (persistEntryState != null) {
+        await persistEntryState!();
+      } else {
+        await LocalGameKeyValueStore.instance.setBool(
+          StartupScreen.hasEnteredGameKey,
+          true,
+        );
+      }
     } catch (_) {
       // A local-storage hiccup must never prevent guest play.
     }
