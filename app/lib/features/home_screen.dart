@@ -54,6 +54,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   GameLevel? _resumeLevel;
   List<GameLevel> _resumeWorldLevels = const <GameLevel>[];
   Map<String, dynamic>? _resumeSession;
+  bool _startupResumeDecisionMade = false;
   String? _adminRole;
   int _adminCheckGeneration = 0;
   List<Map<String, dynamic>> _worldPairRewards = [];
@@ -276,6 +277,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
       _resumeWorldLevels = resumeWorldLevels;
       _resumeSession = resumeSession;
     });
+
+    // Decide once per HomeScreen lifetime whether this cold launch should
+    // reopen an unfinished saved stage. An unknown ID is left pending so a
+    // later remote-catalog refresh can resolve it before we give up.
+    if (!_startupResumeDecisionMade &&
+        (activeLevelId == null || activeLevelId.isEmpty || resume != null)) {
+      _startupResumeDecisionMade = true;
+      if (resumeLevel != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => GameScreen(
+              level: resumeLevel,
+              worldLevels: resumeWorldLevels,
+              friendChallengeId: resumeSession?['friend_challenge_id']?.toString(),
+              dailyChallengeId: resumeSession?['daily_challenge_id']?.toString(),
+              tournamentRoundId: resumeSession?['tournament_round_id']?.toString(),
+            ),
+          ));
+        });
+      }
+    }
   }
 
   bool _isCompleted(GameLevel level, Map<String, LevelProgress> progress) {
