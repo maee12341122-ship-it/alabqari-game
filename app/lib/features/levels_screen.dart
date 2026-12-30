@@ -207,12 +207,25 @@ class _LevelTile extends StatelessWidget {
 }
 
 class GameScreen extends StatefulWidget {
-  const GameScreen({super.key, required this.level, this.worldLevels = const <GameLevel>[], this.friendChallengeId, this.dailyChallengeId, this.tournamentRoundId});
+  const GameScreen({
+    super.key,
+    required this.level,
+    this.worldLevels = const <GameLevel>[],
+    this.friendChallengeId,
+    this.dailyChallengeId,
+    this.tournamentRoundId,
+    this.onSessionReady,
+  });
+
   final GameLevel level;
   final List<GameLevel> worldLevels;
   final String? friendChallengeId;
   final String? dailyChallengeId;
   final String? tournamentRoundId;
+
+  /// Optional lifecycle signal for deterministic widget tests.
+  final VoidCallback? onSessionReady;
+
   @override
   State<GameScreen> createState() => _GameScreenState();
 }
@@ -293,6 +306,7 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       if (mounted) {
         debugPrint('[cold-resume] GameScreen restore: marking session ready');
         setState(() => _sessionReady = true);
+        widget.onSessionReady?.call();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) unawaited(_showModeTutorial());
         });
