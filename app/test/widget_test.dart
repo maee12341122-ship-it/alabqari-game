@@ -47,8 +47,12 @@ void main() {
       true,
     );
 
+    await LocalGameKeyValueStore.instance.setBool(
+      StartupScreen.hasEnteredGameKey,
+      true,
+    );
     await tester.pumpWidget(
-      const ProviderScope(child: MaterialApp(home: HomeScreen())),
+      const MaterialApp(home: StartupScreen()),
     );
     for (var frame = 0;
         frame < 80 && find.byType(GameScreen).evaluate().isEmpty;
@@ -56,6 +60,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 50));
     }
 
+    expect(find.byType(WelcomeScreen), findsNothing);
+    expect(find.byType(MainShell), findsOneWidget);
     expect(find.byType(GameScreen), findsOneWidget);
     expect(find.byType(DragTarget<int>), findsNWidgets(4));
     expect(tester.takeException(), isNull);
@@ -80,6 +86,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(const ProviderScope(child: AbqariApp()));
+    for (var frame = 0;
+        frame < 20 && find.byType(WelcomeScreen).evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 25));
+    }
     expect(tester.takeException(), isNull,
         reason: 'The floating companion must not throw while the app builds.');
 
