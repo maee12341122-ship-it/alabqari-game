@@ -217,7 +217,7 @@ void main() {
     expect(find.text('العبقري الصغير'), findsOneWidget);
     expect(find.text('ألغاز • ذاكرة • تحديات'), findsOneWidget);
     expect(find.text('تقدم الضيف يُحفظ على هذا الجهاز، ويمكنك ربطه بحساب لاحقاً.'), findsOneWidget);
-    expect(find.widgetWithText(OutlinedButton, 'تسجيل الدخول أو ربط حساب'), findsOneWidget);
+    expect(find.widgetWithText(OutlinedButton, 'تسجيل الدخول باستخدام Google'), findsOneWidget);
 
     final startButton = find.widgetWithText(FilledButton, 'ابدأ اللعب');
     expect(startButton, findsOneWidget);
