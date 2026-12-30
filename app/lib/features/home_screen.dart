@@ -89,36 +89,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     // The bundled catalog guarantees first-run play. A previously downloaded
     // catalog is preferred so recently published content remains playable
     // after an app restart with no connection.
+    debugPrint('[cold-resume] HomeScreen catalog: loading bundled asset');
     final raw = await rootBundle.loadString('assets/content/levels.json');
     final bundled = GameCatalog.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-    var initial = bundled;
+    debugPrint(
+      '[cold-resume] HomeScreen catalog: bundled catalog ready '
+      '(${bundled.worlds.length} worlds)',
+    );
+
+    // Local published-catalog cache and cloud refresh are optional upgrades.
+    // They must never delay the packaged catalog or the first playable frame.
+    unawaited(_applyCachedPublishedCatalog());
+    if (AppConfig.supabaseConfigured) {
+      unawaited(_refreshPublishedCatalog(bundled));
+    }
+    return bundled;
+  }
+
+  Future<void> _applyCachedPublishedCatalog() async {
     try {
-      // A stale or temporarily blocked local-cache read must never hold the
-      // bundled offline catalog hostage. In particular, cold startup should
-      // continue with packaged levels even if the optional published-catalog
-      // cache cannot be read promptly.
+      debugPrint('[cold-resume] HomeScreen catalog: reading optional local cache');
       final cached = await LocalGameKeyValueStore.instance
           .getString(_publishedCatalogCacheKey)
           .timeout(const Duration(seconds: 2));
-      if (cached != null && cached.isNotEmpty) {
-        final decoded = jsonDecode(cached);
-        if (decoded is Map) {
-          final candidate = GameCatalog.fromJson(
-            Map<String, dynamic>.from(decoded),
-          );
-          if (candidate.worlds.isNotEmpty &&
-              candidate.worlds.every((world) => world.levels.isNotEmpty)) {
-            initial = candidate;
-          }
-        }
+      if (cached == null || cached.isEmpty) return;
+
+      final decoded = jsonDecode(cached);
+      if (decoded is! Map) return;
+      final candidate = GameCatalog.fromJson(
+        Map<String, dynamic>.from(decoded),
+      );
+      if (candidate.worlds.isEmpty ||
+          candidate.worlds.any((world) => world.levels.isEmpty)) {
+        return;
       }
+      if (!mounted || _publishedCatalogOverride != null) return;
+
+      setState(() => _publishedCatalogOverride = candidate);
+      unawaited(_refreshStats());
     } catch (_) {
-      // A corrupt downloaded cache never blocks the packaged catalog.
+      // A corrupt, unavailable, or slow cache never blocks offline play.
     }
-    if (AppConfig.supabaseConfigured) {
-      unawaited(_refreshPublishedCatalog(initial));
-    }
-    return initial;
   }
 
   Future<void> _refreshPublishedCatalog(GameCatalog fallback) async {
