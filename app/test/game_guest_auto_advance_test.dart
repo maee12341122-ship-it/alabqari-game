@@ -91,6 +91,18 @@ void main() {
     // ignore: avoid_print
     print('[guest-auto-advance] final swap submitted');
 
+    // Jigsaw completion is intentionally explicit: after arranging all
+    // pieces, the player must confirm the finished image to continue.
+    final confirmButton = find.text('تأكيد الصورة والمتابعة');
+    for (var frame = 0;
+        frame < 20 && confirmButton.evaluate().isEmpty;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(confirmButton, findsOneWidget);
+    await tester.tap(confirmButton);
+    await tester.pump();
+
     // Let the panel submit, the local progress store commit the result, and
     // the guest-only path's automatic transition timer complete.
     for (var frame = 0;
