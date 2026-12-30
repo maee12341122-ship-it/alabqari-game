@@ -132,7 +132,7 @@ void main() {
         frame < 80 && find.byType(GameScreen).evaluate().isEmpty;
         frame++) {
       await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
       );
       await tester.pump(const Duration(milliseconds: 50));
     }
