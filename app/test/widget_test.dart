@@ -49,53 +49,28 @@ void main() {
 
     const savedLevelId = 'b45247bc-eb49-5549-93c7-e09f8073a6bb';
     final store = LocalProgressStore();
-    final setupCompleted = await tester.runAsync(() async {
-      // Sembast uses real asynchronous work. Run the setup outside the
-      // widget test's FakeAsync zone so its database futures can complete.
-      debugPrint('[cold-resume] arrange: read active player before clear');
-      final activePlayerBeforeClear = await store.activePlayerId().timeout(
-        const Duration(seconds: 8),
-        onTimeout: () => throw TimeoutException(
-          'activePlayerId read timed out before clear',
-        ),
-      );
+    await tester.runAsync(() async {
+      // Complete all real database writes before the app starts. Widget tests
+      // use FakeAsync, so persistence setup must run in the real async zone.
+      final activePlayerBeforeClear = await store.activePlayerId();
       debugPrint(
         '[cold-resume] arrange: active player read complete '
         '(${activePlayerBeforeClear == null ? 'none' : 'present'})',
       );
-
-      debugPrint('[cold-resume] arrange: clear active player');
-      await store.setActivePlayerId(null).timeout(
-        const Duration(seconds: 8),
-        onTimeout: () => throw TimeoutException(
-          'setActivePlayerId(null) timed out',
+      await store.setActivePlayerId(null);
+      await store.saveActiveLevel(savedLevelId);
+      await LocalGameKeyValueStore.instance.setBool(
+        GameModeTutorial.storageKey(
+          playerScope: 'guest',
+          kind: 'code_breaker',
         ),
+        true,
       );
-      debugPrint('[cold-resume] arrange: active player cleared');
 
-      debugPrint('[cold-resume] arrange: save active level');
-      await store.saveActiveLevel(savedLevelId).timeout(
-        const Duration(seconds: 8),
-        onTimeout: () => throw TimeoutException('saveActiveLevel timed out'),
-      );
-      debugPrint('[cold-resume] arrange: active level saved');
-
-      await LocalGameKeyValueStore.instance
-          .setBool(
-            GameModeTutorial.storageKey(
-              playerScope: 'guest',
-              kind: 'code_breaker',
-            ),
-            true,
-          )
-          .timeout(
-            const Duration(seconds: 8),
-            onTimeout: () => throw TimeoutException(
-              'saving the completed tutorial flag timed out',
-            ),
-          );
-      debugPrint('[cold-resume] arrange: tutorial flag saved');
-      return true;
+      // Read back the exact state the startup flow will consume. This makes
+      // the fixture deterministic and catches persistence/setup failures.
+      expect(await store.activePlayerId(), isNull);
+      expect(await store.activeLevelId(), savedLevelId);
     });
     expect(
       setupCompleted,
@@ -124,17 +99,24 @@ void main() {
     );
     debugPrint('[cold-resume] pumpWidget: first frame returned');
 
-    // Database and asset-bundle reads cross real asynchronous platform
-    // boundaries. A normal pump advances FakeAsync time but does not let
-    // those real IO callbacks finish. Yield briefly outside FakeAsync before
-    // each frame so the startup flow can consume the completed futures.
+    // Let the app's real local reads complete outside FakeAsync, then pump
+    // frames without advancing wall-clock time. The bundled asset is already
+    // primed above, and these reads exercise the same persisted guest scope.
+    await tester.runAsync(() async {
+      await store.wallet();
+      await store.allProgress();
+      await store.streakDays();
+      await store.displayName();
+      expect(await store.activeLevelId(), savedLevelId);
+      await store.gameSessionFor(levelId: savedLevelId);
+    });
+
+    // Startup's resume navigation is posted after HomeScreen's state update.
+    // Pump frames to deliver that callback; no sleeps or clock-based retries.
     for (var frame = 0;
-        frame < 80 && find.byType(GameScreen).evaluate().isEmpty;
+        frame < 20 && find.byType(GameScreen).evaluate().isEmpty;
         frame++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)),
-      );
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
     }
 
     debugPrint('[cold-resume] assertion: startup loop ended; GameScreen=${find.byType(GameScreen).evaluate().length}');
@@ -148,7 +130,7 @@ void main() {
     // live game route inside this test: GameScreen persists its session
     // asynchronously on dispose, which can race the in-memory DB teardown.
     // The one-shot guard is owned by HomeScreen and is covered by its state.
-  }, timeout: const Timeout(Duration(seconds: 45)));
+  });
 
   testWidgets('first launch opens the welcome screen and enters the home tab', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
