@@ -37,6 +37,26 @@ void main() {
     }
   });
 
+  test('child progression uses gradual difficulty bands and matching metadata', () {
+    for (final world in catalog.worlds) {
+      expect(world.levels.length, 100, reason: world.slug);
+      for (final level in world.levels) {
+        final expectedDifficulty = level.number <= 25
+            ? 'easy'
+            : level.number <= 60
+                ? 'medium'
+                : 'hard';
+        expect(level.difficulty, expectedDifficulty,
+            reason: '${world.slug} stage ${level.number}');
+        expect(level.content['world_slug'], world.slug,
+            reason: '${world.slug} stage ${level.number}');
+        expect(level.content['level_number'], level.number,
+            reason: '${world.slug} stage ${level.number}');
+        expect(level.content['instruction_ar'], isA<String>());
+      }
+    }
+  });
+
   test('world constructor sorts remotely loaded levels from 1 upward', () {
     GameLevel level(int number) => GameLevel(
       id: 'level-$number',
