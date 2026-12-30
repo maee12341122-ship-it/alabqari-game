@@ -162,9 +162,16 @@ void main() {
       playerId: 'account-player',
       levelIds: [accountLevel.id],
     );
+    // Account-scoped name is removed; guest identity remains untouched.
+    final localDb = LocalGameKeyValueStore.instance;
+    expect(await localDb.getString('alabqari.display_name.v1.account-player'), isNull);
+    expect(await localDb.getString('alabqari.display_name.v1.guest'), 'لاعب الضيف');
+
+    // Re-activating the same player follows the guest-linking policy and
+    // carries the guest name into the now-empty account profile.
     await store.setActivePlayerId('account-player');
     expect(await store.progressFor(accountLevel.id), isNull);
-    expect(await store.displayName(), 'لاعب العبقري');
+    expect(await store.displayName(), 'لاعب الضيف');
     expect(await store.gameSessionFor(levelId: accountLevel.id), isNull);
     expect(await store.pendingOfflineAttempts(userId: 'user-a'), isEmpty);
     expect(await localDb.getBool('alabqari.local_task_claim.v1.account-player.daily_3_levels.2026-12-30'), isNull);
