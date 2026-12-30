@@ -123,9 +123,17 @@ void main() {
       const ProviderScope(child: MaterialApp(home: StartupScreen())),
     );
     debugPrint('[cold-resume] pumpWidget: first frame returned');
+
+    // Database and asset-bundle reads cross real asynchronous platform
+    // boundaries. A normal pump advances FakeAsync time but does not let
+    // those real IO callbacks finish. Yield briefly outside FakeAsync before
+    // each frame so the startup flow can consume the completed futures.
     for (var frame = 0;
         frame < 80 && find.byType(GameScreen).evaluate().isEmpty;
         frame++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
       await tester.pump(const Duration(milliseconds: 50));
     }
 
