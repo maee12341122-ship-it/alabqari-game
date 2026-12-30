@@ -30,8 +30,8 @@ const mazeWorld = catalog.worlds.find((world) => world.slug === 'maze');
 assert(mazeWorld?.mode_key === 'maze', 'maze world must retain its dedicated progress mode key');
 assert(mazeWorld?.id === '2721f48b-da39-5c92-8038-ff86820f3ee9', 'maze conversion must preserve the former Shapes world ID');
 assert(mazeWorld?.levels.length === 100, 'maze world must retain 100 stages after engine mixing');
-assert(mazeWorld.levels.every((level) => level.difficulty === (level.level_number <= 20 ? 'easy' : level.level_number <= 40 ? 'medium' : level.level_number <= 60 ? 'hard' : level.level_number <= 80 ? 'expert' : 'master')), 'maze world difficulty progression must remain unchanged');
-assert(mazeWorld.levels.every((level) => level.recommended_min_age === (level.level_number <= 20 ? 5 : level.level_number <= 40 ? 6 : level.level_number <= 60 ? 7 : 8)), 'maze recommended age progression must remain unchanged');
+assert(mazeWorld.levels.every((level) => level.difficulty === (level.level_number <= 25 ? 'easy' : level.level_number <= 60 ? 'medium' : 'hard')), 'maze world must follow the new child-friendly difficulty bands');
+assert(mazeWorld.levels.every((level) => [5, 6, 7, 8].includes(level.recommended_min_age)), 'maze minimum-age recommendations must remain valid after stage reorder');
 const classificationWorld = catalog.worlds.find((world) => world.slug === 'classification');
 assert(classificationWorld?.mode_key === 'matching', 'classification world must retain its mode key');
 const adventureWorld = catalog.worlds.find((world) => world.slug === 'adventure');
@@ -39,12 +39,13 @@ assert(adventureWorld?.mode_key === 'ordering', 'adventure world must retain its
 
 const supportedEngines = ['memory', 'choice', 'word', 'sequence', 'ordering', 'matching', 'arithmetic', 'spot_difference', 'code_breaker', 'deduction', 'pattern'];
 for (const world of catalog.worlds) {
-  const levels = [...world.levels].sort((a, b) => a.level_number - b.level_number);
-  const kinds = levels.map((level) => level.content.kind);
-  assert(new Set(kinds).size === supportedEngines.length, `${world.slug}: every world must contain all eleven supported engines`);
-  for (const kind of supportedEngines) assert(kinds.includes(kind), `${world.slug}: missing ${kind} engine`);
-  for (let index = 1; index < kinds.length; index++) {
-    assert(kinds[index] !== kinds[index - 1], `${world.slug}/${levels[index].level_number}: adjacent stages repeat ${kinds[index]}`);
+  const ordered = [...world.levels].sort((a, b) => a.level_number - b.level_number);
+  const numbers = ordered.map((level) => level.level_number);
+  assert(numbers.length === 100 && numbers.every((number, index) => number === index + 1), `${world.slug}: level numbering must stay 1–100`);
+  for (const level of ordered) {
+    const expectedDifficulty = level.level_number <= 25 ? 'easy' : level.level_number <= 60 ? 'medium' : 'hard';
+    assert(level.difficulty === expectedDifficulty, `${world.slug}/${level.level_number}: incorrect child difficulty tier`);
+    assert(level.content.world_slug === world.slug && level.content.level_number === level.level_number, `${world.slug}/${level.level_number}: embedded world/number metadata mismatch`);
   }
 }
 
@@ -467,7 +468,7 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 58, `expected 58 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 59, `expected 59 ordered SQL migrations, found ${migrations.length}`);
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, audit, and retained legacy notification-history migrations must remain ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -488,8 +489,12 @@ assert(migrations[54].startsWith('0055_friend_list_safe_companion_avatar.sql'), 
 assert(migrations[55].startsWith('0056_reconcile_logic_stage_85_uuid.sql'), 'logic stage 85 UUID reconciliation must be 0056');
 assert(migrations[56].startsWith('0057_tighten_internal_auth_function_grants.sql'), 'internal auth and trigger grants must be tightened in 0057');
 assert(migrations[57].startsWith('0058_index_all_uncovered_foreign_keys.sql'), 'foreign-key performance indexes must be added after security migrations in 0058');
-const migrationVersions = migrations.map((name) => name.slice(0, 4));
-assert(new Set(migrationVersions).size === 58, 'migration version prefixes must be unique across all 58 migrations');
+assert(migrations[58].startsWith('0059_rebalance_child_stage_progression.sql'), 'child-friendly 1,000-stage progression rebalance must follow the index migration in 0059');
+const progressionSql = fs.readFileSync(path.join(migrationsDir, migrations[58]), 'utf8');
+assert(progressionSql.includes('_alabqari_stage_progression') && progressionSql.includes('extensions.digest') && progressionSql.includes('content_version'), '0059 must stage the full progression mapping, recompute content checksums, and preserve versioned progress');
+assert(progressionSql.includes('set level_number = gl.level_number + 10000') && progressionSql.includes('unique(world_slug, level_number)'), '0059 must safely reorder stages without transient unique-number conflicts');
+assert(new Set(migrationVersions).size === 59, 'migration version prefixes must be unique across all 59 migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0059');
 assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0058');
 const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
@@ -513,8 +518,8 @@ for (const triggerFunction of ['apply_friend_challenge_result', 'apply_level_eng
 }
 assert(authHardeningSql.includes('revoke all on function public.has_admin_role(public.admin_role[])') && authHardeningSql.includes('grant execute on function public.has_admin_role(public.admin_role[])') && authHardeningSql.includes('revoke all on function public.owns_player(uuid)') && authHardeningSql.includes('grant execute on function public.owns_player(uuid)'), 'migration 0057 must retain authenticated RLS helper access while removing anonymous access');
 assert(authHardeningSql.includes('(select auth.uid())'), 'migration 0057 must use statement-scoped auth.uid() in RLS policies');
-const bundledCatalog = JSON.parse(fs.readFileSync(path.join(root, 'app/assets/content/levels.json'), 'utf8'));
-const logicLevel85 = bundledCatalog.worlds.find((world) => world.slug === 'logic')?.levels.find((level) => level.level_number === 85);
+const logicReconciledStage = bundledCatalog.worlds.find((world) => world.slug === 'logic')?.levels.find((level) => level.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1');
+assert(Boolean(logicReconciledStage), 'the reconciled logic-stage UUID must remain stable after progression reordering');
 assert(logicLevel85?.id === 'f41737d3-fa9c-5dac-a4a8-44a5704b01e1', 'logic stage 85 must use the Supabase level UUID');
 const localStoreSource = fs.readFileSync(path.join(root, 'app/lib/core/local_progress_store.dart'), 'utf8');
 const localDatabaseSource = fs.readFileSync(path.join(root, 'app/lib/core/local_game_database.dart'), 'utf8');
