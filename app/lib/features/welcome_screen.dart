@@ -21,6 +21,7 @@ class _StartupScreenState extends State<StartupScreen> {
   late final Future<bool> _hasEnteredGame = _loadHasEnteredGame();
 
   Future<bool> _loadHasEnteredGame() async {
+    debugPrint('[cold-resume] StartupScreen: checking local entry state');
     try {
       if (await LocalGameKeyValueStore.instance
               .getBool(StartupScreen.hasEnteredGameKey) ==
@@ -28,12 +29,18 @@ class _StartupScreenState extends State<StartupScreen> {
         return true;
       }
       final store = LocalProgressStore();
+      debugPrint('[cold-resume] StartupScreen: checking active level');
       final activeLevel = await store.activeLevelId();
+      debugPrint('[cold-resume] StartupScreen: active level ${activeLevel == null ? 'absent' : 'present'}');
       if (activeLevel != null && activeLevel.isNotEmpty) return true;
       // Existing installations that predate the welcome flag should not be
       // sent back through onboarding when they already have saved progress.
-      return (await store.allProgress()).isNotEmpty;
-    } catch (_) {
+      debugPrint('[cold-resume] StartupScreen: checking saved progress');
+      final hasProgress = (await store.allProgress()).isNotEmpty;
+      debugPrint('[cold-resume] StartupScreen: progress check complete');
+      return hasProgress;
+    } catch (error) {
+      debugPrint('[cold-resume] StartupScreen: local entry check failed: $error');
       return false;
     }
   }
