@@ -142,9 +142,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
   Future<void> _applyCachedPublishedCatalog() async {
     try {
       debugPrint('[cold-resume] HomeScreen catalog: reading optional local cache');
+      // This cache lookup is background-only and never blocks first-run
+      // navigation. Avoid Future.timeout here: its timer can outlive a widget
+      // test's HomeScreen and leave a pending FakeAsync timer after disposal.
       final cached = await LocalGameKeyValueStore.instance
-          .getString(_publishedCatalogCacheKey)
-          .timeout(const Duration(seconds: 2));
+          .getString(_publishedCatalogCacheKey);
       if (cached == null || cached.isEmpty) return;
 
       final decoded = jsonDecode(cached);
