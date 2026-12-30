@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -51,6 +52,7 @@ void main() {
 
     const savedLevelId = 'b45247bc-eb49-5549-93c7-e09f8073a6bb';
     final store = LocalProgressStore();
+    final gameSessionReady = Completer<void>();
     await tester.runAsync(() async {
       // Complete all real database writes before the app starts. Widget tests
       // use FakeAsync, so persistence setup must run in the real async zone.
@@ -95,6 +97,11 @@ void main() {
           displayName: await store.displayName(),
           activeLevelId: activeLevelId,
           gameSession: await store.gameSessionFor(levelId: savedLevelId),
+          onGameSessionReady: () {
+            if (!gameSessionReady.isCompleted) {
+              gameSessionReady.complete();
+            }
+          },
         );
       },
     );
@@ -131,6 +138,12 @@ void main() {
         frame++) {
       await tester.pump();
     }
+
+    // GameScreen is inserted before its local draft has finished restoring.
+    // Wait on that explicit lifecycle signal, not a guessed frame count or a
+    // wall-clock sleep, before asserting the four jigsaw drop targets.
+    await tester.runAsync(() => gameSessionReady.future);
+    await tester.pump();
 
     debugPrint('[cold-resume] assertion: startup loop ended; GameScreen=${find.byType(GameScreen).evaluate().length}');
     expect(find.byType(WelcomeScreen), findsNothing);
