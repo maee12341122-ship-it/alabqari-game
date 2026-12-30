@@ -24,7 +24,12 @@ import 'settings_screen.dart';
 import 'privacy_policy_screen.dart';
 
 class AccountScreen extends StatefulWidget {
-  const AccountScreen({super.key});
+  const AccountScreen({
+    super.key,
+    this.autoStartGoogleSignIn = false,
+  });
+
+  final bool autoStartGoogleSignIn;
 
   @override
   State<AccountScreen> createState() => _AccountScreenState();
@@ -36,6 +41,7 @@ class _AccountScreenState extends State<AccountScreen> {
   StreamSubscription<AuthState>? _authSubscription;
 
   bool _busy = false;
+  bool _autoGoogleSignInStarted = false;
   bool _loadingDashboard = true;
   bool _savingName = false;
   bool _syncPending = false;
@@ -73,6 +79,20 @@ class _AccountScreenState extends State<AccountScreen> {
     AppBootstrap.revision.addListener(_onBootstrapChanged);
     _attachAuthListener();
     unawaited(_loadAccount());
+    if (widget.autoStartGoogleSignIn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && AppBootstrap.supabaseReady) {
+          _startAutoGoogleSignIn();
+        }
+      });
+    }
+  }
+
+  void _startAutoGoogleSignIn() {
+    if (!mounted || _autoGoogleSignInStarted) return;
+    if (!AppConfig.supabaseConfigured) return;
+    _autoGoogleSignInStarted = true;
+    unawaited(_signInWithGoogle());
   }
 
   void _attachAuthListener() {
@@ -104,6 +124,7 @@ class _AccountScreenState extends State<AccountScreen> {
     if (!mounted || !AppBootstrap.supabaseReady) return;
     _attachAuthListener();
     unawaited(_loadAccount());
+    if (widget.autoStartGoogleSignIn) _startAutoGoogleSignIn();
   }
 
   @override
