@@ -47,8 +47,18 @@ void main() {
 
     const savedLevelId = 'b45247bc-eb49-5549-93c7-e09f8073a6bb';
     final store = LocalProgressStore();
+    debugPrint('[cold-resume] arrange: read active player before clear');
+    final activePlayerBeforeClear = await store.activePlayerId().timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => throw TimeoutException('activePlayerId read timed out before clear'),
+    );
+    debugPrint('[cold-resume] arrange: active player read complete (${activePlayerBeforeClear == null ? 'none' : 'present'})');
     debugPrint('[cold-resume] arrange: clear active player');
-    await store.setActivePlayerId(null);
+    await store.setActivePlayerId(null).timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => throw TimeoutException('setActivePlayerId(null) timed out'),
+    );
+    debugPrint('[cold-resume] arrange: active player cleared');
     debugPrint('[cold-resume] arrange: save active level');
     await store.saveActiveLevel(savedLevelId);
     debugPrint('[cold-resume] arrange: active level saved');
