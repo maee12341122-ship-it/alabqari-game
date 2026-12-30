@@ -147,16 +147,22 @@ void main() {
       reason: 'The saved stage must be opened before its session can restore.',
     );
 
-    // GameScreen is inserted before its local draft has finished restoring.
-    // Wait on that explicit lifecycle signal, not a guessed frame count or a
-    // wall-clock sleep, before asserting the four jigsaw drop targets.
-    await tester.runAsync(() => gameSessionReady.future);
-    await tester.pump();
+    // GameScreen starts its restore operation from initState, inside the
+    // widget test's FakeAsync zone. Awaiting that zone-owned Future with
+    // tester.runAsync suspends frame progression and can deadlock Sembast I/O.
+    // Pump frames to let the real widget lifecycle and database callbacks run.
+    // This is bounded so a genuine restore regression fails promptly.
+    for (var frame = 0;
+        frame < 30 && !gameSessionReady.isCompleted;
+        frame++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     expect(
       gameSessionReady.isCompleted,
       isTrue,
-      reason: 'The game must finish restoring its local session.',
+      reason: 'The game must finish restoring its local session after frame progression.',
     );
+    await tester.pump();
 
     debugPrint('[cold-resume] assertion: startup loop ended; GameScreen=${find.byType(GameScreen).evaluate().length}');
     expect(find.byType(WelcomeScreen), findsNothing);
@@ -169,7 +175,7 @@ void main() {
     // live game route inside this test: GameScreen persists its session
     // asynchronously on dispose, which can race the in-memory DB teardown.
     // The one-shot guard is owned by HomeScreen and is covered by its state.
-  });
+  }, timeout: const Timeout(Duration(seconds: 45)));
 
   testWidgets('first launch opens the welcome screen and enters the home tab', (tester) async {
     tester.view.physicalSize = const Size(800, 1200);
