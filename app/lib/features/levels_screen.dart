@@ -9,7 +9,6 @@ import '../core/api_client.dart';
 import '../core/app_settings.dart';
 import '../core/app_config.dart';
 import '../core/attempt_cooldown_service.dart';
-import '../core/ads_service.dart';
 import '../core/local_progress_store.dart';
 import '../core/local_game_database.dart';
 import '../core/models.dart';
@@ -610,7 +609,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     } else {
       Navigator.of(context).pop();
     }
-    unawaited(AdsService.instance.showInterstitialAfterLevel());
   }
 
   Future<void> _submitRemoteResultWhenReady({
