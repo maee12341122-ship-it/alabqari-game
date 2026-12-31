@@ -326,6 +326,15 @@ class _AccountScreenState extends State<AccountScreen> {
         );
         await _store.setActivePlayerId(resolved);
         if (mounted) setState(() => _playerId = resolved);
+
+        // Recover the guest's active stage and its saved board draft into the
+        // authenticated player's local scope before any cloud progress fetch.
+        // setActivePlayerId carries the resume pointer; gameSessionFor performs
+        // the one-time, lossless guest-draft migration for that level.
+        await _recoverGuestGameSession();
+
+        // Only after local session recovery is complete do we reconcile guest
+        // progress and refresh the cloud snapshot.
         await _syncGuestProgress(resolved);
         await _refreshCloudSnapshot(resolved);
         await _loadPlayerProfile(resolved);
@@ -339,6 +348,15 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     }
     await _loadDashboard();
+  }
+
+  Future<void> _recoverGuestGameSession() async {
+    final activeLevelId = await _store.activeLevelId();
+    if (activeLevelId == null || activeLevelId.trim().isEmpty) return;
+
+    // gameSessionFor migrates the guest draft into the current authenticated
+    // player scope without overwriting an existing account draft.
+    await _store.gameSessionFor(levelId: activeLevelId);
   }
 
   Future<void> _signInWithGoogle() async {
