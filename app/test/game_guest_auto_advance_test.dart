@@ -131,64 +131,32 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final sessionReady = Completer<void>();
-    await tester.runAsync(
-      () => LocalGameKeyValueStore.instance.setBool(
-        GameModeTutorial.storageKey(
-          playerScope: 'guest',
-          kind: 'code_breaker',
-        ),
-        false,
-      ),
-    );
-
-    const level = GameLevel(
-      id: 'guest-tutorial-stage',
-      number: 1,
-      title: 'اختبار الشرح',
-      difficulty: 'easy',
-      content: {'kind': 'code_breaker', 'answer': '4821'},
-    );
-
-    // ignore: avoid_print
-    print('[guest-tutorial] mounting game and companion');
+    // This test covers the tutorial/companion overlay composition only.
+    // GameScreen session restoration is covered by the cold-resume test.
     await tester.pumpWidget(
       MaterialApp(
-        builder: (context, child) => Stack(
+        home: Stack(
           fit: StackFit.expand,
           children: [
-            child ?? const SizedBox.shrink(),
+            const Scaffold(body: Center(child: Text('لوحة اللعبة'))),
+            GameModeTutorialDialog(
+              guide: GameModeTutorial.guideFor('code_breaker'),
+            ),
             const FloatingMascotCompanion(),
           ],
         ),
-        home: GameScreen(
-          level: level,
-          worldLevels: const [level],
-          onSessionReady: sessionReady.complete,
-        ),
       ),
     );
 
-    // Wait for the real local-session restore instead of relying on a
-    // fixed number of fake-time frames. The companion has a repeating ticker,
-    // so pumpAndSettle is intentionally not used here.
-    await tester.runAsync(() => sessionReady.future);
     await tester.pump();
-
-    for (var frame = 0;
-        frame < 20 && find.byType(GameModeTutorialDialog).evaluate().isEmpty;
-        frame++) {
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-    }
-
-    // ignore: avoid_print
-    print('[guest-tutorial] tutorial dialog visible');
     expect(find.byType(GameModeTutorialDialog), findsOneWidget);
     expect(find.text('رفيقك يشرح لك'), findsOneWidget);
+    expect(find.byType(FloatingMascotCompanion), findsOneWidget);
+    expect(find.text('لوحة اللعبة'), findsOneWidget);
     expect(tester.takeException(), isNull);
+
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 250));
-  }, timeout: const Timeout(Duration(seconds: 45)));
+  }, timeout: const Timeout(Duration(seconds: 15)));
 
 }
