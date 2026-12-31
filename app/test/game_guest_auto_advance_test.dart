@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
@@ -129,11 +131,13 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await LocalGameKeyValueStore.instance.remove(
+    final sessionReady = Completer<void>();
+    await LocalGameKeyValueStore.instance.setBool(
       GameModeTutorial.storageKey(
         playerScope: 'guest',
         kind: 'code_breaker',
       ),
+      false,
     );
 
     const level = GameLevel(
@@ -155,14 +159,25 @@ void main() {
             const FloatingMascotCompanion(),
           ],
         ),
-        home: const GameScreen(level: level, worldLevels: [level]),
+        home: GameScreen(
+          level: level,
+          worldLevels: const [level],
+          onSessionReady: sessionReady.complete,
+        ),
       ),
     );
+
+    // Wait for the real local-session restore instead of relying on a
+    // fixed number of fake-time frames. The companion has a repeating ticker,
+    // so pumpAndSettle is intentionally not used here.
+    await tester.runAsync(() => sessionReady.future);
+    await tester.pump();
 
     for (var frame = 0;
         frame < 20 && find.byType(GameModeTutorialDialog).evaluate().isEmpty;
         frame++) {
       await tester.pump(const Duration(milliseconds: 50));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     }
 
     // ignore: avoid_print
