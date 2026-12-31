@@ -132,12 +132,14 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final sessionReady = Completer<void>();
-    await LocalGameKeyValueStore.instance.setBool(
-      GameModeTutorial.storageKey(
-        playerScope: 'guest',
-        kind: 'code_breaker',
+    await tester.runAsync(
+      () => LocalGameKeyValueStore.instance.setBool(
+        GameModeTutorial.storageKey(
+          playerScope: 'guest',
+          kind: 'code_breaker',
+        ),
+        false,
       ),
-      false,
     );
 
     const level = GameLevel(
