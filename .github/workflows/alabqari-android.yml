@@ -25,6 +25,7 @@ jobs:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
       GOOGLE_WEB_CLIENT_ID: ${{ secrets.GOOGLE_WEB_CLIENT_ID }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       APP_BUILD_NAME: "1.0.0"
     steps:
       - name: Checkout
@@ -72,9 +73,8 @@ jobs:
         run: flutter test --reporter expanded --concurrency=2 --fail-fast
 
       - name: Configure Android upload signing (when secrets exist)
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        if: ${{ env.ANDROID_KEYSTORE_BASE64 != '' }}
         env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
@@ -84,7 +84,7 @@ jobs:
           test -n "$KEY_ALIAS"
           test -n "$KEY_PASSWORD"
           mkdir -p "$RUNNER_TEMP/android-signing"
-          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/android-signing/upload-keystore.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/android-signing/upload-keystore.jks"
           test -s "$RUNNER_TEMP/android-signing/upload-keystore.jks"
           echo "CM_KEYSTORE_PATH=$RUNNER_TEMP/android-signing/upload-keystore.jks" >> "$GITHUB_ENV"
           echo "CM_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
