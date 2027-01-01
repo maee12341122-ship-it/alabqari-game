@@ -193,14 +193,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
 
   /// UQI is an additive source for new stages only. The first ten Little
   /// Genius worlds and their 1,000 existing stages are left untouched.
+  /// UQI is an additive source for new stages only. The first ten Little
+  /// Genius worlds and their 1,000 existing stages are left untouched.
   Future<GameCatalog> _mergeUqiPublishedStages(GameCatalog base) async {
     try {
       final summaries = await UqiGameService.worlds()
           .timeout(const Duration(seconds: 8));
-      final mergedWorlds = List<GameWorld>.of(base.worlds);
+      final legacyWorlds = base.worlds
+          .where((world) => !world.id.startsWith('uqi-world-'))
+          .toList();
+      final cachedUqiWorlds = <String, GameWorld>{
+        for (final world in base.worlds)
+          if (world.id.startsWith('uqi-world-')) world.id: world,
+      };
+      final additionalWorlds = <GameWorld>[];
+
       for (final summary in summaries) {
         // Stages 1–1,000 are legacy-preservation slots; new Little Genius
-        // stages belong to worlds 11–50, without renumbering the old catalogue.
+        // stages belong to worlds 11–50, without renumbering old content.
         if (summary.worldNumber <= 10 || summary.publishedStages <= 0) continue;
         final rows = await UqiGameService.stages(summary.worldNumber)
             .timeout(const Duration(seconds: 8));
@@ -228,38 +238,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
         }
         if (incoming.isEmpty) continue;
         final id = 'uqi-world-${summary.worldNumber}';
-        final index = mergedWorlds.indexWhere((world) => world.id == id);
-        final prior = index >= 0 ? mergedWorlds[index] : null;
+        final prior = cachedUqiWorlds[id];
         final byId = <String, GameLevel>{
           for (final level in (prior?.levels ?? const <GameLevel>[]))
             level.id: level,
           for (final level in incoming) level.id: level,
         };
-        final world = GameWorld(
+        additionalWorlds.add(GameWorld(
           id: id,
           slug: id,
           title: summary.titleAr,
           description: summary.themeCode,
           modeKey: 'uqi',
           levels: byId.values.toList(growable: false),
-        );
-        if (index >= 0) {
-          mergedWorlds[index] = world;
-        } else {
-          mergedWorlds.add(world);
-        }
+        ));
       }
-      mergedWorlds.sort((a, b) {
+      additionalWorlds.sort((a, b) {
         final aNumber = int.tryParse(a.id.replaceFirst('uqi-world-', '')) ?? 0;
         final bNumber = int.tryParse(b.id.replaceFirst('uqi-world-', '')) ?? 0;
-        final aLegacy = aNumber == 0;
-        final bLegacy = bNumber == 0;
-        if (aLegacy && bLegacy) return a.title.compareTo(b.title);
-        if (aLegacy) return -1;
-        if (bLegacy) return 1;
         return aNumber.compareTo(bNumber);
       });
-      return GameCatalog(mergedWorlds);
+      // Preserve the precise existing display/unlock order for legacy worlds.
+      return GameCatalog([...legacyWorlds, ...additionalWorlds]);
     } catch (error) {
       // Auth/network failure never blocks the local/legacy catalog.
       debugPrint('UQI catalog unavailable; keeping game catalog: $error');
