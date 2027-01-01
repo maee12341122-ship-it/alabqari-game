@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: alabqari-android-\${{ github.ref }}
+  group: alabqari-android-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -18,12 +18,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     env:
-      SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
-      SUPABASE_PUBLISHABLE_KEY: \${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
-      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
     steps:
       - name: Checkout source
@@ -39,8 +39,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: backend/package.json
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -71,9 +69,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          values=( "\${ANDROID_KEYSTORE_BASE64:-}" "\${ANDROID_KEYSTORE_PASSWORD:-}" "\${ANDROID_KEY_ALIAS:-}" "\${ANDROID_KEY_PASSWORD:-}" )
+          values=( "${ANDROID_KEYSTORE_BASE64:-}" "${ANDROID_KEYSTORE_PASSWORD:-}" "${ANDROID_KEY_ALIAS:-}" "${ANDROID_KEY_PASSWORD:-}" )
           present=0
-          for value in "\${values[@]}"; do
+          for value in "${values[@]}"; do
             if [[ -n "$value" ]]; then present=$((present + 1)); fi
           done
           if [[ "$present" -ne 0 && "$present" -ne 4 ]]; then
@@ -111,9 +109,9 @@ jobs:
             "--dart-define=ENABLE_SUBSCRIPTIONS=false"
             "--dart-define=ENABLE_ADS=false"
           )
-          flutter build apk --debug --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "\${DEFINES[@]}"
-          flutter build apk --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "\${DEFINES[@]}"
-          flutter build appbundle --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "\${DEFINES[@]}"
+          flutter build apk --debug --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${DEFINES[@]}"
+          flutter build apk --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${DEFINES[@]}"
+          flutter build appbundle --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "${DEFINES[@]}"
           test -s build/app/outputs/flutter-apk/app-debug.apk
           test -s build/app/outputs/flutter-apk/app-release.apk
           test -s build/app/outputs/bundle/release/app-release.aab
@@ -127,7 +125,7 @@ jobs:
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ALABQARI-Android-\${{ github.run_number }}
+          name: ALABQARI-Android-${{ github.run_number }}
           if-no-files-found: error
           retention-days: 14
           path: |
