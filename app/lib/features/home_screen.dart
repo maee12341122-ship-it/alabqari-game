@@ -1186,7 +1186,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                             level: dailyLevel,
                             onTap: () async {
                               unawaited(AppFeedback.tap());
-                              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(level: dailyLevel, worldLevels: dailyWorld.levels)));
+                              await Navigator.of(context).push(MaterialPageRoute(
+                                builder: (_) => dailyLevel.content['kind'] == 'uqi'
+                                    ? UqiGameScreen(level: dailyLevel)
+                                    : GameScreen(level: dailyLevel, worldLevels: dailyWorld.levels),
+                              ));
                               await _refreshStats();
                             },
                           );
@@ -1202,13 +1206,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
                             onTap: () async {
                               unawaited(AppFeedback.tap());
                               await Navigator.of(context).push(MaterialPageRoute(
-                                builder: (_) => GameScreen(
-                                  level: _resumeLevel!,
-                                  worldLevels: _resumeWorldLevels,
-                                  friendChallengeId: _resumeSession?['friend_challenge_id']?.toString(),
-                                  dailyChallengeId: _resumeSession?['daily_challenge_id']?.toString(),
-                                  tournamentRoundId: _resumeSession?['tournament_round_id']?.toString(),
-                                ),
+                                builder: (_) => _resumeLevel!.content['kind'] == 'uqi'
+                                    ? UqiGameScreen(level: _resumeLevel!)
+                                    : GameScreen(
+                                        level: _resumeLevel!,
+                                        worldLevels: _resumeWorldLevels,
+                                        friendChallengeId: _resumeSession?['friend_challenge_id']?.toString(),
+                                        dailyChallengeId: _resumeSession?['daily_challenge_id']?.toString(),
+                                        tournamentRoundId: _resumeSession?['tournament_round_id']?.toString(),
+                                      ),
                               ));
                               await _refreshStats();
                             },
