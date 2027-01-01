@@ -258,6 +258,29 @@ class LocalProgressStore {
     mascotProgressRevision.value++;
   }
 
+  /// Record that a UQI ticketed stage was completed, without touching the
+  /// Little Genius wallet, task claims, or offline reward queue. The UQI
+  /// server verifies the answer; cross-project rewards stay disabled until
+  /// a trusted server-to-server claim bridge exists.
+  Future<void> completeUqiStageLocally(String levelId) async {
+    if (!levelId.startsWith('uqi:little_genius:')) {
+      throw ArgumentError.value(levelId, 'levelId', 'Expected a Little Genius UQI stage ID');
+    }
+    final scope = await _scope();
+    final progressKey = _progressKey(scope);
+    final progress = await _readMergedProgress(scope);
+    final previous = progress[levelId];
+    progress[levelId] = LevelProgress(
+      bestStars: previous?.bestStars ?? 0,
+      bestScore: previous?.bestScore ?? 0,
+      completed: true,
+      contentVersion: previous?.contentVersion ?? 1,
+      serverVerified: false,
+    );
+    await _writeProgress(progressKey, progress);
+    mascotProgressRevision.value++;
+  }
+
   Future<Map<String, dynamic>> recordResult({
     required GameLevel level,
     required int score,
