@@ -16,8 +16,15 @@ class UqiGameService {
 
   static Future<void>? _session;
 
-  static Future<void> ensureReady() {
-    return _session ??= client.ensurePlayerSession();
+  static Future<void> ensureReady() async {
+    try {
+      await (_session ??= client.ensurePlayerSession());
+    } catch (_) {
+      // A temporary network/auth failure must not poison the session future.
+      // Let the next request retry the UQI guest sign-in.
+      _session = null;
+      rethrow;
+    }
   }
 
   static Future<List<UqiWorldSummary>> worlds() async {
