@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:uqi_flutter/uqi_client.dart';
 
 import '../core/local_progress_store.dart';
@@ -177,6 +177,7 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
       await Future<void>.delayed(const Duration(milliseconds: 350));
       if (!mounted) return;
       if (_questionIndex + 1 < (_bundle?.questions.length ?? 0)) {
+        final nextQuestion = _bundle!.questions[_questionIndex + 1];
         setState(() {
           _questionIndex++;
           _selectedOption = 0;
@@ -187,7 +188,7 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
           _matchingSelections.clear();
           _sequenceItems = [];
         });
-        _prepareInteraction(_question);
+        _prepareInteraction(nextQuestion);
         _stopwatch
           ..reset()
           ..start();
@@ -400,9 +401,8 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: _sequenceItems.length,
-      onReorder: _busy || _completed ? (_, __) {} : (oldIndex, newIndex) {
+      onReorderItem: _busy || _completed ? (_, _) {} : (oldIndex, newIndex) {
         setState(() {
-          if (newIndex > oldIndex) newIndex--;
           final item = _sequenceItems.removeAt(oldIndex);
           _sequenceItems.insert(newIndex, item);
         });
