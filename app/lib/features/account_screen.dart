@@ -108,14 +108,6 @@ class _AccountScreenState extends State<AccountScreen> {
     if (client == null) return;
     _authSubscription = client.auth.onAuthStateChange.listen((state) {
       if (state.event == AuthChangeEvent.signedIn) {
-        final expectedEmail =
-            (_pendingOtpEmail ?? _emailController.text).trim().toLowerCase();
-        final signedInEmail =
-            (client.auth.currentUser?.email ?? '').trim().toLowerCase();
-        if (expectedEmail.isNotEmpty && expectedEmail != signedInEmail) {
-          unawaited(_rejectMismatchedGoogleEmail());
-          return;
-        }
         if (mounted) {
           setState(() {
             _otpRequested = false;
@@ -384,24 +376,6 @@ class _AccountScreenState extends State<AccountScreen> {
     // gameSessionFor migrates the guest draft into the current authenticated
     // player scope without overwriting an existing account draft.
     await _store.gameSessionFor(levelId: activeLevelId);
-  }
-
-  Future<void> _rejectMismatchedGoogleEmail() async {
-    try {
-      await _client?.auth.signOut();
-    } catch (_) {
-      // Keep the local guest session and its saved progress available.
-    }
-    if (!mounted) return;
-    setState(() {
-      _otpRequested = false;
-      _pendingOtpEmail = null;
-      _otpController.clear();
-    });
-    _show(
-      'بريد حساب Google مختلف عن البريد الذي أدخلته. اختر حساب Google المطابق أو غيّر البريد ثم حاول مجدداً.',
-      isError: true,
-    );
   }
 
   Future<void> _sendEmailOtp() async {
