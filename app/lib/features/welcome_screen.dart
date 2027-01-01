@@ -179,13 +179,21 @@ class _WelcomeScreenState extends State<WelcomeScreen>
                     const Spacer(flex: 2),
                     AnimatedBuilder(
                       animation: _logoFloat,
-                      builder: (context, child) => Transform.translate(
-                        offset: Offset(0, _logoFloat.value),
-                        child: Transform.rotate(
-                          angle: _logoFloat.value * .0018,
-                          child: child,
-                        ),
-                      ),
+                      builder: (context, child) {
+                        final reduceMotion =
+                            AppSettingsController.instance.reduceMotion ||
+                            MediaQuery.of(context).disableAnimations;
+                        if (reduceMotion) {
+                          return child ?? const SizedBox.shrink();
+                        }
+                        return Transform.translate(
+                          offset: Offset(0, _logoFloat.value),
+                          child: Transform.rotate(
+                            angle: _logoFloat.value * .0018,
+                            child: child,
+                          ),
+                        );
+                      },
                       child: Container(
                         width: 184,
                         height: 184,
