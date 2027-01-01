@@ -63,7 +63,7 @@ jobs:
 
       - name: Run Flutter tests
         working-directory: app
-        run: flutter test --reporter expanded --concurrency=2 --fail-fast
+        run: flutter test --timeout 30s --reporter expanded --concurrency=2 --fail-fast
 
       - name: Configure Android upload signing (optional)
         shell: bash
