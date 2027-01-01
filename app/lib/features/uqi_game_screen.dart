@@ -33,6 +33,8 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
   int _selectedOption = 0;
   int _hintOrder = 0;
   String _hintText = '';
+  final Map<String, String> _matchingSelections = {};
+  List<Map<String, dynamic>> _sequenceItems = [];
 
   int? get _stageNumber =>
       (widget.level.content['uqi_stage_number'] as num?)?.toInt();
@@ -86,6 +88,7 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
         _loading = false;
         _error = null;
       });
+      _prepareInteraction(bundle.questions.first);
       _stopwatch.start();
     } catch (error) {
       if (!mounted) return;
@@ -99,13 +102,37 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
   Future<void> _submit() async {
     final question = _question;
     if (question == null || _busy || _completed) return;
-    final isChoice = question.type == 'multiple_choice';
-    final typed = _answer.text.trim();
-    if (isChoice && _selectedOption == 0) {
+    final mode = question.interactionMode ?? '';
+    final isMatching = mode == 'matching';
+    final isSequence = mode == 'sequence' || mode == 'word_order';
+    final isChoice = !isMatching && !isSequence &&
+        question.type == 'multiple_choice';
+    String typed = _answer.text.trim();
+
+    if (isMatching) {
+      final leftItems = _payloadItems(question, 'leftItems');
+      final rightItems = _payloadItems(question, 'rightItems');
+      if (leftItems.length < 2 || rightItems.length != leftItems.length ||
+          leftItems.any((item) => item['id'] == null) ||
+          rightItems.any((item) => item['id'] == null) ||
+          _matchingSelections.length != leftItems.length) {
+        setState(() => _feedback = 'أكمل جميع المطابقات أولاً.');
+        return;
+      }
+      typed = leftItems
+          .map((item) => '${item['id']}=${_matchingSelections[item['id'].toString()]}')
+          .join(',');
+    } else if (isSequence) {
+      if (_sequenceItems.length < 2 ||
+          _sequenceItems.any((item) => item['id'] == null)) {
+        setState(() => _feedback = 'ترتيب هذا السؤال غير مهيأ بشكل صحيح.');
+        return;
+      }
+      typed = _sequenceItems.map((item) => item['id'].toString()).join(',');
+    } else if (isChoice && _selectedOption == 0) {
       setState(() => _feedback = 'اختر إجابة أولاً.');
       return;
-    }
-    if (!isChoice && typed.isEmpty) {
+    } else if (!isChoice && typed.isEmpty) {
       setState(() => _feedback = 'اكتب إجابتك أولاً.');
       return;
     }
@@ -147,7 +174,10 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
           _hintText = '';
           _feedback = '';
           _answer.clear();
+          _matchingSelections.clear();
+          _sequenceItems = [];
         });
+        _prepareInteraction(_question);
         _stopwatch
           ..reset()
           ..start();
@@ -269,9 +299,134 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
         ),
       );
 
+  List<Map<String, dynamic>> _payloadItems(
+    UqiQuestion question,
+    String key,
+  ) {
+    final raw = question.payload[key];
+    if (raw is! List) return [];
+    return raw
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
+  }
+
+  void _prepareInteraction(UqiQuestion question) {
+    _matchingSelections.clear();
+    final mode = question.interactionMode ?? '';
+    if (mode == 'sequence' || mode == 'word_order') {
+      _sequenceItems = _payloadItems(question, 'items');
+    } else {
+      _sequenceItems = [];
+    }
+  }
+
+  Widget _matchingInteraction(UqiQuestion question) {
+    final leftItems = _payloadItems(question, 'leftItems');
+    final rightItems = _payloadItems(question, 'rightItems');
+    if (leftItems.length < 2 || rightItems.length != leftItems.length) {
+      return const Text('بيانات المطابقة غير مكتملة لهذه المرحلة.');
+    }
+    return Column(
+      children: leftItems.map((left) {
+        final leftId = left['id'].toString();
+        final selected = _matchingSelections[leftId];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  left['text']?.toString() ?? '',
+                  style: const TextStyle(
+                    color: AbqariColors.navy,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  key: ValueKey('match-$leftId-${selected ?? 'none'}'),
+                  initialValue: selected,
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    labelText: 'اختر المطابقة',
+                  ),
+                  items: rightItems.map((right) => DropdownMenuItem(
+                    value: right['id'].toString(),
+                    child: Text(right['text']?.toString() ?? ''),
+                  )).toList(),
+                  onChanged: _busy || _completed ? null : (value) {
+                    if (value == null) return;
+                    final usedByOther = _matchingSelections.entries.any(
+                      (entry) => entry.key != leftId && entry.value == value,
+                    );
+                    if (usedByOther) {
+                      setState(() => _feedback = 'استخدم كل عنصر مرة واحدة فقط.');
+                      return;
+                    }
+                    setState(() {
+                      _matchingSelections[leftId] = value;
+                      _feedback = '';
+                    });
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _sequenceInteraction(UqiQuestion question) {
+    if (_sequenceItems.length < 2) {
+      return const Text('بيانات الترتيب غير مكتملة لهذه المرحلة.');
+    }
+    return ReorderableListView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: _sequenceItems.length,
+      onReorder: _busy || _completed ? (_, __) {} : (oldIndex, newIndex) {
+        setState(() {
+          if (newIndex > oldIndex) newIndex--;
+          final item = _sequenceItems.removeAt(oldIndex);
+          _sequenceItems.insert(newIndex, item);
+        });
+      },
+      itemBuilder: (context, index) {
+        final item = _sequenceItems[index];
+        final id = item['id'].toString();
+        return Card(
+          key: ValueKey('sequence-$id'),
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          child: ListTile(
+            leading: const Icon(Icons.drag_handle),
+            title: Text(
+              item['text']?.toString() ?? '',
+              style: const TextStyle(
+                color: AbqariColors.navy,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            trailing: Text('${index + 1}'),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _questionPanel(UqiQuestion question) {
-    final isChoice = question.type == 'multiple_choice';
-    final isTrueFalse = question.type == 'true_false';
+    final mode = question.interactionMode ?? '';
+    final isMatching = mode == 'matching';
+    final isSequence = mode == 'sequence' || mode == 'word_order';
+    final isChoice = !isMatching && !isSequence &&
+        question.type == 'multiple_choice';
+    final isTrueFalse = !isMatching && !isSequence &&
+        question.type == 'true_false';
     final imageUrl = (question.payload['imageUrl'] ??
             question.payload['image_url'])
         ?.toString();
@@ -346,7 +501,11 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
           ),
         ),
         const SizedBox(height: 18),
-        if ((isChoice || isTrueFalse) && question.options.isNotEmpty)
+        if (isMatching)
+          _matchingInteraction(question)
+        else if (isSequence)
+          _sequenceInteraction(question)
+        else if ((isChoice || isTrueFalse) && question.options.isNotEmpty)
           ...question.options.map((option) {
             final selected = _selectedOption == option.order;
             return Padding(
@@ -403,7 +562,22 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
               ),
             ),
           ),
-        if (!(isTrueFalse && question.options.isNotEmpty)) ...[
+        if (!isMatching && !isSequence &&
+            !(isTrueFalse && question.options.isNotEmpty)) ...[
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: _busy || _completed ? null : _submit,
+            icon: _busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check_circle_outline),
+            label: Text(_busy ? 'جارٍ التحقق...' : 'تحقق من الإجابة'),
+          ),
+        ],
+        if (isMatching || isSequence) ...[
           const SizedBox(height: 8),
           FilledButton.icon(
             onPressed: _busy || _completed ? null : _submit,
