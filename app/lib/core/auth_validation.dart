@@ -19,7 +19,7 @@ class AuthValidation {
 
   static String? otp(String value) {
     final code = value.trim();
-    if (!RegExp(r'^(?:\d{6}|\d{8})).hasMatch(code)) {
+    if (!RegExp(r'^(?:\d{6}|\d{8})$').hasMatch(code)) {
       return 'رمز التحقق يجب أن يتكون من 6 أو 8 أرقام.';
     }
     return null;
