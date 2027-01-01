@@ -6,6 +6,7 @@ import 'package:uqi_flutter/uqi_client.dart';
 import '../core/local_progress_store.dart';
 import '../core/models.dart';
 import '../core/uqi_game_service.dart';
+import '../core/theme.dart';
 
 /// UQI stage player for newly published Little Genius levels. It is deliberately
 /// separate from legacy GameScreen so the old local answer/reward pipeline is
