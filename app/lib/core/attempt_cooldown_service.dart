@@ -4,7 +4,7 @@ import 'dart:math';
 
 import 'local_game_database.dart';
 
-/// Device-side fallback for the two-mistake / thirty-second retry rule.
+/// Device-side fallback for the two-mistake / ten-second retry rule.
 /// The server remains authoritative for signed-in players.
 class AttemptMistakeReceipt {
   const AttemptMistakeReceipt({required this.remainingSeconds, this.requestId, this.occurredAt});
@@ -19,7 +19,7 @@ class AttemptCooldownService {
   static final AttemptCooldownService instance = AttemptCooldownService._();
 
   static const int maxMistakes = 2;
-  static const Duration cooldown = Duration(seconds: 30);
+  static const Duration cooldown = Duration(seconds: 10);
   static const String _prefix = 'alabqari.attempt_guard.v1';
   static const String _outboxKey = 'alabqari.attempt_guard_outbox.v1';
   static const int _maxOutboxRows = 1000;
@@ -74,7 +74,7 @@ class AttemptCooldownService {
   }
 
   /// Returns the number of seconds remaining. The first mistake only records
-  /// progress; the second starts a 30-second lock for this level on this device.
+  /// progress; the second starts a 10-second lock for this level on this device.
   Future<int> _registerMistakeUnlocked({
     required String playerId,
     required String levelId,
