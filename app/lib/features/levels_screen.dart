@@ -16,6 +16,7 @@ import '../core/theme.dart';
 import '../game_engine/abqari_ambient_game.dart';
 import 'hint_assistant.dart';
 import 'replacement_puzzle_panels.dart';
+import 'uqi_game_screen.dart';
 import '../widgets/game_mode_tutorial.dart';
 
 Set<String> _hintEliminatedKeys(
@@ -148,11 +149,15 @@ class _WorldLevelsScreenState extends State<WorldLevelsScreen> with RouteAware {
                           stars: currentVersionResult ? (result?.bestStars ?? 0) : 0,
                           onTap: unlocked
                               ? () async {
-                                  await Navigator.of(context).push(MaterialPageRoute(builder: (_) => GameScreen(
-                                    level: level,
-                                    worldLevels: widget.world.levels,
-                                    friendChallengeId: widget.friendChallengeId,
-                                  )));
+                                  await Navigator.of(context).push(MaterialPageRoute(
+                                    builder: (_) => level.content['kind'] == 'uqi'
+                                        ? UqiGameScreen(level: level)
+                                        : GameScreen(
+                                            level: level,
+                                            worldLevels: widget.world.levels,
+                                            friendChallengeId: widget.friendChallengeId,
+                                          ),
+                                  ));
                                   await _refresh();
                                 }
                               : null,
