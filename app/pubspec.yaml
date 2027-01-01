@@ -21,7 +21,7 @@ dependencies:
   uqi_flutter:
     git:
       url: https://github.com/maee12341122-ship-it/Universal-Question-Intelligence.git
-      ref: main
+      ref: feat/100k-question-bank-foundation
       path: packages/flutter
   supabase_flutter: 2.18.6
   google_sign_in: ^7.2.0
