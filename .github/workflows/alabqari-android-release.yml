@@ -1,0 +1,138 @@
+name: AL ABQARI Android Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqari-android-\${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Validate and build APK + AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      SUPABASE_URL: \${{ secrets.SUPABASE_URL }}
+      SUPABASE_PUBLISHABLE_KEY: \${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package.json
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          channel: stable
+          cache: true
+
+      - name: Validate release content and migrations
+        run: |
+          set -euo pipefail
+          node scripts/validate_release_extended.mjs
+          node --check scripts/validate_release.mjs
+
+      - name: Resolve Flutter packages
+        working-directory: app
+        run: flutter pub get
+
+      - name: Analyze Flutter source
+        working-directory: app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        working-directory: app
+        run: flutter test --reporter expanded --concurrency=2 --fail-fast
+
+      - name: Configure Android upload signing (optional)
+        shell: bash
+        run: |
+          set -euo pipefail
+          values=( "\${ANDROID_KEYSTORE_BASE64:-}" "\${ANDROID_KEYSTORE_PASSWORD:-}" "\${ANDROID_KEY_ALIAS:-}" "\${ANDROID_KEY_PASSWORD:-}" )
+          present=0
+          for value in "\${values[@]}"; do
+            if [[ -n "$value" ]]; then present=$((present + 1)); fi
+          done
+          if [[ "$present" -ne 0 && "$present" -ne 4 ]]; then
+            echo "Configure all four Android signing secrets or remove them all."
+            exit 1
+          fi
+          if [[ "$present" -eq 4 ]]; then
+            key_path="$RUNNER_TEMP/alabqari-upload.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$key_path"
+            test -s "$key_path"
+            {
+              echo "CM_KEYSTORE_PATH=$key_path"
+              echo "CM_KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+              echo "CM_KEY_ALIAS=$ANDROID_KEY_ALIAS"
+              echo "CM_KEY_PASSWORD=$ANDROID_KEY_PASSWORD"
+              echo "ALABQARI_UPLOAD_SIGNING=true"
+            } >> "$GITHUB_ENV"
+          else
+            echo "ALABQARI_UPLOAD_SIGNING=false" >> "$GITHUB_ENV"
+            echo "No upload keystore configured: release outputs will use the debug certificate and are for QA only."
+          fi
+
+      - name: Build APKs and Play Store AAB
+        working-directory: app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP_BUILD_NAME="$(sed -n 's/^version: \([^+]*\)+.*/\1/p' pubspec.yaml)"
+          test -n "$APP_BUILD_NAME"
+          APP_BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+          DEFINES=(
+            "--dart-define=SUPABASE_URL=$SUPABASE_URL"
+            "--dart-define=SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+            "--dart-define=ENABLE_PAYMENTS=false"
+            "--dart-define=ENABLE_SUBSCRIPTIONS=false"
+            "--dart-define=ENABLE_ADS=false"
+          )
+          flutter build apk --debug --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "\${DEFINES[@]}"
+          flutter build apk --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "\${DEFINES[@]}"
+          flutter build appbundle --release --build-name="$APP_BUILD_NAME" --build-number="$APP_BUILD_NUMBER" "\${DEFINES[@]}"
+          test -s build/app/outputs/flutter-apk/app-debug.apk
+          test -s build/app/outputs/flutter-apk/app-release.apk
+          test -s build/app/outputs/bundle/release/app-release.aab
+          if [[ "$ALABQARI_UPLOAD_SIGNING" == "true" ]]; then
+            echo "Signed with the configured Android upload keystore." > build/BUILD_SIGNING.txt
+          else
+            echo "DEBUG SIGNATURE ONLY — QA INSTALLATION; NOT FOR GOOGLE PLAY UPLOAD." > build/BUILD_SIGNING.txt
+          fi
+          sha256sum build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/app-release.apk build/app/outputs/bundle/release/app-release.aab > build/SHA256SUMS.txt
+
+      - name: Upload Android artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ALABQARI-Android-\${{ github.run_number }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            app/build/app/outputs/flutter-apk/app-debug.apk
+            app/build/app/outputs/flutter-apk/app-release.apk
+            app/build/app/outputs/bundle/release/app-release.aab
+            app/build/BUILD_SIGNING.txt
+            app/build/SHA256SUMS.txt
