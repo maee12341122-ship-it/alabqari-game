@@ -76,11 +76,21 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
     try {
       final bundle = await UqiGameService.stage(stageNumber)
           .timeout(const Duration(seconds: 12));
+      const supportedEngines = {
+        'choice',
+        'arithmetic',
+        'deduction',
+        'matching',
+        'sequence',
+        'word',
+        'pattern',
+      };
       if (bundle.gameCode != gameCode ||
           bundle.stageNumber != stageNumber ||
           bundle.status != 'published' ||
-          bundle.questions.isEmpty) {
-        throw StateError('stage_not_playable');
+          bundle.questions.isEmpty ||
+          (bundle.engine != null && !supportedEngines.contains(bundle.engine))) {
+        throw StateError('stage_not_playable_or_engine_not_supported');
       }
       if (!mounted) return;
       setState(() {
