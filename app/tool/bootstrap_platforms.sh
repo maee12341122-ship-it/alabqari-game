@@ -39,7 +39,7 @@ printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
 ICON_VENV="/tmp/alabqari-icon-tools"
 python3 -m venv "$ICON_VENV"
 "$ICON_VENV/bin/python" -m pip install --quiet --upgrade pip
-"$ICON_VENV/bin/python" -m pip install --quiet cairosvg pillow
+"$ICON_VENV/bin/python" -m pip install --quiet cairosvg
 "$ICON_VENV/bin/python" tool/generate_brand_icons.py
 
 # AGP 9.3.2 fixes the AGP 9.3 lint NoSuchMethodError on the JDK 17 runtime.
