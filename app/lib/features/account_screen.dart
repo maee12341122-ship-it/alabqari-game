@@ -107,7 +107,16 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _client;
     if (client == null) return;
     _authSubscription = client.auth.onAuthStateChange.listen((state) {
-      if (state.event == AuthChangeEvent.signedIn) unawaited(_loadAccount());
+      if (state.event == AuthChangeEvent.signedIn) {
+        if (mounted) {
+          setState(() {
+            _otpRequested = false;
+            _pendingOtpEmail = null;
+            _otpController.clear();
+          });
+        }
+        unawaited(_loadAccount());
+      }
       if (state.event == AuthChangeEvent.signedOut && mounted) {
         setState(() {
           _accountEmail = null;
@@ -118,6 +127,9 @@ class _AccountScreenState extends State<AccountScreen> {
           _activeCosmetics = const {};
           _cloudSnapshotLoaded = false;
           _syncPending = false;
+          _otpRequested = false;
+          _pendingOtpEmail = null;
+          _otpController.clear();
         });
         unawaited(() async {
           await _store.setActivePlayerId(null);
