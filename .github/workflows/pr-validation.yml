@@ -1,0 +1,53 @@
+name: Pull Request Validation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/pr-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: alabqari-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  flutter:
+    name: Flutter analyze, tests and web compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.4"
+          channel: stable
+          cache: true
+
+      - name: Resolve Flutter packages
+        working-directory: app
+        run: flutter pub get
+
+      - name: Analyze Flutter source
+        working-directory: app
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        working-directory: app
+        run: flutter test --timeout 30s --reporter expanded --concurrency=2 --fail-fast
+
+      - name: Compile web target
+        working-directory: app
+        run: flutter build web --release
