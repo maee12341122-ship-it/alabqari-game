@@ -496,8 +496,8 @@ const progressionSql = fs.readFileSync(path.join(migrationsDir, migrations[58]),
 assert(progressionSql.includes('_alabqari_stage_progression') && progressionSql.includes('extensions.digest') && progressionSql.includes('content_version'), '0059 must stage the full progression mapping, recompute content checksums, and preserve versioned progress');
 assert(progressionSql.includes('set level_number = gl.level_number + 10000') && progressionSql.includes('unique(world_slug, level_number)'), '0059 must safely reorder stages without transient unique-number conflicts');
 const migrationVersions = migrations.map((name) => name.slice(0, 4));
-assert(new Set(migrationVersions).size === 59, 'migration version prefixes must be unique across all 59 migrations');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0059');
+assert(new Set(migrationVersions).size === 60, 'migration version prefixes must be unique across all 60 migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0060');
 
 const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
