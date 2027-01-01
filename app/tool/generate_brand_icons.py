@@ -2,23 +2,27 @@
 """Render the approved Little Genius SVG into Android and Web launcher assets."""
 from pathlib import Path
 import cairosvg
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "assets/images/brand/little_genius_icon.svg"
 BRAND = ROOT / "assets/images/brand"
+# This approved blue PNG is the single source of truth for launcher icons.
+SOURCE_PNG = BRAND / "app_icon.png"
+FEATURE_SOURCE = BRAND / "feature_graphic_1024x500.svg"
 ANDROID = BRAND / "android"
 WEB = BRAND / "web"
 FEATURE_SOURCE = BRAND / "feature_graphic_1024x500.svg"
 
-if not SOURCE.is_file():
-    raise SystemExit(f"Missing icon source: {SOURCE}")
+if not SOURCE_PNG.is_file():
+    raise SystemExit(f"Missing approved blue icon: {SOURCE_PNG}")
 
 def render(target: Path, size: int) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    cairosvg.svg2png(url=str(SOURCE), write_to=str(target), output_width=size, output_height=size)
+    with Image.open(SOURCE_PNG) as source:
+        icon = source.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
+        icon.save(target, format="PNG", optimize=True)
 
-# Flutter's shared brand asset.
-render(BRAND / "app_icon.png", 1024)
+# Keep app_icon.png unchanged; every generated size derives from this exact file.
 
 # Android launcher raster sizes for the existing bootstrap copy step.
 for density, size in {
