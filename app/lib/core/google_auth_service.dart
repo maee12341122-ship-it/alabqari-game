@@ -23,6 +23,11 @@ class GoogleAuthService {
       final launched = await client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: kIsWeb ? null : AppConfig.authRedirectUrl,
+        queryParams: <String, String>{
+          'prompt': 'select_account',
+          if (expectedEmail != null && expectedEmail.trim().isNotEmpty)
+            'login_hint': expectedEmail.trim(),
+        },
       );
       if (!launched) {
         throw AuthException('Could not open the Google sign-in page.');
