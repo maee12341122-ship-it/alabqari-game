@@ -500,7 +500,7 @@ class _AccountScreenState extends State<AccountScreen> {
     try {
       final started = await GoogleAuthService.signIn(
         client,
-        expectedEmail: _pendingOtpEmail ?? _emailController.text.trim(),
+        expectedEmail: _otpRequested ? _pendingOtpEmail : null,
       );
       if (!mounted || !started) return;
 
