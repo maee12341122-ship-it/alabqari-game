@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uqi_flutter/uqi_client.dart';
 
@@ -14,14 +18,82 @@ class UqiGameService {
       SupabaseClient(_url, _publishableKey);
   static final UqiClient client = UqiClient(supabase: _supabase);
 
+  // A separate key keeps UQI identity isolated from the game's own Supabase
+  // account/session and from the other game using this same UQI project.
+  static const _sessionStorageKey = 'uqi.auth.session.little_genius';
+  static final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
+  static bool _authListenerAttached = false;
   static Future<void>? _session;
+
+  static void _attachSessionPersistence() {
+    if (_authListenerAttached) return;
+    _authListenerAttached = true;
+    _supabase.auth.onAuthStateChange.listen(
+      (state) {
+        final activeSession = state.session;
+        if (activeSession != null) {
+          unawaited(_saveSession(activeSession));
+        } else if (state.event == AuthChangeEvent.signedOut) {
+          unawaited(_clearSession());
+        }
+      },
+      onError: (Object _, StackTrace __) {
+        // Auth request errors are handled by the caller; never leak a stream
+        // error into the game's global error zone.
+      },
+    );
+  }
+
+  static Future<void> _saveSession(Session session) async {
+    try {
+      await _preferences.setString(
+        _sessionStorageKey,
+        jsonEncode(session.toJson()),
+      );
+    } catch (_) {
+      // Session storage is best-effort; gameplay remains available locally.
+    }
+  }
+
+  static Future<void> _clearSession() async {
+    try {
+      await _preferences.remove(_sessionStorageKey);
+    } catch (_) {
+      // A stale local value is harmless and can be retried on next launch.
+    }
+  }
+
+  static Future<void> _initializePlayerSession() async {
+    _attachSessionPersistence();
+
+    final savedSession = await _preferences.getString(_sessionStorageKey);
+    if (savedSession != null && savedSession.isNotEmpty) {
+      try {
+        // The standalone SupabaseClient does not restore Flutter sessions for
+        // us, so explicitly recover the saved UQI session before creating a
+        // new anonymous identity.
+        await _supabase.auth.recoverSession(savedSession);
+      } on FormatException {
+        await _clearSession();
+      }
+    }
+
+    if (_supabase.auth.currentUser == null) {
+      await client.ensurePlayerSession();
+    }
+
+    final activeSession = _supabase.auth.currentSession;
+    if (activeSession != null) {
+      await _saveSession(activeSession);
+    }
+  }
 
   static Future<void> ensureReady() async {
     try {
-      await (_session ??= client.ensurePlayerSession());
+      await (_session ??= _initializePlayerSession());
     } catch (_) {
       // A temporary network/auth failure must not poison the session future.
-      // Let the next request retry the UQI guest sign-in.
+      // The saved session remains available for the next retry.
       _session = null;
       rethrow;
     }
