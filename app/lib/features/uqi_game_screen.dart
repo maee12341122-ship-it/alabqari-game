@@ -155,12 +155,7 @@ class _UqiGameScreenState extends State<UqiGameScreen> {
 
       // Local completion unlocks subsequent UQI stages but carries no game
       // wallet reward. Game-specific XP/coins need a trusted cross-system claim.
-      await LocalProgressStore().recordResult(
-        level: widget.level,
-        score: 0,
-        stars: 0,
-        awardLocalCurrency: false,
-      );
+      await LocalProgressStore().completeUqiStageLocally(widget.level.id);
       if (!mounted) return;
       setState(() {
         _completed = true;
