@@ -1,6 +1,22 @@
--- AL ABQARI — Supabase scheduled in-app notifications
--- Notification campaigns are written to public.player_notifications.
--- Flutter clients subscribe to this table through Supabase Realtime and also
--- refresh the inbox on resume. No Firebase project, FCM secret, Edge Function,
--- or push-dispatch cron job is required for in-app delivery.
--- Keep pg_cron only if other game maintenance jobs require it.
+-- AL ABQARI — current in-app notification mode
+-- This file is intentionally documentation-only; it does NOT install pg_cron,
+-- create a cron job, or deploy a worker.
+--
+-- Migration 0049 disables the FCM enqueue trigger. Supabase Realtime can deliver
+-- rows that already exist in public.player_notifications without Firebase.
+--
+-- IMPORTANT: scheduled admin_notification_jobs are different from FCM. They
+-- remain queued until a trusted server-side worker calls
+-- public.dispatch_due_admin_notification_jobs(integer). Scheduled world/mode/
+-- level releases similarly require a trusted worker to call
+-- public.admin_process_due_releases(integer). Both functions are service_role
+-- only. The Supabase project inspected on 2027-01-01 has no deployed Edge
+-- Functions and no pg_cron/pg_net/Vault extensions; a due campaign was still
+-- queued and the player inbox contained no expanded rows.
+--
+-- Do not add service-role credentials to Flutter or commit them here.
+-- Before scheduling these functions in production, implement and test a
+-- dedicated in-app dispatcher on Staging, configure a protected recurring
+-- invocation, verify idempotency/retries, and obtain explicit production
+-- approval. FCM delivery remains a separate optional feature and is disabled
+-- by migration 0049.
