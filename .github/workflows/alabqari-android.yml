@@ -58,7 +58,7 @@ jobs:
           bash tool/bootstrap_platforms.sh
 
       - name: Validate release content and project configuration
-        run: node app/scripts/validate_release_extended.mjs
+        run: node scripts/validate_release_extended.mjs
 
       - name: Resolve Flutter dependencies
         working-directory: app
