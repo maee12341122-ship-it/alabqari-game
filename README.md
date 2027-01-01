@@ -33,9 +33,10 @@
 
 ## الإعداد والأمان
 
-- في Flutter/Codemagic: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`، إضافة إلى قيم Firebase العامة اللازمة للعميل. لم يعد `API_BASE_URL` مطلوباً.
-- في Supabase Edge Function Secrets: `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `ALABQARI_PUSH_DISPATCH_SECRET`. يوفّر Supabase `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` لبيئة الوظيفة.
-- لا تضع `SUPABASE_SERVICE_ROLE_KEY` في Flutter أو ملفات الويب أو مستودع GitHub.
+- في Flutter/Codemagic: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`، ومعرف Google Web Client العام المطلوب لـ Android. لا تحتاج إشعارات in-app إلى قيم Firebase.
+- عند اعتماد إعادة تفعيل Push مستقبلاً فقط: تصبح قيم Firebase العامة وVAPID مطلوبة للعميل، وتُحفظ `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, `ALABQARI_PUSH_DISPATCH_SECRET` كأسرار Edge Function. لا تضبطها قبل اعتماد إعادة التفعيل وترحيلها واختبارها.
+- وظيفة حذف الحساب تحتاج نشر `alabqari-account-deletion` بشكل منفصل؛ وهي غير منشورة حالياً في مشروع Supabase المرتبط، لذلك لا تفترض أن الحذف السحابي يعمل حتى إتمام ذلك.
+- يوفّر Supabase `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` تلقائياً لبيئة Edge Function. لا تضع `SUPABASE_SERVICE_ROLE_KEY` في Flutter أو ملفات الويب أو مستودع GitHub.
 - استخدم `supabase migration list --linked` لمعرفة آخر ترحيل مطبق، وخذ نسخة احتياطية، وطبّق فقط الترحيلات اللاحقة على Staging أولاً.
 - سلسلة الترحيلات الحالية في المستودع هي `0001`–`0059`. تضيف `0039` طابور Push، و`0040` حقول Firebase Installation ID للتوافق المرحلي، و`0041_authenticated_game_rpcs.sql` نقاط RPC المصادق عليها، و`0042_engagement_snapshot_rpc.sql` لقطة مركز التفاعل، و`0043_admin_audit_level_content_ids.sql` تصحيح معرفات عناصر سجل تدقيق المشرف، و`0046_admin_media_release_and_rich_notifications.sql` مكتبة الوسائط وجدولة إطلاق المحتوى وصور الإشعارات، و`0047_authenticated_admin_rpcs.sql` عمليات المشرف المصادق عليها، و`0048_fcm_registration_tokens.sql` تسجيل رموز FCM القابلة للإرسال عبر HTTP v1. ثم أوقف `0049_in_app_only_notifications.sql` تسليم Push وأبقى صندوق الإشعارات داخل التطبيق. تستخدم الأجهزة الجديدة رمز FCM الفعلي بدلاً من FID وحده في مرحلة التفعيل السابقة؛ سجلات FID القديمة تبقى محفوظة ولا تُحذف معها بيانات اللاعبين. تم نقل ترحيل التدقيق المكرر من رقم `0041` إلى `0043` مع الإبقاء على `0041` و`0042` كما هما. تحقّق من سجل Supabase قبل تطبيق أي ترحيل؛ لا تعِد تطبيق إصدار سبق تسجيله باسم أو محتوى مختلف.
 
