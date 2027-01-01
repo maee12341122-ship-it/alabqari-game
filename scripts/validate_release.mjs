@@ -469,7 +469,8 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 59, `expected 59 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations.length === 60, `expected 60 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[59].startsWith('0060_ten_second_attempt_cooldown.sql'), '10-second attempt cooldown migration must be last and additive');
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, audit, and retained legacy notification-history migrations must remain ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -804,6 +805,9 @@ assert(accountDeletionFunction.includes('recent_authentication_required') && acc
 assert(authenticatedGameRpcSql.includes('alabqari_record_failed_attempt') && idempotentFailuresSql.includes('record_level_attempt_failure_idempotent'), 'Failed-answer events must be recorded idempotently by Supabase');
 assert(cooldownSql.includes('get_level_attempt_cooldown') && authenticatedGameRpcSql.includes('alabqari_start_attempt'), 'Supabase must enforce level cooldowns and authorize attempt start');
 const attemptGuard = fs.readFileSync(path.join(root, 'app/lib/core/attempt_cooldown_service.dart'), 'utf8');
+const tenSecondCooldownSql = fs.readFileSync(path.join(migrationsDir, '0060_ten_second_attempt_cooldown.sql'), 'utf8');
+assert(tenSecondCooldownSql.includes("interval ''30 seconds''") && tenSecondCooldownSql.includes("interval ''10 seconds''"), 'migration 0060 must safely update the authoritative server cooldown from 30 to 10 seconds');
+assert(attemptGuard.includes('Duration(seconds: 10)') && attemptGuard.includes('second starts a 10-second lock'), 'Flutter fallback must use the same 10-second attempt cooldown');
 assert(attemptGuard.includes('registerMistakeWithReceipt') && attemptGuard.includes('pendingEventsFor') && attemptGuard.includes('eventsFor') && attemptGuard.includes('markEventSynced') && attemptGuard.includes('markEventFailed') && attemptGuard.includes('retryFailedEvent'), 'Flutter must persist, reconcile, and retain terminal offline failed-answer events');
 assert(attemptGuard.includes('_retryBase = Duration(seconds: 5)') && attemptGuard.includes('_retryCap = Duration(minutes: 15)') && attemptGuard.includes('next_attempt_at'), 'offline attempt events must use bounded exponential backoff');
 assert(homeSource.includes('markEventFailed') && homeSource.includes('markEventRetry'), 'attempt outbox sync must classify permanent failures and retry transient failures');
