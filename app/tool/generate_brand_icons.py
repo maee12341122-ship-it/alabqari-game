@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Render the approved Little Genius SVG into Android and Web launcher assets."""
+"""Render the approved blue PNG into Android, Play Store, and Web icons."""
 from pathlib import Path
 import cairosvg
 from PIL import Image
@@ -8,7 +8,6 @@ ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "assets/images/brand"
 # This approved blue PNG is the single source of truth for launcher icons.
 SOURCE_PNG = BRAND / "app_icon.png"
-FEATURE_SOURCE = BRAND / "feature_graphic_1024x500.svg"
 ANDROID = BRAND / "android"
 WEB = BRAND / "web"
 FEATURE_SOURCE = BRAND / "feature_graphic_1024x500.svg"
