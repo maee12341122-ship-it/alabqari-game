@@ -48,6 +48,6 @@ jobs:
         working-directory: app
         run: flutter test --timeout 30s --reporter expanded --concurrency=2 --fail-fast
 
-      - name: Compile web target
+      - name: Compile Android debug APK
         working-directory: app
-        run: flutter build web --release
+        run: flutter build apk --debug
