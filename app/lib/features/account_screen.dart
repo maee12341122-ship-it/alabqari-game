@@ -498,7 +498,10 @@ class _AccountScreenState extends State<AccountScreen> {
       _message = null;
     });
     try {
-      final started = await GoogleAuthService.signIn(client);
+      final started = await GoogleAuthService.signIn(
+        client,
+        expectedEmail: _pendingOtpEmail ?? _emailController.text.trim(),
+      );
       if (!mounted || !started) return;
 
       // The existing Supabase auth-state listener refreshes the player profile
@@ -507,6 +510,13 @@ class _AccountScreenState extends State<AccountScreen> {
       _show(_friendlyGoogleError(error.message), isError: true);
     } on StateError catch (error) {
       final reason = error.message.toString();
+      if (reason.contains('google_account_email_mismatch')) {
+        _show(
+          'البريد الذي اخترته في Google مختلف عن البريد الذي أدخلته. اختر حساب Google المطابق أو غيّر البريد أولاً.',
+          isError: true,
+        );
+        return;
+      }
       _show(
         reason.contains('GOOGLE_WEB_CLIENT_ID')
             ? 'إعداد Google غير مكتمل. أضف Web OAuth Client ID إلى متغيرات Codemagic ثم أعد البناء.'
