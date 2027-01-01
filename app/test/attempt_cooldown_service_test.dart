@@ -12,7 +12,7 @@ void main() {
   });
 
   group('Attempt cooldown service', () {
-    test('two failed actions start a 30-second level cooldown', () async {
+    test('two failed actions start a 10-second level cooldown', () async {
     final service = AttemptCooldownService.instance;
 
     // ignore: avoid_print
@@ -31,13 +31,13 @@ void main() {
     );
     // ignore: avoid_print
     print('[attempt-cooldown] second register complete');
-    expect(second, 30);
+    expect(second, 10);
 
     final remaining = await service.remainingSeconds(
       playerId: 'guest',
       levelId: 'level-1',
     );
-    expect(remaining, inInclusiveRange(1, 30));
+    expect(remaining, inInclusiveRange(1, 10));
     }, timeout: const Timeout(Duration(minutes: 2)));
 
     test('cooldown state is isolated by player and level', () async {
@@ -81,14 +81,14 @@ void main() {
       playerId: 'player-a',
       levelId: 'level-queue',
     );
-    expect(second.remainingSeconds, 30);
+    expect(second.remainingSeconds, 10);
     expect(second.requestId, isNot(first.requestId));
   
     final blocked = await service.registerMistakeWithReceipt(
       playerId: 'player-a',
       levelId: 'level-queue',
     );
-    expect(blocked.remainingSeconds, inInclusiveRange(1, 30));
+    expect(blocked.remainingSeconds, inInclusiveRange(1, 10));
     expect(blocked.requestId, isNull);
   
     var pending = await service.pendingEventsFor('player-a');
