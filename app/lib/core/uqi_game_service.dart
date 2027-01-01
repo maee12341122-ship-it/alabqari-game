@@ -14,8 +14,11 @@ class UqiGameService {
   static const _url = 'https://tvcxlktwbfcprbiyvink.supabase.co';
   static const _publishableKey = 'sb_publishable_cqPrRDVATeYXdu57-hIV1Q_b5Tw3usy';
 
-  static final SupabaseClient _supabase =
-      SupabaseClient(_url, _publishableKey);
+  static final SupabaseClient _supabase = SupabaseClient(
+    _url,
+    _publishableKey,
+    authOptions: const AuthClientOptions(autoRefreshToken: false),
+  );
   static final UqiClient client = UqiClient(supabase: _supabase);
 
   // A separate key keeps UQI identity isolated from the game's own Supabase
