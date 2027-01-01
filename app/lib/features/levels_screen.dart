@@ -603,13 +603,15 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     messenger?.hideCurrentSnackBar();
     if (nextLevel != null) {
       Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => GameScreen(
-          level: nextLevel,
-          worldLevels: widget.worldLevels,
-          friendChallengeId: widget.friendChallengeId,
-          dailyChallengeId: widget.dailyChallengeId,
-          tournamentRoundId: widget.tournamentRoundId,
-        ),
+        builder: (_) => nextLevel.content['kind'] == 'uqi'
+            ? UqiGameScreen(level: nextLevel)
+            : GameScreen(
+                level: nextLevel,
+                worldLevels: widget.worldLevels,
+                friendChallengeId: widget.friendChallengeId,
+                dailyChallengeId: widget.dailyChallengeId,
+                tournamentRoundId: widget.tournamentRoundId,
+              ),
       ));
     } else {
       Navigator.of(context).pop();
