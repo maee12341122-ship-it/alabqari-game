@@ -266,6 +266,43 @@ class EngagementApi {
         'p_request_id': requestId,
       }, accessToken));
 
+
+  Future<String> tournamentInviteCode({
+    required String playerId,
+    required String tournamentId,
+    required String accessToken,
+  }) async {
+    final value = await _rpc('alabqari_get_tournament_invite_code', {
+      'p_player_id': playerId,
+      'p_tournament_id': tournamentId,
+    }, accessToken);
+    final code = value?.toString().trim().toUpperCase() ?? '';
+    if (!RegExp(r'^[A-F0-9]{10}
+    // Supabase.instance.client is shared application state; do not close it.
+  }
+}
+).hasMatch(code)) {
+      throw const FormatException('تعذر قراءة رمز دعوة البطولة.');
+    }
+    return code;
+  }
+
+  Future<Map<String, dynamic>> joinTournamentByCode({
+    required String playerId,
+    required String inviteCode,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_join_tournament_by_code', {
+        'p_player_id': playerId,
+        'p_invite_code': inviteCode.trim().toUpperCase(),
+      }, accessToken));
+
+  Future<Map<String, dynamic>> seasonLeagueSnapshot({
+    required String playerId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_season_league_snapshot', {
+        'p_player_id': playerId,
+      }, accessToken));
+
   void close() {
     // Supabase.instance.client is shared application state; do not close it.
   }
