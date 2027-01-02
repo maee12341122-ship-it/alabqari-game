@@ -231,6 +231,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       'outgoingFriendRequests': <dynamic>[],
       'friendCode': null,
       'tournaments': <dynamic>[],
+      'seasonLeague': null,
       'ownedProductIds': <String>[],
       'publishedLevels': <dynamic>[],
       'worldPairRewards': <dynamic>[],
@@ -253,6 +254,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       'notifications': <dynamic>[],
       'friendChallenges': <dynamic>[],
       'tournaments': <dynamic>[],
+      'seasonLeague': null,
       'ownedProductIds': <String>[],
       'publishedLevels': allLevels.map((item) => {
         'id': item.id,
@@ -293,7 +295,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             'leaderboard', 'season', 'playerRank', 'products',
             'activeCosmeticKey', 'activeCosmetics', 'worldPairRewards', 'notifications',
             'friendChallenges', 'friends', 'incomingFriendRequests',
-            'outgoingFriendRequests', 'friendCode', 'tournaments', 'ownedProductIds',
+            'outgoingFriendRequests', 'friendCode', 'tournaments', 'ownedProductIds', 'seasonLeague',
           ]) {
             if (cached[key] != null) localSnapshot[key] = cached[key];
           }
@@ -412,6 +414,16 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           } catch (_) {
             partial = true;
             data['tournaments'] = cached?['tournaments'] ?? [];
+          }
+        }(),
+        () async {
+          try {
+            data['seasonLeague'] = await _api.seasonLeagueSnapshot(
+              playerId: _playerId!, accessToken: _token!,
+            );
+          } catch (_) {
+            partial = true;
+            data['seasonLeague'] = cached?['seasonLeague'] ?? {};
           }
         }(),
       ]);
@@ -1005,12 +1017,19 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     required String title,
     required String rank,
     int? points,
+    String? leagueLabel,
+    int? completedLevels,
   }) async {
-    final details = points == null
-        ? 'ترتيبي الحالي: $rank.'
-        : 'ترتيبي: $rank · نقاطي: $points · الدوري: ${_seasonLeagueName(points)}.';
-    final message = 'أنا أشارك في $title داخل عالم العبقري! 🏆\n'
-        '$details\n'
+    final details = [
+      'ترتيبي: $rank',
+      if (points != null) '$points نقطة',
+      if (leagueLabel != null) 'الدوري: $leagueLabel',
+      if (completedLevels != null) '$completedLevels مرحلة مكتملة',
+      if (points == null && leagueLabel == null && completedLevels == null)
+        'لم تدخل القائمة بعد',
+    ].join(' · ');
+    final message = 'أنا أشارك في $title داخل عالم العبقري! 🏆\\n'
+        '$details\\n'
         'اربط حسابك، ونافسني في مركز التحديات ثم افتح تبويب المتصدرين.';
     await Clipboard.setData(ClipboardData(text: message));
     if (!mounted) return;
@@ -1019,7 +1038,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
   }
 
-  Future<void> _copyFriendChallengeInvite(String code, String label) async {
+    Future<void> _copyFriendChallengeInvite(String code, String label) async {  Future<void> _copyFriendChallengeInvite(String code, String label) async {
     final message = 'تحدّاني في عالم العبقري! 🧩\n'
         'نوع التحدي: $label\n'
         'رمز الدعوة: $code\n'
@@ -1036,6 +1055,29 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       (_snapshot?['leaderboard'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
     );
     final season = _snapshot?['season'];
+    final rawSeasonLeague = _snapshot?['seasonLeague'];
+    final seasonLeague = rawSeasonLeague is Map
+        ? Map<String, dynamic>.from(rawSeasonLeague)
+        : <String, dynamic>{};
+    final seasonPlayer = seasonLeague['player'] is Map
+        ? Map<String, dynamic>.from(seasonLeague['player'] as Map)
+        : <String, dynamic>{};
+    final seasonMeta = seasonLeague['season'] is Map
+        ? Map<String, dynamic>.from(seasonLeague['season'] as Map)
+        : <String, dynamic>{};
+    final seasonRows = (seasonLeague['leaderboard'] as List? ?? [])
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList(growable: false);
+    final hasSeasonLeague = seasonPlayer.isNotEmpty;
+    final leagueKey = seasonPlayer['league']?.toString() ?? '';
+    final serverLeagueTitle = switch (leagueKey) {
+      'silver' => 'الفضي',
+      'gold' => 'الذهبي',
+      'platinum' => 'البلاتيني',
+      'diamond' => 'الماسي',
+      _ => 'البرونزي',
+    };
     Map<String, dynamic>? myRow;
     for (final row in rows) {
       if (row['isCurrentPlayer'] == true) {
@@ -1043,25 +1085,43 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         break;
       }
     }
-    final seasonTitle = season is Map
-        ? season['title_ar']?.toString() ?? 'الموسم الحالي'
-        : 'الموسم الحالي';
-    final rank = _snapshot?['playerRank']?.toString() ?? 'لم تدخل القائمة بعد';
-    final points = (myRow?['score'] as num?)?.toInt();
-    final next = points == null ? 0 : _nextSeasonLeaguePoints(points);
-    final currentFloor = points == null || points < 250
-        ? 0
-        : points < 750
-            ? 250
-            : points < 1500
-                ? 750
-                : points < 3000
-                    ? 1500
-                    : 3000;
-    final progress = points == null || next == currentFloor
-        ? 1.0
-        : ((points - currentFloor) / (next - currentFloor)).clamp(0.0, 1.0).toDouble();
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    final seasonTitle = seasonMeta['title_ar']?.toString() ??
+        (season is Map ? season['title_ar']?.toString() ?? 'الموسم الحالي' : 'الموسم الحالي');
+    final rank = hasSeasonLeague && seasonPlayer['rank_position'] != null
+        ? '#${seasonPlayer['rank_position']}'
+        : _snapshot?['playerRank']?.toString() ?? 'لم تدخل القائمة بعد';
+    final points = hasSeasonLeague
+        ? (seasonPlayer['score_points'] as num?)?.toInt()
+        : (myRow?['score'] as num?)?.toInt();
+    final completedLevels = (seasonPlayer['completed_levels'] as num?)?.toInt() ?? 0;
+    final nextLevelTarget = hasSeasonLeague
+        ? (seasonPlayer['next_league_levels'] as num?)?.toInt() ?? 0
+        : 0;
+    final levelsToNext = hasSeasonLeague
+        ? (seasonPlayer['levels_to_next'] as num?)?.toInt() ?? 0
+        : 0;
+    final leagueLabel = hasSeasonLeague
+        ? serverLeagueTitle
+        : points == null ? null : _seasonLeagueName(points);
+    final next = hasSeasonLeague
+        ? nextLevelTarget
+        : points == null ? 0 : _nextSeasonLeaguePoints(points);
+    final currentFloor = hasSeasonLeague
+        ? completedLevels >= 50 ? 50
+            : completedLevels >= 20 ? 20
+            : completedLevels >= 5 ? 5 : 0
+        : points == null || points < 250 ? 0
+            : points < 750 ? 250
+            : points < 1500 ? 750
+            : points < 3000 ? 1500 : 3000;
+    final progress = hasSeasonLeague
+        ? next == 0 ? 1.0
+            : ((completedLevels - currentFloor) / (next - currentFloor))
+                .clamp(0.0, 1.0).toDouble()
+        : points == null || next == currentFloor ? 1.0
+            : ((points - currentFloor) / (next - currentFloor))
+                .clamp(0.0, 1.0).toDouble();
+    return ListView(padding: const EdgeInsets.all(16), children: [    return ListView(padding: const EdgeInsets.all(16), children: [
       Card(
         color: const Color(0xFF171F3D),
         child: Padding(
@@ -1073,14 +1133,22 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
             if (points != null) ...[
               const SizedBox(height: 10),
               Row(children: [
-                Expanded(child: Text('الدوري ${_seasonLeagueName(points)}', style: const TextStyle(color: AbqariColors.gold, fontWeight: FontWeight.w900))),
-                Text('$points نقطة', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                Expanded(child: Text('الدوري $leagueLabel', style: const TextStyle(color: AbqariColors.gold, fontWeight: FontWeight.w900))),
+                Text(hasSeasonLeague
+                    ? '$points نقطة · $completedLevels مرحلة'
+                    : '$points نقطة',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
               ]),
-              if (next > points) ...[
+              if (hasSeasonLeague && next > 0) ...[
                 const SizedBox(height: 8),
                 LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: Colors.white24, color: AbqariColors.turquoise),
                 const SizedBox(height: 5),
-                Text('باقي ${next - points} نقطة للدوري التالي', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                Text('باقي $levelsToNext مراحل للدوري التالي', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              ] else if (!hasSeasonLeague && next > (points ?? 0)) ...[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: Colors.white24, color: AbqariColors.turquoise),
+                const SizedBox(height: 5),
+                Text('باقي ${next - (points ?? 0)} نقطة للدوري التالي', style: const TextStyle(color: Colors.white70, fontSize: 11)),
               ] else
                 const Padding(
                   padding: EdgeInsets.only(top: 6),
@@ -1097,6 +1165,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                 title: seasonTitle,
                 rank: rank,
                 points: points,
+                leagueLabel: leagueLabel,
+                completedLevels: hasSeasonLeague ? completedLevels : null,
               ),
               icon: const Icon(Icons.share_rounded),
               label: const Text('مشاركة بطاقة الموسم'),
@@ -1105,6 +1175,31 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
           ]),
         ),
       ),
+      if (seasonRows.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        const Padding(
+          padding: EdgeInsetsDirectional.only(start: 4, bottom: 6),
+          child: Text('أفضل المتنافسين في الموسم', style: TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+        ),
+        ...seasonRows.take(3).map((row) => Card(
+          child: ListTile(
+            dense: true,
+            leading: CircleAvatar(
+              radius: 14,
+              child: Text('${row['rank_position'] ?? '—'}'),
+            ),
+            title: Text(row['display_name']?.toString() ?? 'لاعب'),
+            subtitle: Text('الدوري ${switch (row['league']) {
+              'silver' => 'الفضي',
+              'gold' => 'الذهبي',
+              'platinum' => 'البلاتيني',
+              'diamond' => 'الماسي',
+              _ => 'البرونزي',
+            }}'),
+            trailing: Text('${row['score_points'] ?? 0} نقطة'),
+          ),
+        )),
+      ],
       const SizedBox(height: 10),
       if (rows.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_offlineSnapshot ? 'لوحة المتصدرين تحتاج اتصالاً بالإنترنت.' : 'ابدأ اللعب لتدخل لوحة المتصدرين.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted)))),
       ...rows.map((row) => Card(
@@ -1609,6 +1704,92 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
   }
 
+  Future<void> _shareTournamentInvite(Map<String, dynamic> tournament) async {
+    if (!_onlineActionsAvailable || _playerId == null || _token == null) {
+      _showFriendAccessInfo();
+      return;
+    }
+    final tournamentId = tournament['id']?.toString() ?? '';
+    if (tournamentId.isEmpty) return;
+    try {
+      final code = await _api.tournamentInviteCode(
+        playerId: _playerId!,
+        tournamentId: tournamentId,
+        accessToken: _token!,
+      );
+      final title = tournament['title']?.toString() ?? 'بطولة عالم العبقري';
+      final invite = 'دعوة للمشاركة في $title على عالم العبقري 🏆\\n'
+          'رمز الانضمام: $code\\n'
+          'افتح مركز التحديات ثم البطولات واختر الانضمام برمز الدعوة.';
+      await Clipboard.setData(ClipboardData(text: invite));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم نسخ رمز دعوة البطولة لمشاركته مع أصدقائك.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('رمز الدعوة متاح للمشاركين المسجلين فقط، أو أن التسجيل انتهى.')),
+      );
+    }
+  }
+
+  Future<void> _joinTournamentByCode() async {
+    if (!_onlineActionsAvailable || _playerId == null || _token == null) {
+      _showFriendAccessInfo();
+      return;
+    }
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('الانضمام إلى بطولة برمز دعوة'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.characters,
+          maxLength: 10,
+          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[A-Fa-f0-9]'))],
+          decoration: const InputDecoration(labelText: 'رمز الدعوة'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim().toUpperCase()),
+            child: const Text('انضمام'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || code.isEmpty) return;
+    if (!RegExp(r'^[A-F0-9]{10}$').hasMatch(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('أدخل رمزاً صحيحاً مكوّناً من 10 أحرف وأرقام.')),
+      );
+      return;
+    }
+    try {
+      await _api.joinTournamentByCode(
+        playerId: _playerId!,
+        inviteCode: code,
+        accessToken: _token!,
+      );
+      await _load();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم الانضمام إلى البطولة بنجاح.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('رمز البطولة غير صالح أو انتهت فترة التسجيل.')),
+      );
+    }
+  }
+
   Future<void> _joinTournament(String tournamentId) async {
     unawaited(AppFeedback.tap());
     if (_playerId == null || _token == null) return;
@@ -1642,8 +1823,16 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     if (tournaments.isEmpty) {
       return RefreshIndicator(
         onRefresh: _load,
-        child: ListView(padding: const EdgeInsets.all(24), children: const [
-          Card(child: Padding(
+        child: ListView(padding: const EdgeInsets.all(24), children: [
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _onlineActionsAvailable ? _joinTournamentByCode : null,
+              icon: const Icon(Icons.vpn_key_rounded),
+              label: const Text('الانضمام إلى بطولة برمز دعوة'),
+            ),
+          ),
+          const Card(child: Padding(
             padding: EdgeInsets.all(18),
             child: Text(
               'لا توجد بطولة منشورة حالياً. ستظهر هنا البطولات ومواعيد جولاتها عند نشرها من لوحة الإدارة.',
@@ -1659,6 +1848,14 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _onlineActionsAvailable ? _joinTournamentByCode : null,
+              icon: const Icon(Icons.vpn_key_rounded),
+              label: const Text('الانضمام إلى بطولة برمز دعوة'),
+            ),
+          ),
           const Card(child: Padding(
             padding: EdgeInsets.all(14),
             child: Text(
@@ -1732,6 +1929,17 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     if (joined) ...[
                       Text('نقاطك: ${tournament['totalScore'] ?? 0}  ·  النجوم: ${tournament['totalStars'] ?? 0}  ·  الجولات: ${tournament['roundsCompleted'] ?? 0}',
                         style: const TextStyle(fontWeight: FontWeight.w800, color: AbqariColors.purple)),
+                      const SizedBox(height: 5),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _onlineActionsAvailable
+                              ? () => _shareTournamentInvite(tournament)
+                              : null,
+                          icon: const Icon(Icons.key_rounded),
+                          label: const Text('مشاركة رمز دعوة خاص بالبطولة'),
+                        ),
+                      ),
                       const SizedBox(height: 8),
                       if (currentRound != null && playableLevel != null)
                         SizedBox(width: double.infinity, child: FilledButton.icon(
