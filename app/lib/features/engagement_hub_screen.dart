@@ -1004,16 +1004,27 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       (_snapshot?['leaderboard'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
     );
     final season = _snapshot?['season'];
-    final seasonLeague = Map<String, dynamic>.from(_snapshot?['seasonLeague'] as Map? ?? {});
-    final seasonPlayer = Map<String, dynamic>.from(seasonLeague['player'] as Map? ?? {});
-    final seasonTitle = Map<String, dynamic>.from(seasonLeague['season'] as Map? ?? {});
-    final leagueKey = seasonPlayer['league']?.toString() ?? 'bronze';
+    final seasonLeague = Map<String, dynamic>.from(
+      _snapshot?['seasonLeague'] as Map<String, dynamic>? ?? <String, dynamic>{},
+    );
+    final hasSeasonLeague = seasonLeague.isNotEmpty;
+    final seasonPlayer = Map<String, dynamic>.from(
+      seasonLeague['player'] as Map<String, dynamic>? ?? <String, dynamic>{},
+    );
+    final seasonTitle = Map<String, dynamic>.from(
+      seasonLeague['season'] as Map<String, dynamic>? ?? <String, dynamic>{},
+    );
+    final seasonRows = List<Map<String, dynamic>>.from(
+      (seasonLeague['leaderboard'] as List? ?? [])
+          .whereType<Map<String, dynamic>>(),
+    );
+    final leagueKey = seasonPlayer['league']?.toString() ?? '';
     final leagueTitle = switch (leagueKey) {
       'silver' => 'الفضي',
       'gold' => 'الذهبي',
       'platinum' => 'البلاتيني',
       'diamond' => 'الماسي',
-      _ => 'البرونزي',
+      _ => hasSeasonLeague ? 'البرونزي' : 'غير متاح',
     };
     final completedInSeason = (seasonPlayer['completed_levels'] as num?)?.toInt() ?? 0;
     final nextLeague = (seasonPlayer['next_league_levels'] as num?)?.toInt() ?? 0;
@@ -1043,28 +1054,46 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                   (season is Map ? season['title_ar']?.toString() ?? 'الموسم الحالي' : 'الموسم الحالي'),
                 style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy),
               )),
-              Text('الدوري $leagueTitle',
+              Text(hasSeasonLeague ? 'الدوري $leagueTitle' : 'الموسم غير متصل',
                 style: const TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
             ]),
             const SizedBox(height: 8),
             Row(children: [
-              Expanded(child: Text('$seasonScore نقطة موسمية · $completedInSeason مرحلة',
+              Expanded(child: Text(hasSeasonLeague
+                  ? '$seasonScore نقطة موسمية · $completedInSeason مرحلة'
+                  : 'اتصل بالإنترنت لعرض نقاط الموسم والدوري',
                 style: const TextStyle(color: AbqariColors.navy, fontWeight: FontWeight.w800))),
-              Text(seasonRank == null ? '—' : '#$seasonRank',
+              Text(!hasSeasonLeague || seasonRank == null ? '—' : '#$seasonRank',
                 style: const TextStyle(color: AbqariColors.purple, fontSize: 18, fontWeight: FontWeight.w900)),
             ]),
-            if (nextLeague > 0) ...[
+            if (hasSeasonLeague && nextLeague > 0) ...[
               const SizedBox(height: 10),
               LinearProgressIndicator(value: leagueProgress, minHeight: 8),
               const SizedBox(height: 5),
               Text('أكمل $toNext مراحل للانتقال إلى الدوري التالي',
                 style: const TextStyle(color: AbqariColors.muted, fontSize: 12)),
-            ] else
+            ] else if (hasSeasonLeague)
               const Padding(
                 padding: EdgeInsets.only(top: 7),
                 child: Text('وصلت إلى أعلى دوري لهذا الموسم.',
                   style: TextStyle(color: AbqariColors.purple, fontWeight: FontWeight.w900)),
               ),
+            if (seasonRows.isNotEmpty) ...[
+              const Divider(height: 22),
+              const Text('أفضل المتنافسين في الموسم',
+                style: TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.navy)),
+              ...seasonRows.take(3).map((row) => ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  radius: 14,
+                  child: Text('${row['rank_position'] ?? '—'}'),
+                ),
+                title: Text(row['display_name']?.toString() ?? 'لاعب'),
+                subtitle: Text('الدوري ${row['league'] == 'diamond' ? 'الماسي' : row['league'] == 'platinum' ? 'البلاتيني' : row['league'] == 'gold' ? 'الذهبي' : row['league'] == 'silver' ? 'الفضي' : 'البرونزي'}'),
+                trailing: Text('${row['score_points'] ?? 0} نقطة'),
+              )),
+            ],
           ]),
         ),
       ),
