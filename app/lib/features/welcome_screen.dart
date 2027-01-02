@@ -117,7 +117,7 @@ class WelcomeScreen extends StatelessWidget {
   void _openAccount(BuildContext context) {
     unawaited(AppFeedback.tap());
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AccountScreen(autoStartGoogleSignIn: true)),
+      MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
     );
   }
 
@@ -225,12 +225,12 @@ class WelcomeScreen extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         icon: const Icon(Icons.login_rounded),
-                        label: const Text('تسجيل الدخول باستخدام Google', style: TextStyle(fontWeight: FontWeight.w800)),
+                        label: const Text('تسجيل الدخول أو إنشاء حساب', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'تقدم الضيف يُحفظ على هذا الجهاز، ويمكنك ربطه بحساب لاحقاً.',
+                      'تقدم الضيف يُحفظ على هذا الجهاز، ويمكنك ربطه بالبريد أو بحساب Google لاحقاً.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 11, height: 1.4),
                     ),
