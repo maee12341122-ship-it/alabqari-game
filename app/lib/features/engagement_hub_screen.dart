@@ -1009,8 +1009,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final details = points == null
         ? 'ترتيبي الحالي: $rank.'
         : 'ترتيبي: $rank · نقاطي: $points · الدوري: ${_seasonLeagueName(points)}.';
-    final message = 'أنا أشارك في $title داخل عالم العبقري! 🏆\\n'
-        '$details\\n'
+    final message = 'أنا أشارك في $title داخل عالم العبقري! 🏆\n'
+        '$details\n'
         'اربط حسابك، ونافسني في مركز التحديات ثم افتح تبويب المتصدرين.';
     await Clipboard.setData(ClipboardData(text: message));
     if (!mounted) return;
@@ -1020,9 +1020,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
   }
 
   Future<void> _copyFriendChallengeInvite(String code, String label) async {
-    final message = 'تحدّاني في عالم العبقري! 🧩\\n'
-        'نوع التحدي: $label\\n'
-        'رمز الدعوة: $code\\n'
+    final message = 'تحدّاني في عالم العبقري! 🧩\n'
+        'نوع التحدي: $label\n'
+        'رمز الدعوة: $code\n'
         'افتح مركز التحديات > الأصدقاء > الانضمام برمز دعوة.';
     await Clipboard.setData(ClipboardData(text: message));
     if (!mounted) return;
@@ -1584,9 +1584,9 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     final title = tournament['title']?.toString() ?? 'بطولة العبقري';
     final startsAt = tournament['startsAt']?.toString() ?? 'يُعلن داخل التطبيق';
     final endsAt = tournament['endsAt']?.toString() ?? 'يُعلن داخل التطبيق';
-    final message = 'انضم إليّ في بطولة $title داخل عالم العبقري! 🏆\\n'
-        'البداية: $startsAt\\n'
-        'النهاية: $endsAt\\n'
+    final message = 'انضم إليّ في بطولة $title داخل عالم العبقري! 🏆\n'
+        'البداية: $startsAt\n'
+        'النهاية: $endsAt\n'
         'افتح مركز التحديات > البطولات، واختر البطولة ثم سجّل للمشاركة.';
     await Clipboard.setData(ClipboardData(text: message));
     if (!mounted) return;
