@@ -1028,8 +1028,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       if (points == null && leagueLabel == null && completedLevels == null)
         'لم تدخل القائمة بعد',
     ].join(' · ');
-    final message = 'أنا أشارك في $title داخل عالم العبقري! 🏆\\n'
-        '$details\\n'
+    final message = 'أنا أشارك في $title داخل عالم العبقري! 🏆\n'
+        '$details\n'
         'اربط حسابك، ونافسني في مركز التحديات ثم افتح تبويب المتصدرين.';
     await Clipboard.setData(ClipboardData(text: message));
     if (!mounted) return;
@@ -1718,8 +1718,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         accessToken: _token!,
       );
       final title = tournament['title']?.toString() ?? 'بطولة عالم العبقري';
-      final invite = 'دعوة للمشاركة في $title على عالم العبقري 🏆\\n'
-          'رمز الانضمام: $code\\n'
+      final invite = 'دعوة للمشاركة في $title على عالم العبقري 🏆\n'
+          'رمز الانضمام: $code\n'
           'افتح مركز التحديات ثم البطولات واختر الانضمام برمز الدعوة.';
       await Clipboard.setData(ClipboardData(text: invite));
       if (!mounted) return;
