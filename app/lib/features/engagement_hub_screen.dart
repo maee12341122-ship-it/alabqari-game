@@ -1304,6 +1304,20 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     }
   }
 
+  Future<void> _copyFriendCodeInvite() async {
+    final code = _snapshot?['friendCode']?.toString().trim();
+    if (code == null || code.isEmpty) return;
+    final message = 'أضفني صديقاً في عالم العبقري! 🌟\\n'
+        'رمز الصديق: $code\\n'
+        'افتح مركز التحديات > الأصدقاء > إضافة صديق، ثم أدخل الرمز.\\n'
+        'بعد قبول الطلب نستطيع إنشاء تحديات المراحل والعوالم معاً.';
+    await Clipboard.setData(ClipboardData(text: message));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم نسخ دعوة الصداقة كاملة؛ أرسلها لصديقك.')),
+    );
+  }
+
   Future<void> _addFriendByCode() async {
     if (!_onlineActionsAvailable) {
       _showFriendAccessInfo();
@@ -1427,7 +1441,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
               IconButton(
                 tooltip: 'نسخ الرمز',
                 onPressed: (_snapshot?['friendCode']?.toString().isNotEmpty ?? false)
-                    ? () => Clipboard.setData(ClipboardData(text: _snapshot!['friendCode'].toString()))
+                    ? _copyFriendCodeInvite
                     : null,
                 icon: const Icon(Icons.copy_rounded),
               ),
