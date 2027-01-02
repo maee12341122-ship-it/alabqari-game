@@ -1580,6 +1580,21 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
   }
 
+  Future<void> _shareTournament(Map<String, dynamic> tournament) async {
+    final title = tournament['title']?.toString() ?? 'بطولة العبقري';
+    final startsAt = tournament['startsAt']?.toString() ?? 'يُعلن داخل التطبيق';
+    final endsAt = tournament['endsAt']?.toString() ?? 'يُعلن داخل التطبيق';
+    final message = 'انضم إليّ في بطولة $title داخل عالم العبقري! 🏆\\n'
+        'البداية: $startsAt\\n'
+        'النهاية: $endsAt\\n'
+        'افتح مركز التحديات > البطولات، واختر البطولة ثم سجّل للمشاركة.';
+    await Clipboard.setData(ClipboardData(text: message));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم نسخ دعوة البطولة لمشاركتها مع أصحابك.')),
+    );
+  }
+
   Future<void> _joinTournament(String tournamentId) async {
     unawaited(AppFeedback.tap());
     if (_playerId == null || _token == null) return;
@@ -1682,7 +1697,16 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     const SizedBox(height: 9),
                     Text('تبدأ: ${tournament['startsAt'] ?? 'لم تحدد'}', style: const TextStyle(fontSize: 11, color: AbqariColors.muted)),
                     Text('تنتهي: ${tournament['endsAt'] ?? 'لم تحدد'}', style: const TextStyle(fontSize: 11, color: AbqariColors.muted)),
-                    const SizedBox(height: 9),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        onPressed: () => _shareTournament(tournament),
+                        icon: const Icon(Icons.share_rounded, size: 17),
+                        label: const Text('مشاركة دعوة البطولة'),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
                     if (!joined && registrationOpen)
                       SizedBox(width: double.infinity, child: FilledButton.icon(
                         onPressed: id.isEmpty || !_onlineActionsAvailable ? null : () => _joinTournament(id),
