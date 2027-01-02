@@ -204,7 +204,29 @@ class EngagementApi {
       'p_tournament_id': tournamentId,
     }, accessToken);
     final code = value?.toString().trim() ?? '';
-    if (!RegExp(r'^[A-F0-9]{10}  Future<Map<String, dynamic>> unlockThirdHint({
+    const allowed = '0123456789ABCDEF';
+    if (code.length != 10 || code.split('').any((char) => !allowed.contains(char))) {
+      throw const FormatException('تعذر قراءة رمز دعوة البطولة.');
+    }
+    return code;
+  }
+
+  Future<Map<String, dynamic>> joinTournamentByCode({
+    required String playerId,
+    required String inviteCode,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_join_tournament_by_code', {
+        'p_player_id': playerId,
+        'p_invite_code': inviteCode.trim().toUpperCase(),
+      }, accessToken));
+
+  Future<Map<String, dynamic>> seasonLeagueSnapshot({
+    required String playerId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_season_league_snapshot', {
+        'p_player_id': playerId,
+      }, accessToken));
+  Future<Map<String, dynamic>> unlockThirdHint({
     required String playerId,
     required String levelId,
     required String accessToken,
