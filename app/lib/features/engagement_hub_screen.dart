@@ -988,19 +988,123 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     }).toList());
   }
 
+  String _seasonLeagueName(int points) => points >= 3000
+      ? 'الماسي'
+      : points >= 1500
+          ? 'البلاتيني'
+          : points >= 750
+              ? 'الذهبي'
+              : points >= 250
+                  ? 'الفضي'
+                  : 'البرونزي';
+
+  int _nextSeasonLeaguePoints(int points) =>
+      points < 250 ? 250 : points < 750 ? 750 : points < 1500 ? 1500 : points < 3000 ? 3000 : points;
+
+  Future<void> _shareSeasonStanding({
+    required String title,
+    required String rank,
+    int? points,
+  }) async {
+    final details = points == null
+        ? 'ترتيبي الحالي: $rank.'
+        : 'ترتيبي: $rank · نقاطي: $points · الدوري: ${_seasonLeagueName(points)}.';
+    final message = 'أنا أشارك في $title داخل عالم العبقري! 🏆\\n'
+        '$details\\n'
+        'اربط حسابك، ونافسني في مركز التحديات ثم افتح تبويب المتصدرين.';
+    await Clipboard.setData(ClipboardData(text: message));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم نسخ بطاقة الموسم لتشاركها مع أصحابك.')),
+    );
+  }
+
+  Future<void> _copyFriendChallengeInvite(String code, String label) async {
+    final message = 'تحدّاني في عالم العبقري! 🧩\\n'
+        'نوع التحدي: $label\\n'
+        'رمز الدعوة: $code\\n'
+        'افتح مركز التحديات > الأصدقاء > الانضمام برمز دعوة.';
+    await Clipboard.setData(ClipboardData(text: message));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم نسخ دعوة التحدي كاملة؛ أرسلها لصديقك.')),
+    );
+  }
+
   Widget _leaderboardTab() {
     final rows = List<Map<String, dynamic>>.from(
       (_snapshot?['leaderboard'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
     );
     final season = _snapshot?['season'];
+    Map<String, dynamic>? myRow;
+    for (final row in rows) {
+      if (row['isCurrentPlayer'] == true) {
+        myRow = row;
+        break;
+      }
+    }
+    final seasonTitle = season is Map
+        ? season['title_ar']?.toString() ?? 'الموسم الحالي'
+        : 'الموسم الحالي';
+    final rank = _snapshot?['playerRank']?.toString() ?? 'لم تدخل القائمة بعد';
+    final points = (myRow?['score'] as num?)?.toInt();
+    final next = points == null ? 0 : _nextSeasonLeaguePoints(points);
+    final currentFloor = points == null || points < 250
+        ? 0
+        : points < 750
+            ? 250
+            : points < 1500
+                ? 750
+                : points < 3000
+                    ? 1500
+                    : 3000;
+    final progress = points == null || next == currentFloor
+        ? 1.0
+        : ((points - currentFloor) / (next - currentFloor)).clamp(0.0, 1.0).toDouble();
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Card(child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(season is Map ? season['title_ar']?.toString() ?? 'الموسم الحالي' : 'الموسم الحالي', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: AbqariColors.navy)),
-          Text('ترتيبك: ${_snapshot?['playerRank'] ?? 'لم تدخل القائمة بعد'}', style: const TextStyle(color: AbqariColors.muted)),
-        ]),
-      )),
+      Card(
+        color: const Color(0xFF171F3D),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(seasonTitle, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Colors.white)),
+            const SizedBox(height: 6),
+            Text('ترتيبك: $rank', style: const TextStyle(color: Colors.white70)),
+            if (points != null) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                Expanded(child: Text('الدوري ${_seasonLeagueName(points)}', style: const TextStyle(color: AbqariColors.gold, fontWeight: FontWeight.w900))),
+                Text('$points نقطة', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+              ]),
+              if (next > points) ...[
+                const SizedBox(height: 8),
+                LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: Colors.white24, color: AbqariColors.turquoise),
+                const SizedBox(height: 5),
+                Text('باقي ${next - points} نقطة للدوري التالي', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              ] else
+                const Padding(
+                  padding: EdgeInsets.only(top: 6),
+                  child: Text('وصلت إلى أعلى دوري في الموسم الحالي.', style: TextStyle(color: AbqariColors.gold, fontWeight: FontWeight.w800)),
+                ),
+            ] else
+              const Padding(
+                padding: EdgeInsets.only(top: 7),
+                child: Text('أكمل تحديًا معتمدًا لتظهر نقاطك ودرجتك في الدوري.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () => _shareSeasonStanding(
+                title: seasonTitle,
+                rank: rank,
+                points: points,
+              ),
+              icon: const Icon(Icons.share_rounded),
+              label: const Text('مشاركة بطاقة الموسم'),
+              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+            ),
+          ]),
+        ),
+      ),
       const SizedBox(height: 10),
       if (rows.isEmpty) Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_offlineSnapshot ? 'لوحة المتصدرين تحتاج اتصالاً بالإنترنت.' : 'ابدأ اللعب لتدخل لوحة المتصدرين.', textAlign: TextAlign.center, style: const TextStyle(color: AbqariColors.muted)))),
       ...rows.map((row) => Card(
@@ -1436,7 +1540,10 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
                     Row(children: [
                       SelectableText('الرمز: $invite', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.purple)),
                       IconButton(
-                        onPressed: () => Clipboard.setData(ClipboardData(text: invite)),
+                        onPressed: () => _copyFriendChallengeInvite(
+                          invite,
+                          scope == 'world' ? (challenge['worldTitle']?.toString() ?? 'عالم كامل') : (challenge['levelTitle']?.toString() ?? 'مرحلة واحدة'),
+                        ),
                         icon: const Icon(Icons.copy_rounded, size: 18),
                         tooltip: 'نسخ الرمز',
                       ),
