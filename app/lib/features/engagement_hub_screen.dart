@@ -1196,8 +1196,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       final challenge = Map<String, dynamic>.from(response['challenge'] as Map);
       final code = challenge['invite_code']?.toString() ?? '';
       if (code.isNotEmpty) {
-        final inviteText = 'دعوة لتحدي في العبقري الصغير!\\n'
-            'رمز التحدي: $code\\n'
+        final inviteText = 'دعوة لتحدي في العبقري الصغير!\n'
+            'رمز التحدي: $code\n'
             'افتح مركز التحديات ثم اختر «الانضمام برمز دعوة».';
         await Clipboard.setData(ClipboardData(text: inviteText));
       }
@@ -1584,8 +1584,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         accessToken: _token!,
       );
       final title = tournament['title']?.toString() ?? 'بطولة العبقري الصغير';
-      final invite = 'دعوة للمشاركة في $title على العبقري الصغير\\n'
-          'رمز الانضمام: $code\\n'
+      final invite = 'دعوة للمشاركة في $title على العبقري الصغير\n'
+          'رمز الانضمام: $code\n'
           'افتح مركز التحديات ثم صفحة البطولات، واختر الانضمام برمز الدعوة.';
       await Clipboard.setData(ClipboardData(text: invite));
       if (!mounted) return;
