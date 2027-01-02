@@ -1991,3 +1991,211 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
       ),
     );
   }
+
+  Widget _worldRewardsTab() {
+    final rewards = List<Map<String, dynamic>>.from(
+      (_snapshot?['worldPairRewards'] as List? ?? [])
+          .map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    if (rewards.isEmpty) {
+      return const Center(child: Text('ستظهر مكافآت العالمين هنا بعد تحديث بيانات الحساب.'));
+    }
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Text(
+        'أكمل جميع مراحل كل عالمين لتحصل على مكافأة مجانية مضمونة. لا تعتمد المكافآت على الشراء أو الحظ.',
+        style: TextStyle(color: AbqariColors.muted, height: 1.5),
+      ),
+      const SizedBox(height: 10),
+      ...rewards.map((reward) {
+        final pair = (reward['pairNumber'] as num?)?.toInt() ?? 0;
+        final total = (reward['totalLevels'] as num?)?.toInt() ?? 0;
+        final completed = (reward['completedLevels'] as num?)?.toInt() ?? 0;
+        final claimed = reward['claimed'] == true;
+        final unlocked = reward['unlocked'] == true;
+        final ratio = total <= 0 ? 0.0 : (completed / total).clamp(0.0, 1.0).toDouble();
+        return Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const Icon(Icons.card_giftcard_rounded, color: AbqariColors.gold),
+              const SizedBox(width: 8),
+              Expanded(child: Text(
+                reward['title']?.toString() ?? 'العالمان ${pair * 2 - 1} و${pair * 2}',
+                style: const TextStyle(fontWeight: FontWeight.w900),
+              )),
+              Text(claimed ? 'تم الاستلام' : unlocked ? 'جاهزة' : 'قيد التقدم',
+                style: TextStyle(color: claimed || unlocked ? AbqariColors.green : AbqariColors.muted,
+                  fontWeight: FontWeight.w800)),
+            ]),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: ratio, minHeight: 7),
+            const SizedBox(height: 7),
+            Text('$completed من $total مرحلة مكتملة', style: const TextStyle(color: AbqariColors.muted)),
+            Text('المكافأة: ${reward['rewardCoins'] ?? 0} عملة + ${reward['rewardXp'] ?? 0} XP'),
+            const SizedBox(height: 8),
+            if (claimed)
+              const Text('استلمت هذه المكافأة من قبل.', style: TextStyle(color: AbqariColors.green))
+            else if (unlocked)
+              FilledButton.icon(
+                onPressed: _onlineActionsAvailable ? () => _claimWorldPairReward(reward) : null,
+                icon: const Icon(Icons.redeem_rounded), label: const Text('استلام المكافأة'),
+              )
+            else
+              Text('أكمل جميع مراحل العالمين ${pair * 2 - 1} و${pair * 2} لفتح المكافأة.',
+                style: const TextStyle(color: AbqariColors.muted)),
+          ]),
+        ));
+      }),
+    ]);
+  }
+
+  Widget _notificationsTab() {
+    final items = List<Map<String, dynamic>>.from(
+      (_snapshot?['notifications'] as List? ?? [])
+          .map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.sync_rounded, color: AbqariColors.turquoise),
+            title: Text('إشعارات داخل اللعبة'),
+            subtitle: Text('تظهر الرسائل الجديدة هنا مباشرة عند اتصال اللعبة بالإنترنت.'),
+          ),
+        ),
+        if (items.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 28),
+            child: Center(child: Text('لا توجد إشعارات حالياً.')),
+          )
+        else
+          ...items.map((item) {
+        final unread = item['read_at'] == null;
+        final date = DateTime.tryParse(item['created_at']?.toString() ?? '');
+        return Card(child: ListTile(
+          leading: Icon(unread ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+            color: unread ? AbqariColors.turquoise : AbqariColors.muted),
+          title: Text(item['title_ar']?.toString() ?? 'إشعار',
+            style: TextStyle(fontWeight: unread ? FontWeight.w900 : FontWeight.w600)),
+          subtitle: Text('${item['body_ar'] ?? ''}\n${date == null ? '' : date.toLocal().toString().substring(0, 16)}'),
+          isThreeLine: true,
+          onTap: unread ? () => _markNotificationRead(item) : null,
+          trailing: unread ? const Icon(Icons.circle, size: 9, color: AbqariColors.turquoise) : null,
+        ));
+      }),
+      ],
+    );
+  }
+
+  String? _mascotAssetForCosmetic(String? key) => AbqariMascotCatalog.assetForCosmetic(key);
+
+  Future<void> _previewStoreProduct(
+    Map<String, dynamic> product,
+    Map<String, dynamic> grants,
+  ) async {
+    final cosmeticKey = grants['cosmetic_key']?.toString();
+    final asset = _mascotAssetForCosmetic(cosmeticKey);
+    final model = AbqariMascotCatalog.modelForCosmetic(cosmeticKey);
+    final emoji = grants['emoji']?.toString() ?? '✨';
+    final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(product['title_ar']?.toString() ?? 'معاينة العنصر'),
+        content: SizedBox(
+          width: 250,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 190,
+                height: 190,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AbqariColors.sky,
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: model != null
+                    ? Mascot3DPreview(
+                        modelAsset: model,
+                        alt: product['title_ar']?.toString() ?? 'شخصية من مغامرة المحيط',
+                        posterAsset: asset,
+                        backgroundColor: AbqariColors.sky,
+                      )
+                    : asset == null
+                        ? Center(child: Text(emoji, style: const TextStyle(fontSize: 76)))
+                        : Image.asset(
+                            asset,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, _, _) => Center(
+                              child: Text(emoji, style: const TextStyle(fontSize: 76)),
+                            ),
+                          ),
+              ),
+              const SizedBox(height: 10),
+              Text(product['description_ar']?.toString() ?? '', textAlign: TextAlign.center),
+              const SizedBox(height: 8),
+              Text('$cost عملة', style: const TextStyle(fontWeight: FontWeight.w900, color: AbqariColors.turquoise)),
+              const SizedBox(height: 4),
+              Text('معاينة للصورة المعروضة', style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إغلاق')),
+        ],
+      ),
+    );
+  }
+
+  Widget _storeTab() {
+    final products = List<Map<String, dynamic>>.from(
+      (_snapshot?['products'] as List? ?? []).map((row) => Map<String, dynamic>.from(row as Map)),
+    );
+    final owned = Set<String>.from(_snapshot?['ownedProductIds'] as List? ?? []);
+    final activeCosmetic = _snapshot?['activeCosmeticKey']?.toString();
+    final activeCosmetics = Map<String, dynamic>.from(_snapshot?['activeCosmetics'] as Map? ?? {});
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Text('عناصر تجميلية تُشترى بالعملات المكتسبة من اللعب. لا توجد مدفوعات حقيقية في هذا المتجر.', style: TextStyle(color: AbqariColors.muted)),
+      const SizedBox(height: 10),
+      ...products.map((product) {
+        final id = product['id']?.toString() ?? '';
+        final grants = Map<String, dynamic>.from(product['grants'] as Map? ?? {});
+        final cost = (grants['coins_cost'] as num?)?.toInt() ?? 0;
+        final isOwned = owned.contains(id);
+        final cosmeticKey = grants['cosmetic_key']?.toString();
+        final slotKey = grants['slot_key']?.toString() ?? 'avatar';
+        final isEquipped = isOwned && cosmeticKey != null &&
+            (activeCosmetics[slotKey]?.toString() == cosmeticKey ||
+             (slotKey == 'avatar' && activeCosmetics.isEmpty && cosmeticKey == activeCosmetic));
+        return Card(
+          child: ListTile(
+            onTap: () => _previewStoreProduct(product, grants),
+            leading: CircleAvatar(
+              backgroundColor: isEquipped ? const Color(0xFFFFF1CC) : null,
+              child: _mascotAssetForCosmetic(cosmeticKey) == null
+                  ? Text(grants['emoji']?.toString() ?? (isEquipped ? '✅' : '✨'),
+                      style: const TextStyle(fontSize: 25))
+                  : Padding(
+                      padding: const EdgeInsets.all(3),
+                      child: Image.asset(
+                        _mascotAssetForCosmetic(cosmeticKey)!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, _, _) => const Icon(Icons.auto_awesome_rounded),
+                      ),
+                    ),
+            ),
+            title: Text(product['title_ar']?.toString() ?? 'عنصر'),
+            subtitle: Text('${product['description_ar'] ?? ''}  ·  $cost عملة'),
+            trailing: isEquipped
+              ? const Text('مفعّل', style: TextStyle(color: AbqariColors.green, fontWeight: FontWeight.w900))
+              : isOwned
+                  ? FilledButton.tonal(onPressed: _onlineActionsAvailable ? () => _equip(product) : null, child: const Text('تفعيل'))
+                  : FilledButton.tonal(onPressed: _onlineActionsAvailable ? () => _buy(product) : null, child: const Text('شراء')),
+          ),
+        );
+      }),
+    ]);
+  }
+}
