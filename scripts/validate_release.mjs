@@ -472,8 +472,9 @@ assert(commercialConfig.includes('defaultValue: false'), 'commercial flags must 
 for (const flag of ['ENABLE_PAYMENTS', 'ENABLE_SUBSCRIPTIONS', 'ENABLE_ADS']) assert(commercialConfig.includes(flag), `missing commercial switch ${flag}`);
 const migrationsDir = path.join(root, 'supabase/migrations');
 const migrations = fs.readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
-assert(migrations.length === 60, `expected 60 ordered SQL migrations, found ${migrations.length}`);
-assert(migrations[59].startsWith('0060_ten_second_attempt_cooldown.sql'), '10-second attempt cooldown migration must be last and additive');
+assert(migrations.length === 61, `expected 61 ordered SQL migrations, found ${migrations.length}`);
+assert(migrations[59].startsWith('0060_ten_second_attempt_cooldown.sql'), '10-second attempt cooldown migration must remain 0060');
+assert(migrations[60].startsWith('0061_competition_league_progress_and_tournament_invites.sql'), 'season leagues and private tournament invites must be migration 0061 and last');
 assert(migrations[27].startsWith('0028_'), 'maze world migration must follow the single-account migration');
 assert(migrations[28].startsWith('0029_') && migrations[29].startsWith('0030_') && migrations[30].startsWith('0031_') && migrations[31].startsWith('0032_') && migrations[32].startsWith('0033_') && migrations[33].startsWith('0034_') && migrations[34].startsWith('0035_') && migrations[35].startsWith('0036_') && migrations[36].startsWith('0037_') && migrations[37].startsWith('0038_') && migrations[38].startsWith('0039_') && migrations[39].startsWith('0040_'), 'cooldown, fifth-difficulty, account-deletion, idempotent failure, admin/reward, engine-mixing, leaderboard, notification idempotency, audit, and retained legacy notification-history migrations must remain ordered');
 assert(migrations[40].startsWith('0041_authenticated_game_rpcs.sql'), 'authenticated game RPC migration must remain 0041');
@@ -499,8 +500,8 @@ const progressionSql = fs.readFileSync(path.join(migrationsDir, migrations[58]),
 assert(progressionSql.includes('_alabqari_stage_progression') && progressionSql.includes('extensions.digest') && progressionSql.includes('content_version'), '0059 must stage the full progression mapping, recompute content checksums, and preserve versioned progress');
 assert(progressionSql.includes('set level_number = gl.level_number + 10000') && progressionSql.includes('unique(world_slug, level_number)'), '0059 must safely reorder stages without transient unique-number conflicts');
 const migrationVersions = migrations.map((name) => name.slice(0, 4));
-assert(new Set(migrationVersions).size === 60, 'migration version prefixes must be unique across all 60 migrations');
-assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0060');
+assert(new Set(migrationVersions).size === 61, 'migration version prefixes must be unique across all 61 migrations');
+assert(migrations.every((name, index) => name.startsWith(String(index + 1).padStart(4, '0') + '_')), 'migration sequence must be consecutive from 0001 through 0061');
 
 const offlineMigrationSql = fs.readFileSync(path.join(migrationsDir, migrations[51]), 'utf8');
 assert(offlineMigrationSql.includes('alabqari_submit_offline_attempt') && offlineMigrationSql.includes('pg_advisory_xact_lock'), 'offline attempt reconciliation must be authenticated and idempotent');
@@ -807,6 +808,60 @@ const accountDeletionFunction = fs.readFileSync(path.join(root, 'supabase/functi
 assert(accountDeletionFunction.includes('recent_authentication_required') && accountDeletionFunction.includes('email_verification_required'), 'Supabase Edge Function must enforce recent authentication and verified email for self-service account deletion');
 assert(authenticatedGameRpcSql.includes('alabqari_record_failed_attempt') && idempotentFailuresSql.includes('record_level_attempt_failure_idempotent'), 'Failed-answer events must be recorded idempotently by Supabase');
 assert(cooldownSql.includes('get_level_attempt_cooldown') && authenticatedGameRpcSql.includes('alabqari_start_attempt'), 'Supabase must enforce level cooldowns and authorize attempt start');
+const seasonInviteSql = fs.readFileSync(path.join(migrationsDir, migrations[60]), 'utf8');
+assert(
+  seasonInviteSql.includes('create table if not exists public.tournament_invite_codes') &&
+  seasonInviteSql.includes('alter table public.tournament_invite_codes enable row level security') &&
+  seasonInviteSql.includes('revoke all on public.tournament_invite_codes from public,anon,authenticated') &&
+  seasonInviteSql.includes('grant all on public.tournament_invite_codes to service_role'),
+  'tournament invite codes must be private and service-role-only at the table boundary',
+);
+assert(
+  seasonInviteSql.includes("check (invite_code ~ '^[A-F0-9]{10}
+const tenSecondCooldownSql = fs.readFileSync(path.join(migrationsDir, '0060_ten_second_attempt_cooldown.sql'), 'utf8');
+assert(tenSecondCooldownSql.includes("interval ''30 seconds''") && tenSecondCooldownSql.includes("interval ''10 seconds''"), 'migration 0060 must safely update the authoritative server cooldown from 30 to 10 seconds');
+assert(attemptGuard.includes('Duration(seconds: 10)') && attemptGuard.includes('second starts a 10-second lock'), 'Flutter fallback must use the same 10-second attempt cooldown');
+assert(attemptGuard.includes('registerMistakeWithReceipt') && attemptGuard.includes('pendingEventsFor') && attemptGuard.includes('eventsFor') && attemptGuard.includes('markEventSynced') && attemptGuard.includes('markEventFailed') && attemptGuard.includes('retryFailedEvent'), 'Flutter must persist, reconcile, and retain terminal offline failed-answer events');
+assert(attemptGuard.includes('_retryBase = Duration(seconds: 5)') && attemptGuard.includes('_retryCap = Duration(minutes: 15)') && attemptGuard.includes('next_attempt_at'), 'offline attempt events must use bounded exponential backoff');
+assert(homeSource.includes('markEventFailed') && homeSource.includes('markEventRetry'), 'attempt outbox sync must classify permanent failures and retry transient failures');
+const apiClientSource = fs.readFileSync(path.join(root, 'app/lib/core/api_client.dart'), 'utf8');
+for (const method of ['getWorldPairRewards', 'claimWorldPairReward', 'getNotifications', 'markNotificationRead', 'getCosmeticStore', 'purchaseCosmetic', 'equipCosmetic']) assert(apiClientSource.includes(method), `Flutter API client missing ${method}`);
+assert(fs.existsSync(path.join(root, 'app/lib/features/store_screen.dart')), 'Flutter player store screen must exist');
+assert(fs.readFileSync(path.join(root, 'app/lib/features/store_screen.dart'), 'utf8').includes('_previewProduct') && fs.readFileSync(path.join(root, 'app/lib/features/store_screen.dart'), 'utf8').includes('معاينة'), 'Store must expose a working item preview dialog');
+assert(fs.readFileSync(path.join(root, 'app/lib/features/engagement_hub_screen.dart'), 'utf8').includes('_previewStoreProduct'), 'Engagement store tab must expose item preview');
+assert(appSource.includes('onMistake: _registerWrongAnswer') && appSource.includes('استراحة قصيرة'), 'all puzzle panels must use the shared two-mistake cooldown overlay');
+assert(appSource.includes('_submitRemoteResultWhenReady') && appSource.includes('pushReplacement'), 'level completion must show local results before background verification and support next-level navigation');
+assert(accountDeletionFunction.includes('transfer_owner_role_before_deleting_account') && accountDeletionFunction.includes('account.self_delete_requested'), 'Supabase account-deletion function must protect the last owner and write an audit event');
+assert(accountDeletionSql.includes('alter column parent_user_id drop not null') && accountDeletionSql.includes('on delete set null'), 'purchase history must not block verified account deletion');
+assert(accountDeletionSql.includes('before delete on auth.users') && accountDeletionSql.includes("provider_payload = '{}'::jsonb"), 'account deletion must anonymize retained purchase records and remove raw provider payloads');
+assert(accountDeletionSql.includes('pg_advisory_xact_lock') && accountDeletionSql.includes('v_active_owner_count <= 1'), 'database must serialize concurrent owner deletions and protect the final active owner');
+if (process.exitCode) process.exit(process.exitCode);
+console.log(`AL ABQARI checks passed: 10 worlds, ${allLevels.length} stages, ${evaluatorAccepted}/1000 correct local content-evaluator results, ${migrations.length} migrations, varied engines, rewards, local database migration, Supabase Realtime notifications, offline sync, audited admin, and release configuration.`);
+)") &&
+  seasonInviteSql.includes('public.alabqari_assert_owned_player(p_player_id)') &&
+  seasonInviteSql.includes('p.status=\'active\''),
+  'tournament invite codes must be constrained and accessible only through an owned, active participant',
+);
+for (const rpc of [
+  'alabqari_get_tournament_invite_code',
+  'alabqari_join_tournament_by_code',
+  'alabqari_season_league_snapshot',
+]) {
+  assert(
+    seasonInviteSql.includes(`create or replace function public.${rpc}`) &&
+    seasonInviteSql.includes('security definer') &&
+    seasonInviteSql.includes("set search_path = ''") &&
+    seasonInviteSql.includes(`grant execute on function public.${rpc}`),
+    `0061 must define secure authenticated RPC ${rpc} with a fixed search_path`,
+  );
+}
+assert(
+  seasonInviteSql.includes("when v_completed >= 100 then 'diamond'") &&
+  seasonInviteSql.includes("when v_completed >= 50 then 'platinum'") &&
+  seasonInviteSql.includes("when v_completed >= 20 then 'gold'") &&
+  seasonInviteSql.includes("when v_completed >= 5 then 'silver'"),
+  'season league divisions must be determined from server-owned completed-level progress',
+);
 const attemptGuard = fs.readFileSync(path.join(root, 'app/lib/core/attempt_cooldown_service.dart'), 'utf8');
 const tenSecondCooldownSql = fs.readFileSync(path.join(migrationsDir, '0060_ten_second_attempt_cooldown.sql'), 'utf8');
 assert(tenSecondCooldownSql.includes("interval ''30 seconds''") && tenSecondCooldownSql.includes("interval ''10 seconds''"), 'migration 0060 must safely update the authoritative server cooldown from 30 to 10 seconds');
