@@ -60,6 +60,9 @@ for (const world of catalog.worlds) {
     const content = level.content;
     assert(supportedEngines.includes(content.kind), `unsupported content kind ${content.kind}`);
     assert(typeof content.instruction_ar === 'string' && content.instruction_ar.trim().length > 0, `${world.slug}/${level.level_number}: missing instruction`);
+    assert(typeof content.explanation_ar === 'string' && content.explanation_ar.trim().length >= 8, `${world.slug}/${level.level_number}: missing or too-short explanation`);
+    assert(Array.isArray(content.hints) && content.hints.length === 3 && new Set(content.hints.map((hint) => hint.trim())).size === 3, `${world.slug}/${level.level_number}: hints must be three distinct entries`);
+    assert(!content.hints.some((hint) => ['اقرأ السؤال وحدد ما يُطلب منك بدقة.', 'راجع الخيارات واستبعد ما لا ينسجم مع السؤال.', 'تأكد أن اختيارك يجيب عن السؤال نفسه دون افتراضات إضافية.'].includes(hint)), `${world.slug}/${level.level_number}: generic placeholder hints are not allowed`);
     if (content.kind === 'choice') {
       assert(Array.isArray(content.options) && content.options.length >= 3, `${world.slug}/${level.level_number}: expected at least three choices`);
       assert(new Set(content.options).size === content.options.length, `${world.slug}/${level.level_number}: duplicate choices`);
