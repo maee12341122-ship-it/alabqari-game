@@ -277,11 +277,7 @@ class EngagementApi {
       'p_tournament_id': tournamentId,
     }, accessToken);
     final code = value?.toString().trim().toUpperCase() ?? '';
-    if (!RegExp(r'^[A-F0-9]{10}
-    // Supabase.instance.client is shared application state; do not close it.
-  }
-}
-).hasMatch(code)) {
+    if (!RegExp(r'^[A-F0-9]{10}$').hasMatch(code)) {
       throw const FormatException('تعذر قراءة رمز دعوة البطولة.');
     }
     return code;
