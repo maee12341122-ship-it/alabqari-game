@@ -1038,7 +1038,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
   }
 
-    Future<void> _copyFriendChallengeInvite(String code, String label) async {  Future<void> _copyFriendChallengeInvite(String code, String label) async {
+  Future<void> _copyFriendChallengeInvite(String code, String label) async {
     final message = 'تحدّاني في عالم العبقري! 🧩\n'
         'نوع التحدي: $label\n'
         'رمز الدعوة: $code\n'
@@ -1121,7 +1121,7 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
         : points == null || next == currentFloor ? 1.0
             : ((points - currentFloor) / (next - currentFloor))
                 .clamp(0.0, 1.0).toDouble();
-    return ListView(padding: const EdgeInsets.all(16), children: [    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: const EdgeInsets.all(16), children: [
       Card(
         color: const Color(0xFF171F3D),
         child: Padding(
