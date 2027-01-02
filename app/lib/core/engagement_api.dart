@@ -194,6 +194,114 @@ class EngagementApi {
         'p_tournament_id': tournamentId,
       }, accessToken));
 
+  Future<String> tournamentInviteCode({
+    required String playerId,
+    required String tournamentId,
+    required String accessToken,
+  }) async {
+    final value = await _rpc('alabqari_get_tournament_invite_code', {
+      'p_player_id': playerId,
+      'p_tournament_id': tournamentId,
+    }, accessToken);
+    final code = value?.toString().trim() ?? '';
+    if (!RegExp(r'^[A-F0-9]{10}  Future<Map<String, dynamic>> unlockThirdHint({
+    required String playerId,
+    required String levelId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_unlock_third_hint', {
+        'p_player_id': playerId,
+        'p_level_id': levelId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> claimTask({
+    required String playerId,
+    required String progressId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_claim_task', {
+        'p_player_id': playerId,
+        'p_progress_id': progressId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> claimDailyChallenge({
+    required String playerId,
+    required String challengeId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_claim_daily_challenge', {
+        'p_player_id': playerId,
+        'p_challenge_id': challengeId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> equipCosmetic({
+    required String playerId,
+    required String productId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_equip_cosmetic', {
+        'p_player_id': playerId,
+        'p_product_id': productId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> purchaseCosmetic({
+    required String playerId,
+    required String productId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_purchase_cosmetic', {
+        'p_player_id': playerId,
+        'p_product_id': productId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> notifications({
+    required String playerId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_notifications', {
+        'p_player_id': playerId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> markNotificationRead({
+    required String playerId,
+    required String notificationId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_mark_notification_read', {
+        'p_player_id': playerId,
+        'p_notification_id': notificationId,
+      }, accessToken));
+
+  Future<Map<String, dynamic>> claimWorldPairReward({
+    required String playerId,
+    required int pairNumber,
+    required String requestId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_claim_world_pair_reward', {
+        'p_player_id': playerId,
+        'p_pair_number': pairNumber,
+        'p_request_id': requestId,
+      }, accessToken));
+
+  void close() {
+    // Supabase.instance.client is shared application state; do not close it.
+  }
+}
+).hasMatch(code)) {
+      throw const FormatException('تعذر قراءة رمز دعوة البطولة.');
+    }
+    return code;
+  }
+
+  Future<Map<String, dynamic>> joinTournamentByCode({
+    required String playerId,
+    required String inviteCode,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_join_tournament_by_code', {
+        'p_player_id': playerId,
+        'p_invite_code': inviteCode.trim().toUpperCase(),
+      }, accessToken));
+
+  Future<Map<String, dynamic>> seasonLeagueSnapshot({
+    required String playerId,
+    required String accessToken,
+  }) async => _map(await _rpc('alabqari_season_league_snapshot', {
+        'p_player_id': playerId,
+      }, accessToken));
+
   Future<Map<String, dynamic>> unlockThirdHint({
     required String playerId,
     required String levelId,
