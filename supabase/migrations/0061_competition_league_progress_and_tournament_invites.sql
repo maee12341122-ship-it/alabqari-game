@@ -25,14 +25,14 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $invite$
 begin
   insert into public.tournament_invite_codes(tournament_id,invite_code)
   values(new.id,upper(substr(replace(gen_random_uuid()::text,'-',''),1,10)))
   on conflict(tournament_id) do nothing;
   return new;
 end;
-$;
+$invite$;
 revoke all on function public.create_tournament_invite_code() from public,anon,authenticated;
 drop trigger if exists create_tournament_invite_code_after_insert on public.tournaments;
 create trigger create_tournament_invite_code_after_insert
