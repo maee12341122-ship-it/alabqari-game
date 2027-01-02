@@ -11,11 +11,18 @@ WEB = BRAND / "web"
 FEATURE_SOURCE = BRAND / "feature_graphic_1024x500.svg"
 
 if not SOURCE.is_file():
-    raise SystemExit(f"Missing icon source: {SOURCE}")
+    raise SystemExit(f"Missing approved icon source: {SOURCE}")
+
 
 def render(target: Path, size: int) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    cairosvg.svg2png(url=str(SOURCE), write_to=str(target), output_width=size, output_height=size)
+    cairosvg.svg2png(
+        url=str(SOURCE),
+        write_to=str(target),
+        output_width=size,
+        output_height=size,
+    )
+
 
 # Flutter's shared brand asset.
 render(BRAND / "app_icon.png", 1024)
@@ -48,4 +55,4 @@ for filename, size in {
 }.items():
     render(WEB / filename, size)
 
-print("Little Genius icon assets generated: Android mipmaps, Flutter brand, Play Store, and Web PWA.")
+print("Little Genius icon assets generated from the approved SVG: Android, Play Store, and Web PWA.")

@@ -1,5 +1,8 @@
 # دليل النشر — AL ABQARI
 
+> **ملاحظة تشغيلية بتاريخ 1 يناير 2027:** قاعدة البيانات المرتبطة لا تحتوي حالياً على Edge Functions منشورة ولا إضافات `pg_cron`/`pg_net`/`vault`. Push الخارجي متوقف عمداً عبر الترحيل 0049. كما أن هناك حملة إشعار مستحقة ما زالت في `queued` ولم تُحوّل إلى صندوق اللاعبين؛ لذلك لا تعتمد على جدولة الحملات أو إطلاقات المحتوى حتى إعداد عامل خادم وجدولته واختباره. وظيفة حذف الحساب التي يستدعيها التطبيق غير منشورة أيضاً.
+
+
 ## 1. أول تشغيل عبر GitHub وCodemagic
 
 1. فك ضغط الحزمة.
@@ -38,7 +41,7 @@
 ## 4. Supabase
 
 1. أنشئ مشروع Supabase جديداً.
-2. طبّق سلسلة `supabase/migrations/0001` إلى `0057` بالترتيب على قاعدة جديدة. لقاعدة موجودة، افحص آخر migration مطبقاً فعلياً عبر `supabase migration list --linked` ثم اتبع جدول الاستكمال في `DO_THIS_FIRST_AR.md`؛ لا تفترض أن رقم الملف وحده يكفي بسبب تعارض تاريخي سابق حول `0041`. تأكد أن `0041` المسجل هو `0041_authenticated_game_rpcs.sql` وأن `0042` هو `0042_engagement_snapshot_rpc.sql` قبل استكمال `0043` إلى `0048`. لا تستخدم reset ولا تعِد تطبيق ترحيل سبق نجاحه تحت محتوى مختلف. بعد `0053_remove_guardian_requirements.sql` تأتي المعالجات `0054_restore_spot_difference_and_friend_random_ids.sql` لإعادة التحقق السحابي من اكتشاف الاختلافات وتأهيل `pgcrypto`، ثم `0055_friend_list_safe_companion_avatar.sql` لإظهار المظهر المختار للأصدقاء عبر RPC آمن دون توسيع RLS. ثم `0056_reconcile_logic_stage_85_uuid.sql` لإعادة معرف المرحلة 85 إلى UUID الثابت الموجود في كتالوج المستودع. ثم `0057_tighten_internal_auth_function_grants.sql` لإزالة استدعاء الدوال الداخلية مباشرة من العميل المجهول مع إبقاء صلاحيات اللاعب والمشرف المصادق عليها. يتضمن `0047_authenticated_admin_rpcs.sql` أغلفة RPC إدارية آمنة لحساب المشرف المصادق عليه، ويضيف `0048_fcm_registration_tokens.sql` تسجيل رموز FCM الفعلية التي يقبلها FCM HTTP v1.
+2. طبّق سلسلة `supabase/migrations/0001` إلى `0059` بالترتيب على قاعدة جديدة. لقاعدة موجودة، افحص آخر migration مطبقاً فعلياً عبر `supabase migration list --linked` ثم اتبع جدول الاستكمال في `DO_THIS_FIRST_AR.md`؛ لا تفترض أن رقم الملف وحده يكفي بسبب تعارض تاريخي سابق حول `0041`. تأكد أن `0041` المسجل هو `0041_authenticated_game_rpcs.sql` وأن `0042` هو `0042_engagement_snapshot_rpc.sql` قبل استكمال `0043` إلى `0048`. لا تستخدم reset ولا تعِد تطبيق ترحيل سبق نجاحه تحت محتوى مختلف. بعد `0053_remove_guardian_requirements.sql` تأتي المعالجات `0054_restore_spot_difference_and_friend_random_ids.sql` لإعادة التحقق السحابي من اكتشاف الاختلافات وتأهيل `pgcrypto`، ثم `0055_friend_list_safe_companion_avatar.sql` لإظهار المظهر المختار للأصدقاء عبر RPC آمن دون توسيع RLS. ثم `0056_reconcile_logic_stage_85_uuid.sql` لإعادة معرف المرحلة 85 إلى UUID الثابت الموجود في كتالوج المستودع. ثم `0057_tighten_internal_auth_function_grants.sql` لإزالة استدعاء الدوال الداخلية مباشرة من العميل المجهول مع إبقاء صلاحيات اللاعب والمشرف المصادق عليها. يتضمن `0047_authenticated_admin_rpcs.sql` أغلفة RPC إدارية آمنة لحساب المشرف المصادق عليه، ويضيف `0048_fcm_registration_tokens.sql` تسجيل رموز FCM الفعلية التي يقبلها FCM HTTP v1.
 3. تحقق من وجود 10 عوالم و1,000 مرحلة و15 إنجازاً، مع بيانات المحتوى والتلميحات، ثم اختبر RLS بجلسات مختلفة.
 4. أنشئ حساب المالك، ثم استخدم `supabase/OWNER_BOOTSTRAP.sql.example` بعد استبدال البريد بالقيمة الصحيحة.
 5. في Authentication → Sign In / Providers → Email، أبقِ تأكيد البريد مفعّلاً.
@@ -103,10 +106,10 @@ environment:
 - يجب تطبيق ترحيل `0046_admin_media_release_and_rich_notifications.sql` بعد جميع الترحيلات السابقة حتى تتوفر مكتبة الوسائط وجدولة الإطلاقات والإشعارات المصورة.
 - رفع الوسائط يحتاج Bucket باسم `alabqari-public-media` وسياسات Storage وRLS التي يضيفها الترحيل 0046. الحد الأقصى للملف 10 ميجابايت.
 - نشر العالم أو النمط أو المرحلة فوراً يتم عبر صلاحيات Supabase المحمية. أما الإطلاق المجدول فيتم عبر `admin_process_due_releases` داخل وظيفة Supabase Edge التي يستدعيها Cron.
-- إنشاء حملة إشعار يحفظها في طابور موثوق. إرسال إشعارات الهاتف يتطلب إعداد Firebase Admin وتسجيل أجهزة اللاعبين، وتشغيل وظيفة `alabqari-push-dispatch` بواسطة Supabase Cron. تحفظ Migration `0048` رموز FCM Registration Token الفعلية؛ لا يُرسل FCM HTTP v1 مباشرة إلى Firebase Installation ID. حفظ الحملة لا يعني أن Push وصل إلى الجهاز.
+- إنشاء الحملة يحفظها في `admin_notification_jobs`. بعد الترحيل 0049، مسار المنتج الحالي in-app فقط؛ لا يوجد استقبال FCM. تحويل الحملات المستحقة إلى `player_notifications` ما زال يحتاج عاملاً خادمياً موثوقاً يستدعي `dispatch_due_admin_notification_jobs`. لا يوجد عامل أو Cron منشور في المشروع وقت الفحص، ولذلك الحملة المجدولة لا تُعتبر مسلّمة بمجرد ظهورها في الطابور.
 - إدارة المتجر متاحة للمالك والمدير حسب RLS. إدارة المحتوى والمهام متاحة أيضاً لمحرر المحتوى. إدارة فريق المشرفين للمالك فقط.
 
-لنشر الوظائف الخلفية على Supabase فقط: نفّذ `supabase functions deploy alabqari-push-dispatch --no-verify-jwt` لوظيفة الإرسال ذات السر الخاص، ونفّذ `supabase functions deploy alabqari-account-deletion` مع إبقاء تحقق JWT الافتراضي. أضف أسرار `ALABQARI_PUSH_DISPATCH_SECRET` و`FIREBASE_PROJECT_ID` و`FIREBASE_SERVICE_ACCOUNT_JSON` إلى Edge Function Secrets، ثم فعّل `pg_cron` و`pg_net` وVault وشغّل `supabase/cron/ALABQARI_SCHEDULER_SETUP.sql` بعد استبدال القيم التجريبية. لا تضع أي سر في Flutter أو Codemagic.
+لا تنفذ أمر نشر `alabqari-push-dispatch` ولا تفعّل Firebase أو Cron على الإنتاج ضمن هذا الإصلاح؛ Push متوقف عمداً ويحتاج قرار إعادة تفعيل. إذا اعتمدت إعادة تفعيل الحملات داخل اللعبة، أنشئ/راجع عاملاً خادمياً يستدعي دوال dispatch/release، ثم جهّز جدولته على Staging واختبر idempotency قبل الإنتاج. وظيفة `alabqari-account-deletion` مطلوبة لأن التطبيق يستدعيها، لكنها غير منشورة حالياً؛ انشرها بشكل منفصل مع تحقق JWT الافتراضي، واختبرها على حساب Staging غير مالك قبل تفعيلها. لا تضع أي سر في Flutter أو Codemagic.
 
 لا تحتاج لوحة المشرف الداخلية إلى نشر `admin/dist` أو إضافة نطاق إدارة مستقل.
 

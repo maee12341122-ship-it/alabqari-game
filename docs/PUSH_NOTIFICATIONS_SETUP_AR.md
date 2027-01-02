@@ -1,5 +1,10 @@
 # إعداد إشعارات Push عبر Firebase وSupabase — ALABQARI
 
+> **الحالة الحالية (1 يناير 2027): Push الخارجي غير مفعّل.** الترحيل `0049_in_app_only_notifications.sql` أوقف مشغّل إنشاء مهام FCM، وحوّل التسليمات المعلقة إلى `skipped`، واعتمد صندوق الإشعارات داخل اللعبة عبر Supabase Realtime. ملف `app/lib/core/push_notification_service.dart` لا يسجل أجهزة ولا يجلب FCM tokens، كما أن `app/pubspec.yaml` لا يحتوي `firebase_messaging`. ولم تُنشر Edge Functions في مشروع Supabase المرتبط.
+>
+> الأقسام التالية محفوظة كمرجع **لإعادة تفعيل Push مستقبلاً فقط**. لا تضف أسرار Firebase ولا تنشر الوظيفة ولا تعِد تشغيل Cron حالياً؛ يلزم أولاً اعتماد منتج Push، وإضافة تكامل Flutter، ومراجعة ترحيل يعيد الوظائف واختبارات تسليم على Staging.
+
+
 ## المتطلبات
 
 صندوق الإشعارات وجدولة الحملات وطابور تسليم الأجهزة كلها في Supabase. لا يحتاج التطبيق إلى خادم Node.js. تستخدم وظيفة `supabase/functions/alabqari-push-dispatch` مفتاح Service Role وحساب Firebase داخل بيئة Supabase Edge Function فقط؛ ولا يرسل Flutter أي مفتاح إداري.

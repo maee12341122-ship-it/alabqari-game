@@ -79,18 +79,45 @@ class _StartupScreenState extends State<StartupScreen> {
       );
 }
 
-class WelcomeScreen extends StatelessWidget {
+class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key, this.persistEntryState});
 
   final Future<void> Function()? persistEntryState;
+
+  @override
+  State<WelcomeScreen> createState() => _WelcomeScreenState();
+}
+
+class _WelcomeScreenState extends State<WelcomeScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _logoController;
+  late final Animation<double> _logoFloat;
+
+  @override
+  void initState() {
+    super.initState();
+    _logoController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2200),
+    )..repeat(reverse: true);
+    _logoFloat = Tween<double>(begin: -7, end: 7).animate(
+      CurvedAnimation(parent: _logoController, curve: Curves.easeInOut),
+    );
+  }
+
+  @override
+  void dispose() {
+    _logoController.dispose();
+    super.dispose();
+  }
 
   Future<void> _openGame(BuildContext context) async {
     unawaited(AppFeedback.tap());
     // Remember that onboarding is complete so the next cold launch opens the
     // playable Home directly instead of showing the welcome page again.
     try {
-      if (persistEntryState != null) {
-        await persistEntryState!();
+      if (widget.persistEntryState != null) {
+        await widget.persistEntryState!();
       } else {
         await LocalGameKeyValueStore.instance.setBool(
           StartupScreen.hasEnteredGameKey,
@@ -117,19 +144,12 @@ class WelcomeScreen extends StatelessWidget {
   void _openAccount(BuildContext context) {
     unawaited(AppFeedback.tap());
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AccountScreen(autoStartGoogleSignIn: true)),
+      MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final letters = 'العبقري'.split('');
-    final tileColors = <Color>[
-      const Color(0xFFFFC94F), const Color(0xFFFFD66B),
-      const Color(0xFFFFB84D), const Color(0xFFFFD66B),
-      const Color(0xFFFFC94F), const Color(0xFFFFB84D),
-      const Color(0xFFFFD66B),
-    ];
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -144,7 +164,7 @@ class WelcomeScreen extends StatelessWidget {
           child: Stack(
             children: [
               const Positioned(top: -70, left: -55, child: _GlowCircle(size: 240, color: Color(0xFF17B7B0))),
-              const Positioned(bottom: 100, right: -90, child: _GlowCircle(size: 260, color: Color(0xFF714BD4))),
+              const Positioned(bottom: 100, right: -90, child: _GlowCircle(size: 260, color: Color(0xFF176CC0))),
               const Positioned(top: 78, right: 25, child: _Sparkle(color: Color(0xFFFFD36A), size: 22)),
               const Positioned(top: 250, left: 36, child: _Sparkle(color: Color(0xFF76E7DF), size: 16)),
               const Positioned(bottom: 180, right: 52, child: _Sparkle(color: Color(0xFFFFD36A), size: 18)),
@@ -157,33 +177,57 @@ class WelcomeScreen extends StatelessWidget {
                       child: Text('AL ABQARI', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, letterSpacing: 2.4, fontSize: 12)),
                     ),
                     const Spacer(flex: 2),
-                    const Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFD36A), size: 34),
-                    const SizedBox(height: 18),
-                    Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 5,
-                        children: List<Widget>.generate(letters.length, (index) {
-                          return Transform.rotate(
-                            angle: (index.isEven ? -1 : 1) * (index % 3 + 1) * .018,
-                            child: Container(
-                              width: 43,
-                              height: 62,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: tileColors[index],
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFFFE9A6), width: 1.5),
-                                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 7))],
-                              ),
-                              child: Text(letters[index], style: const TextStyle(color: Color(0xFF4B2A12), fontSize: 34, fontWeight: FontWeight.w900)),
+                    AnimatedBuilder(
+                      animation: _logoFloat,
+                      builder: (context, child) {
+                        final reduceMotion =
+                            AppSettingsController.instance.reduceMotion ||
+                            MediaQuery.of(context).disableAnimations;
+                        if (reduceMotion) {
+                          return child ?? const SizedBox.shrink();
+                        }
+                        return Transform.translate(
+                          offset: Offset(0, _logoFloat.value),
+                          child: Transform.rotate(
+                            angle: _logoFloat.value * .0018,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        width: 184,
+                        height: 184,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(38),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x5500C8C2),
+                              blurRadius: 34,
+                              spreadRadius: 2,
+                              offset: Offset(0, 12),
                             ),
-                          );
-                        }),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(38),
+                          child: Image.asset(
+                            'assets/images/brand/app_icon.png',
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                Container(
+                              color: const Color(0xFF075A9E),
+                              alignment: Alignment.center,
+                              child: const Icon(
+                                Icons.psychology_alt_rounded,
+                                color: Color(0xFFFFD36A),
+                                size: 76,
+                              ),
+                            ),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     const Text('العبقري الصغير', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: .3)),
                     const SizedBox(height: 8),
                     const Text('ألغاز • ذاكرة • تحديات', style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 15, fontWeight: FontWeight.w700)),
@@ -225,12 +269,12 @@ class WelcomeScreen extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         icon: const Icon(Icons.login_rounded),
-                        label: const Text('تسجيل الدخول باستخدام Google', style: TextStyle(fontWeight: FontWeight.w800)),
+                        label: const Text('تسجيل الدخول أو إنشاء حساب', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'تقدم الضيف يُحفظ على هذا الجهاز، ويمكنك ربطه بحساب لاحقاً.',
+                      'تقدمك محفوظ على هذا الجهاز، واختر طريقة الدخول أو اربطه بحسابك لاحقاً.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 11, height: 1.4),
                     ),

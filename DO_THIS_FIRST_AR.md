@@ -1,5 +1,8 @@
 # ابدأ من هنا — AL ABQARI
 
+> **حالة المشروع المرتبط في 1 يناير 2027:** آخر ترحيلات Supabase المسجلة 0054–0059. وظيفة `alabqari-account-deletion` منشورة الآن بحالة ACTIVE والإلزام بـJWT. Push الخارجي متوقف عمداً بالترحيل 0049، ولا توجد وظيفة `alabqari-push-dispatch` ولا إضافتا `pg_cron`/`pg_net`؛ امتداد `supabase_vault` موجود. يوجد إشعار مجدول مستحق منذ 28 ديسمبر 2026 ما زال `queued` وصندوق اللاعبين لا يحتوي إشعارات ناتجة عنه؛ لذلك جدولة الحملات ليست عاملة الآن. لا تنفذ تعليمات Firebase/Cron التاريخية أدناه قبل اعتماد تصميم وجدولة جديدة ونشرها واختبارها على Staging.
+
+
 ## 1) رفع الملفات
 
 1. فك ضغط الحزمة.
@@ -10,7 +13,7 @@
 
 لا تنفذ أي ترحيل قبل معرفة آخر ترحيل مطبق فعلياً. استخدم Supabase CLI المرتبط بالمشروع عبر `supabase migration list --linked` أو افحص سجل `supabase_migrations.schema_migrations` في بيئة المشروع. خذ نسخة احتياطية، وطبّق الترحيلات المتبقية على Staging أولاً.
 
-سلسلة المشروع الآن من `0001` إلى `0057`، وترتيب الترحيلات الأخيرة هو:
+سلسلة المشروع في المستودع الآن من `0001` إلى `0059`، وترتيب الترحيلات الأخيرة هو:
 
 - `0034_admin_inbox_world_rewards_character_catalog.sql`: صندوق إشعارات اللاعبين وجدولتها، مكافآت أزواج العوالم، وتوسعة كتالوج الشخصيات والإكسسوارات.
 - `0035_mix_puzzle_engines_across_worlds.sql`: يوزع محركات الألغاز الـ11 بين المراحل مع الحفاظ على UUID المرحلة ورقمها وصعوبتها وإصدار محتواها.
@@ -50,7 +53,7 @@
 - إذا كانت عند `0045`، طبّق `0046` ثم `0047` ثم `0048`.
 - إذا كانت قاعدة جديدة، طبّق `0001` إلى `0048` بالترتيب.
 
-لا تعِد تشغيل ترحيل سبق نجاحه ولا تتجاوز رقمًا. لا تحذف جداول تقدم اللاعبين أو بيانات الملكية القديمة. `0038_audit_admin_task_and_hint_changes.sql` يضيف تدقيق تغييرات تعريفات المهام وتلميحات المراحل. يجب تطبيق الترحيلات الناقصة حتى `0048` على Staging والتحقق من RLS وRPC وStorage قبل الإنتاج. لا تُعد تطبيق ترحيل سبق تسجيله. بسبب تعارض الرقم القديم `0041` في الملفات، يجب التأكد من اسم/محتوى الترحيل المسجل في قاعدة البيانات قبل `db push`؛ لا تستخدم reset ولا تعِد تطبيق ترحيل مختلف تحت رقم سبق تسجيله.
+لا تعِد تشغيل ترحيل سبق نجاحه ولا تتجاوز رقمًا. لا تحذف جداول تقدم اللاعبين أو بيانات الملكية القديمة. `0038_audit_admin_task_and_hint_changes.sql` يضيف تدقيق تغييرات تعريفات المهام وتلميحات المراحل. يجب تطبيق الترحيلات الناقصة حتى `0059` على Staging والتحقق من RLS وRPC وStorage قبل الإنتاج. لا تُعد تطبيق ترحيل سبق تسجيله. بسبب تعارض الرقم القديم `0041` في الملفات، يجب التأكد من اسم/محتوى الترحيل المسجل في قاعدة البيانات قبل `db push`؛ لا تستخدم reset ولا تعِد تطبيق ترحيل مختلف تحت رقم سبق تسجيله.
 
 ## 3) تسجيل الدخول برمز البريد
 
@@ -74,7 +77,7 @@
 
 لا تضف `API_BASE_URL` أو `SUPABASE_SERVICE_ROLE_KEY` أو Firebase Service Account إلى Flutter/Codemagic. لا تنشر مجلد `backend/`؛ جميع واجهات اللعبة وعمليات لوحة المشرف المطلوبة تمر عبر Flutter وSupabase RPC/RLS.
 
-لتشغيل Push والجدولة فقط، أضف في Supabase Edge Function Secrets: `ALABQARI_PUSH_DISPATCH_SECRET` و`FIREBASE_PROJECT_ID` و`FIREBASE_SERVICE_ACCOUNT_JSON`. يوفّر Supabase `SUPABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` للوظيفة. انشر `alabqari-push-dispatch` مع `--no-verify-jwt` وانشر `alabqari-account-deletion` مع تحقق JWT الافتراضي، ثم شغّل `supabase/cron/ALABQARI_SCHEDULER_SETUP.sql` بعد تفعيل `pg_cron` و`pg_net` وVault. سجّل التطبيق رموز FCM القابلة للإرسال عبر Migration 0048، وليس FID وحده. لا تضع هذه الأسرار في التطبيق. راجع `docs/PUSH_NOTIFICATIONS_SETUP_AR.md`.
+لا تنشر `alabqari-push-dispatch` ولا تفعّل FCM/Cron في المشروع الحالي؛ الترحيل 0049 أوقف FCM. وظيفة `alabqari-account-deletion` منشورة الآن مع `verify_jwt=true`، لكن لم تُجرَ عملية حذف فعلية ولم يُختبر المسار على حساب تجريبي. صندوق in-app يحتاج عاملاً موثوقاً يستدعي `dispatch_due_admin_notification_jobs` للمهام المجدولة، وهذا العامل غير موجود حالياً. عند اعتماد جدولة الحملات مستقبلاً، جهّز Edge Function مخصصة للمهام داخل اللعبة واختبرها على Staging، ثم أعد تصميم Push كمسار اختياري منفصل. راجع تقرير `docs/PRODUCTION_READINESS_AUDIT_2027-01-01_AR.md`.
 
 ## 5) الفحوصات
 
@@ -94,7 +97,7 @@
 
 ## 7) حذف الحساب وحفظ سجل المعاملات
 
-قبل نشر صفحة `admin/account-deletion.html` وتفعيل رابط حذف الحساب، طبّق `0032_account_deletion_purchase_retention.sql` بعد `0031`. هذه migration تزيل ربط سجل الشراء بالحساب وتمسح حمولة مزود الدفع الخام قبل حذف Auth، مع إبقاء حقول المعاملة الأساسية اللازمة للتسوية. تستخدم صفحة طلب الحذف وظيفة `alabqari-account-deletion` في Supabase Edge بدلاً من API Node؛ انشرها عبر `supabase functions deploy alabqari-account-deletion` مع تحقق JWT الافتراضي مفعلاً. تحمي قاعدة البيانات آخر مالك نشط حتى عند تزامن طلبي حذف. بعد 0032 نفّذ 0033 لإضافة معرّفات idempotency لأخطاء المحاولات غير المتصلة. اختبر الترحيلين في Supabase Staging قبل النشر.
+تم تطبيق `0032_account_deletion_purchase_retention.sql` سابقاً، وتأكد وجود دالة الحماية والـtrigger في `auth.users` وأن `purchases.parent_user_id` قابل للتفريغ. وظيفة `alabqari-account-deletion` نُشرت في مشروع Supabase المرتبط مع تحقق JWT مفعّل؛ لا حاجة لإعادة نشرها ما لم يتغير كودها. لا تختبر الحذف بحساب إنتاج فعلي: استخدم مستخدم Staging تجريبياً، وتأكد من منع حذف آخر مالك نشط. بعد 0032 نفّذ 0033 لإضافة معرّفات idempotency لأخطاء المحاولات غير المتصلة إذا لم تكن مطبقة. اختبر أي ترحيل متبقٍ على Staging قبل الإنتاج.
 
 
 ## قفل المحاولات والمزامنة
@@ -104,7 +107,7 @@ Migration `0033_idempotent_attempt_failure_events.sql` مطلوبة لتفعيل
 
 ## 8) الإشعارات والمكافآت والمتجر
 
-- تشغّل Supabase Edge Function مجدولة كل دقيقة لصندوق الإشعارات وإطلاق المحتوى وطابور FCM. توجد سجلات تسليم مستقلة لكل جهاز وتعطيل للرموز غير الصالحة وإعادة محاولة. لا يعمل Push فعلياً قبل إعداد Firebase App IDs/VAPID في Codemagic وFirebase Service Account في Supabase Edge Function وCron.
+- الترحيل 0049 جعل الإشعارات داخل اللعبة فقط وأوقف FCM. صندوق الإشعارات يعتمد Realtime، لكن تحويل الحملات المجدولة `admin_notification_jobs` إلى `player_notifications` يحتاج عاملاً خادمياً يستدعي `dispatch_due_admin_notification_jobs`. لم يُنشر هذا العامل ولا pg_cron حالياً؛ لذلك لا تعتبر الحملات المجدولة فعالة حتى إكمال ذلك.
 - مكافأة مجانية بعد اكتمال كل زوج من العوالم الخمسة، وتُطالب عبر RPC محمي في Supabase مع حماية من التكرار.
 - متجر الشخصيات والإكسسوارات يستخدم العملات الافتراضية فقط؛ شراء وتجهيز العناصر يمر عبر Supabase RPC، والأسعار قابلة للتعديل من لوحة المشرف.
 - لا يلزم نشر Backend أو تعيين `API_BASE_URL`. عمليات لوحة المشرف تستخدم RPCs محمية بهوية المشرف المستخرجة داخل Supabase من `auth.uid()`.
@@ -116,7 +119,7 @@ Migration `0033_idempotent_attempt_failure_events.sql` مطلوبة لتفعيل
 ## 10) قاعدة اللعب المحلية وFirebase Push
 
 - تبدأ Flutter بفتح `LocalGameDatabase` وترحيل مفاتيح اللعب من SharedPreferences إلى Sembast قبل عرض الشاشات. Android يستخدم ملفاً محلياً في Application Support، والويب يستخدم IndexedDB. إعدادات العرض ليست جزءاً من مخزن حالة اللعب.
-- Firebase Web Service Worker يولّد أثناء Codemagic من `app/tool/firebase-messaging-sw.js.template` عبر `scripts/configure_firebase_web.mjs`. لا يتم حفظ إعدادات Firebase في Git؛ تدخل كمتغيرات بناء عامة.
+- إعداد Firebase Web Service Worker وقيم FCM في الأسطر التالية تخص إعادة تفعيل Push مستقبلاً فقط. في الوضع الحالي لا يوجد استقبال FCM في Flutter والتسليم داخل اللعبة فقط.
 - متغيرات Codemagic العامة المطلوبة: `FIREBASE_API_KEY`, `FIREBASE_MESSAGING_SENDER_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_WEB_APP_ID`, `FIREBASE_WEB_VAPID_KEY` (والحقول الاختيارية `FIREBASE_AUTH_DOMAIN`, `FIREBASE_STORAGE_BUCKET`, `FIREBASE_MEASUREMENT_ID`).
 - تحتاج Supabase Edge Function إلى `FIREBASE_PROJECT_ID` و`FIREBASE_SERVICE_ACCOUNT_JSON` كأسرار. يظل المفتاح الإداري خارج Flutter وAdmin وملفات المصدر.
 - اللاعب يوافق صراحةً من تبويب الإشعارات عبر «تفعيل إشعارات الجهاز». إذا لم تتوفر بيانات Firebase، يبقى صندوق الإشعارات داخل اللعبة فعالاً وتظهر Push كغير مفعلة.
