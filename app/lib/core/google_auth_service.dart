@@ -15,11 +15,19 @@ class GoogleAuthService {
   static const List<String> _scopes = <String>['email', 'profile'];
   static Future<void>? _initialization;
 
-  static Future<bool> signIn(SupabaseClient client) async {
+  static Future<bool> signIn(
+    SupabaseClient client, {
+    String? expectedEmail,
+  }) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
       final launched = await client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: kIsWeb ? null : AppConfig.authRedirectUrl,
+        queryParams: <String, String>{
+          'prompt': 'select_account',
+          if (expectedEmail != null && expectedEmail.trim().isNotEmpty)
+            'login_hint': expectedEmail.trim(),
+        },
       );
       if (!launched) {
         throw AuthException('Could not open the Google sign-in page.');
@@ -56,6 +64,11 @@ class GoogleAuthService {
       // On Android this uses the platform Google sign-in UI / Credential
       // Manager, which presents accounts already available on the device.
       final googleUser = await googleSignIn.authenticate();
+      final expected = expectedEmail?.trim().toLowerCase();
+      final selectedEmail = googleUser.email.trim().toLowerCase();
+      if (expected != null && expected.isNotEmpty && expected != selectedEmail) {
+        throw StateError('google_account_email_mismatch');
+      }
       final idToken = googleUser.authentication.idToken;
       if (idToken == null || idToken.isEmpty) {
         throw AuthException('Google did not return an identity token.');

@@ -16,6 +16,15 @@ void main() {
       expect(AuthValidation.password(List<String>.filled(129, 'x').join()), isNotNull);
     });
 
+    test('accepts six- and eight-digit email OTPs only', () {
+      expect(AuthValidation.otp('123456'), isNull);
+      expect(AuthValidation.otp('12345678'), isNull);
+      expect(AuthValidation.otp('12345'), isNotNull);
+      expect(AuthValidation.otp('1234567'), isNotNull);
+      expect(AuthValidation.otp('12a456'), isNotNull);
+      expect(AuthValidation.otp('123456789'), isNotNull);
+    });
+
     test('validates parent display names', () {
       expect(AuthValidation.displayName('أحمد'), isNull);
       expect(AuthValidation.displayName(' '), isNotNull);

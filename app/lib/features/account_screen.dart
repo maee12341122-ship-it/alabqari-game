@@ -10,6 +10,7 @@ import '../core/mascot_catalog.dart';
 import '../core/mascot_selection.dart';
 import '../core/api_client.dart';
 import '../core/app_config.dart';
+import '../core/auth_validation.dart';
 import '../core/google_auth_service.dart';
 import '../core/app_bootstrap.dart';
 import '../core/app_settings.dart';
@@ -38,6 +39,10 @@ class AccountScreen extends StatefulWidget {
 class _AccountScreenState extends State<AccountScreen> {
   final _store = LocalProgressStore();
   final _api = ApiClient();
+  final _emailController = TextEditingController();
+  final _otpController = TextEditingController();
+  bool _otpRequested = false;
+  String? _pendingOtpEmail;
   StreamSubscription<AuthState>? _authSubscription;
 
   bool _busy = false;
@@ -102,7 +107,16 @@ class _AccountScreenState extends State<AccountScreen> {
     final client = _client;
     if (client == null) return;
     _authSubscription = client.auth.onAuthStateChange.listen((state) {
-      if (state.event == AuthChangeEvent.signedIn) unawaited(_loadAccount());
+      if (state.event == AuthChangeEvent.signedIn) {
+        if (mounted) {
+          setState(() {
+            _otpRequested = false;
+            _pendingOtpEmail = null;
+            _otpController.clear();
+          });
+        }
+        unawaited(_loadAccount());
+      }
       if (state.event == AuthChangeEvent.signedOut && mounted) {
         setState(() {
           _accountEmail = null;
@@ -113,6 +127,9 @@ class _AccountScreenState extends State<AccountScreen> {
           _activeCosmetics = const {};
           _cloudSnapshotLoaded = false;
           _syncPending = false;
+          _otpRequested = false;
+          _pendingOtpEmail = null;
+          _otpController.clear();
         });
         unawaited(() async {
           await _store.setActivePlayerId(null);
@@ -133,6 +150,8 @@ class _AccountScreenState extends State<AccountScreen> {
   void dispose() {
     AppBootstrap.revision.removeListener(_onBootstrapChanged);
     unawaited(_authSubscription?.cancel());
+    _emailController.dispose();
+    _otpController.dispose();
     _api.close();
     super.dispose();
   }
@@ -359,6 +378,110 @@ class _AccountScreenState extends State<AccountScreen> {
     await _store.gameSessionFor(levelId: activeLevelId);
   }
 
+
+  Future<void> _sendEmailOtp() async {
+    final client = _client;
+    if (client == null) {
+      _show('خدمة الحساب غير مهيأة حالياً. تحقق من إعداد Supabase.', isError: true);
+      return;
+    }
+    final email = _emailController.text.trim().toLowerCase();
+    final validationError = AuthValidation.email(email);
+    if (validationError != null) {
+      _show(validationError, isError: true);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      await client.auth
+          .signInWithOtp(email: email, shouldCreateUser: true)
+          .timeout(const Duration(seconds: 20));
+      if (!mounted) return;
+      setState(() {
+        _pendingOtpEmail = email;
+        _otpRequested = true;
+        _otpController.clear();
+      });
+      _show('أرسلنا رمز التحقق إلى $email. تستطيع أيضاً المتابعة بحساب Google من دون إدخال الرمز.');
+    } on AuthException catch (error) {
+      final message = error.message.toLowerCase();
+      _show(
+        message.contains('rate limit') || message.contains('too many')
+            ? 'طلبات الرموز كثيرة. انتظر قليلاً ثم أعد المحاولة.'
+            : 'تعذر إرسال رمز التحقق. تحقق من البريد والاتصال ثم حاول مجدداً.',
+        isError: true,
+      );
+    } on TimeoutException {
+      _show('تأخر إرسال الرمز بسبب الاتصال. تحقق من بريدك قبل طلب رمز آخر.', isError: true);
+    } catch (_) {
+      _show('تعذر إرسال رمز التحقق الآن. حاول مرة أخرى.', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _verifyEmailOtp() async {
+    final client = _client;
+    final email = _pendingOtpEmail;
+    if (client == null || email == null || email.isEmpty) {
+      _show('أدخل بريدك واطلب رمز تحقق جديداً أولاً.', isError: true);
+      return;
+    }
+    final code = _otpController.text.trim();
+    final validationError = AuthValidation.otp(code);
+    if (validationError != null) {
+      _show(validationError, isError: true);
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final response = await client.auth
+          .verifyOTP(email: email, token: code, type: OtpType.email)
+          .timeout(const Duration(seconds: 20));
+      if (response.session == null && client.auth.currentSession == null) {
+        throw StateError('email_verification_missing_session');
+      }
+      if (!mounted) return;
+      setState(() {
+        _otpRequested = false;
+        _pendingOtpEmail = null;
+        _otpController.clear();
+      });
+      _show('تم التحقق من البريد. جارٍ استعادة ملف اللاعب وتقدمك المحفوظ.');
+    } on AuthException catch (error) {
+      final message = error.message.toLowerCase();
+      _show(
+        message.contains('expired')
+            ? 'انتهت صلاحية الرمز. اطلب رمزاً جديداً.'
+            : 'الرمز غير صحيح أو لم يعد صالحاً. تحقق منه أو أعد إرسال الرمز.',
+        isError: true,
+      );
+    } on TimeoutException {
+      _show('تأخر التحقق بسبب الاتصال. أعد المحاولة مع الرمز نفسه ما دام صالحاً.', isError: true);
+    } on StateError {
+      _show('لم تكتمل جلسة الدخول. أعد إرسال الرمز ثم حاول مجدداً.', isError: true);
+    } catch (_) {
+      _show('تعذر التحقق من الرمز الآن. حاول مرة أخرى.', isError: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  void _changeOtpEmail() {
+    setState(() {
+      _otpRequested = false;
+      _pendingOtpEmail = null;
+      _otpController.clear();
+      _message = null;
+    });
+  }
+
   Future<void> _signInWithGoogle() async {
     unawaited(AppFeedback.tap());
     final client = _client;
@@ -372,7 +495,10 @@ class _AccountScreenState extends State<AccountScreen> {
       _message = null;
     });
     try {
-      final started = await GoogleAuthService.signIn(client);
+      final started = await GoogleAuthService.signIn(
+        client,
+        expectedEmail: _otpRequested ? _pendingOtpEmail : null,
+      );
       if (!mounted || !started) return;
 
       // The existing Supabase auth-state listener refreshes the player profile
@@ -381,6 +507,13 @@ class _AccountScreenState extends State<AccountScreen> {
       _show(_friendlyGoogleError(error.message), isError: true);
     } on StateError catch (error) {
       final reason = error.message.toString();
+      if (reason.contains('google_account_email_mismatch')) {
+        _show(
+          'البريد الذي اخترته في Google مختلف عن البريد الذي أدخلته. اختر حساب Google المطابق أو غيّر البريد أولاً.',
+          isError: true,
+        );
+        return;
+      }
       _show(
         reason.contains('GOOGLE_WEB_CLIENT_ID')
             ? 'إعداد Google غير مكتمل. أضف Web OAuth Client ID إلى متغيرات Codemagic ثم أعد البناء.'
@@ -488,7 +621,7 @@ class _AccountScreenState extends State<AccountScreen> {
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('أرسلنا رمزاً إلى $email.'),
             const SizedBox(height: 12),
-            TextField(controller: codeController, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLength: 6, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'رمز التحقق المكوّن من 6 أرقام', counterText: '')),
+            TextField(controller: codeController, keyboardType: TextInputType.number, textDirection: TextDirection.ltr, textAlign: TextAlign.center, maxLength: 8, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '')),
           ]),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
@@ -497,8 +630,8 @@ class _AccountScreenState extends State<AccountScreen> {
         ),
       );
       if (code == null) return;
-      if (!RegExp(r'^\d{6}$').hasMatch(code)) {
-        _show('رمز التحقق يجب أن يتكون من 6 أرقام.', isError: true);
+      if (AuthValidation.otp(code) != null) {
+        _show(AuthValidation.otp(code)!, isError: true);
         return;
       }
       final verified = await client.auth.verifyOTP(email: email, token: code, type: OtpType.email);
@@ -831,12 +964,101 @@ class _AccountScreenState extends State<AccountScreen> {
             if (user == null) ...[
               _sectionHeading(
                 'تسجيل الدخول أو إنشاء حساب',
-                subtitle: 'اختر حساب Google لربط تقدمك واستعادته على أجهزتك.',
+                subtitle: 'استخدم بريدك ورمز التحقق، أو اختر حساب Google. يمكنك التبديل بينهما من دون حذف تقدم الضيف.',
               ),
               if (!AppConfig.supabaseConfigured)
                 const _AccountMessage(
                   'خدمة الحساب غير متاحة حالياً. يمكنك اللعب وحفظ تقدمك على هذا الجهاز.',
                 ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _emailController,
+                enabled: !_busy && !_otpRequested && AppConfig.supabaseConfigured,
+                keyboardType: TextInputType.emailAddress,
+                textDirection: TextDirection.ltr,
+                textCapitalization: TextCapitalization.none,
+                autocorrect: false,
+                enableSuggestions: false,
+                decoration: const InputDecoration(
+                  labelText: 'البريد الإلكتروني',
+                  hintText: 'name@example.com',
+                  prefixIcon: Icon(Icons.email_outlined),
+                ),
+              ),
+              if (_otpRequested) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'أدخل الرمز الذي أرسلناه إلى ${_pendingOtpEmail ?? ''}.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _otpController,
+                  enabled: !_busy,
+                  keyboardType: TextInputType.number,
+                  textDirection: TextDirection.ltr,
+                  textAlign: TextAlign.center,
+                  maxLength: 8,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    labelText: 'رمز التحقق',
+                    counterText: '',
+                    prefixIcon: Icon(Icons.password_rounded),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _busy ? null : _verifyEmailOtp,
+                        icon: const Icon(Icons.verified_user_rounded),
+                        label: const Text('تأكيد الرمز'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: _busy ? null : _sendEmailOtp,
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('إرسال مجدداً'),
+                      ),
+                    ),
+                  ],
+                ),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton(
+                    onPressed: _busy ? null : _changeOtpEmail,
+                    child: const Text('تغيير البريد الإلكتروني'),
+                  ),
+                ),
+              ] else
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _busy || !AppConfig.supabaseConfigured
+                        ? null
+                        : _sendEmailOtp,
+                    icon: const Icon(Icons.email_outlined),
+                    label: const Text('إرسال رمز الدخول إلى البريد'),
+                  ),
+                ),
+              const SizedBox(height: 10),
+              const Row(
+                children: [
+                  Expanded(child: Divider()),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10),
+                    child: Text('أو'),
+                  ),
+                  Expanded(child: Divider()),
+                ],
+              ),
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
@@ -882,7 +1104,7 @@ class _AccountScreenState extends State<AccountScreen> {
               ),
               const SizedBox(height: 8),
               const Text(
-                'لن تحتاج إلى نسخ رمز من البريد الإلكتروني. اختر الحساب الموجود على جهازك.',
+                'تقدم الضيف يبقى محفوظاً على هذا الجهاز حتى بعد ربط الحساب.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AbqariColors.muted, fontSize: 12, height: 1.5),
               ),
