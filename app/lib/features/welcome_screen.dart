@@ -117,19 +117,12 @@ class WelcomeScreen extends StatelessWidget {
   void _openAccount(BuildContext context) {
     unawaited(AppFeedback.tap());
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AccountScreen(autoStartGoogleSignIn: true)),
+      MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final letters = 'العبقري'.split('');
-    final tileColors = <Color>[
-      const Color(0xFFFFC94F), const Color(0xFFFFD66B),
-      const Color(0xFFFFB84D), const Color(0xFFFFD66B),
-      const Color(0xFFFFC94F), const Color(0xFFFFB84D),
-      const Color(0xFFFFD66B),
-    ];
     return Scaffold(
       body: Container(
         width: double.infinity,
@@ -157,33 +150,39 @@ class WelcomeScreen extends StatelessWidget {
                       child: Text('AL ABQARI', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, letterSpacing: 2.4, fontSize: 12)),
                     ),
                     const Spacer(flex: 2),
-                    const Icon(Icons.auto_awesome_rounded, color: Color(0xFFFFD36A), size: 34),
-                    const SizedBox(height: 18),
-                    Directionality(
-                      textDirection: TextDirection.rtl,
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: 5,
-                        children: List<Widget>.generate(letters.length, (index) {
-                          return Transform.rotate(
-                            angle: (index.isEven ? -1 : 1) * (index % 3 + 1) * .018,
-                            child: Container(
-                              width: 43,
-                              height: 62,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: tileColors[index],
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFFFE9A6), width: 1.5),
-                                boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 14, offset: Offset(0, 7))],
-                              ),
-                              child: Text(letters[index], style: const TextStyle(color: Color(0xFF4B2A12), fontSize: 34, fontWeight: FontWeight.w900)),
+                    Container(
+                      width: 184,
+                      height: 184,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(38),
+                        border: Border.all(color: const Color(0x66FFFFFF), width: 1.5),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x5500C8C2),
+                            blurRadius: 30,
+                            spreadRadius: 1,
+                            offset: Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(36),
+                        child: Image.asset(
+                          'assets/images/brand/app_icon.png',
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) => Container(
+                            color: const Color(0xFF075A9E),
+                            alignment: Alignment.center,
+                            child: const Icon(
+                              Icons.psychology_alt_rounded,
+                              color: Color(0xFFFFD36A),
+                              size: 76,
                             ),
-                          );
-                        }),
+                          ),
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
                     const Text('العبقري الصغير', style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: .3)),
                     const SizedBox(height: 8),
                     const Text('ألغاز • ذاكرة • تحديات', style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 15, fontWeight: FontWeight.w700)),
@@ -225,12 +224,12 @@ class WelcomeScreen extends StatelessWidget {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
                         ),
                         icon: const Icon(Icons.login_rounded),
-                        label: const Text('تسجيل الدخول باستخدام Google', style: TextStyle(fontWeight: FontWeight.w800)),
+                        label: const Text('تسجيل الدخول أو إنشاء حساب', style: TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'تقدم الضيف يُحفظ على هذا الجهاز، ويمكنك ربطه بحساب لاحقاً.',
+                      'تقدم الضيف يُحفظ على هذا الجهاز، ويمكنك ربطه بالبريد أو بحساب Google لاحقاً.',
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Color(0xFFCDEFF2), fontSize: 11, height: 1.4),
                     ),
