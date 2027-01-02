@@ -1765,7 +1765,8 @@ class _EngagementHubScreenState extends State<EngagementHubScreen>
     );
     controller.dispose();
     if (!mounted || code == null || code.isEmpty) return;
-    if (!RegExp(r'^[A-F0-9]{10}
+    if (!RegExp(r'^[A-F0-9]{10}$').hasMatch(code)) {
+      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('أدخل رمزاً صحيحاً مكوّناً من 10 أحرف وأرقام.')),
       );
       return;
